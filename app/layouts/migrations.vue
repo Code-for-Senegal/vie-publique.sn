@@ -21,10 +21,15 @@ import {
  * composants n'ont pas de variante à connaître.
  * Doc : docs/modules/migrations/observatoire-migrations.md.
  */
+const route = useRoute();
+/** Sur une fiche (/migrations/visages/…), les ancres ramènent à la page principale. */
+const onIndex = computed(() => route.path.replace(/\/$/, '') === '/migrations');
+const anchor = (id: string) => (onIndex.value ? `#${id}` : `/migrations#${id}`);
 const active = useMigrationsActiveSection();
 const presenting = useMigrationsPresenting();
+const activeId = computed(() => (onIndex.value ? active.value : 'visages'));
 const activeSection = computed(
-  () => MIGRATIONS_SECTIONS.find((s) => s.id === active.value) ?? MIGRATIONS_SECTIONS[0]!,
+  () => MIGRATIONS_SECTIONS.find((s) => s.id === activeId.value) ?? MIGRATIONS_SECTIONS[0]!,
 );
 
 // ─── Sommaire mobile ───
@@ -43,6 +48,7 @@ const closeMenu = (restoreFocus = false) => {
  */
 const onPick = (id: string) => {
   menuOpen.value = false;
+  if (!onIndex.value) return;
   requestAnimationFrame(() => {
     document.getElementById(`${id}-titre`)?.focus({ preventScroll: true });
   });
@@ -71,10 +77,17 @@ useHead({
 
     <!-- En-tête compact, collé en haut : identité à gauche, sections, lien discret à droite -->
     <header class="obs-header obs-dark sticky top-0 z-40">
-      <div class="obs-wrap flex h-14 items-center gap-6">
-        <NuxtLink to="/migrations" class="obs-brand min-w-0 shrink-0 truncate text-[15px]">
-          <span class="font-semibold">Observatoire</span>
-          <span class="hidden sm:inline"> des migrations</span>
+      <div class="obs-wrap flex h-14 items-center gap-3 sm:gap-6">
+        <NuxtLink
+          to="/migrations"
+          class="obs-brand flex min-w-0 shrink-0 items-center gap-2.5 text-[15px]"
+          aria-label="Observatoire des migrations, accueil"
+        >
+          <MigrationsLogo />
+          <span class="truncate max-[399px]:sr-only">
+            <span class="font-semibold">Observatoire</span>
+            <span class="hidden sm:inline lg:hidden xl:inline"> des migrations</span>
+          </span>
         </NuxtLink>
 
         <!-- Ordinateur : entrées principales -->
@@ -82,10 +95,10 @@ useHead({
           <ul class="flex items-center justify-center gap-1">
             <li v-for="entry in MIGRATIONS_MAIN_NAV" :key="entry.to">
               <a
-                :href="`#${entry.to}`"
+                :href="anchor(entry.to)"
                 class="obs-mainlink"
-                :class="{ 'is-active': entry.sections.includes(active) }"
-                :aria-current="entry.sections.includes(active) ? 'location' : undefined"
+                :class="{ 'is-active': entry.sections.includes(activeId) }"
+                :aria-current="entry.sections.includes(activeId) ? 'location' : undefined"
               >
                 {{ entry.label }}
               </a>
@@ -94,7 +107,7 @@ useHead({
         </nav>
 
         <div class="hidden shrink-0 items-center gap-5 lg:flex">
-          <button type="button" class="obs-headlink" @click="presenting = true">
+          <button v-if="onIndex" type="button" class="obs-headlink" @click="presenting = true">
             <UIcon name="i-heroicons-presentation-chart-bar" class="h-4 w-4" />
             Mode présentation
           </button>
@@ -133,10 +146,10 @@ useHead({
         <ol class="obs-wrap py-2">
           <li v-for="section in MIGRATIONS_SECTIONS" :key="section.id">
             <a
-              :href="`#${section.id}`"
+              :href="anchor(section.id)"
               class="flex items-baseline gap-3 py-2.5 text-[15px]"
-              :class="section.id === active ? 'obs-t1 font-semibold' : 'obs-t2'"
-              :aria-current="section.id === active ? 'location' : undefined"
+              :class="section.id === activeId ? 'obs-t1 font-semibold' : 'obs-t2'"
+              :aria-current="section.id === activeId ? 'location' : undefined"
               @click="onPick(section.id)"
             >
               <span class="obs-t3 w-5 text-xs tabular-nums">{{ section.numero }}</span>
@@ -167,12 +180,18 @@ useHead({
       <div
         class="obs-wrap obs-t2 flex flex-col gap-4 py-9 text-sm sm:flex-row sm:items-baseline sm:justify-between"
       >
-        <p class="obs-t1">
-          Une initiative de
-          <NuxtLink to="/" class="obs-link">Vie Publique Sénégal</NuxtLink>
+        <p class="obs-t1 flex items-center gap-3">
+          <MigrationsLogo :size="30" />
+          <span>
+            <span class="block font-semibold">Observatoire des migrations</span>
+            <span class="obs-t2 block">
+              Une initiative de
+              <NuxtLink to="/" class="obs-link">Vie Publique Sénégal</NuxtLink>
+            </span>
+          </span>
         </p>
         <ul class="flex flex-wrap gap-x-6 gap-y-2">
-          <li><a href="#sources" class="obs-link">Sources et méthode</a></li>
+          <li><a :href="anchor('sources')" class="obs-link">Sources et méthode</a></li>
           <li><NuxtLink to="/a-propos/qui-sommes-nous" class="obs-link">À propos</NuxtLink></li>
           <li><NuxtLink to="/contact" class="obs-link">Contact</NuxtLink></li>
         </ul>
@@ -222,6 +241,9 @@ html.theme-migrations {
   --obs-map-islands: #0b6b60;
   --obs-map-mark: #0b6b60;
   --obs-map-halo: rgba(255, 255, 255, 0.9);
+  --obs-map-wave: rgba(11, 107, 96, 0.14);
+  --obs-map-shelf: rgba(255, 255, 255, 0.5);
+  --obs-map-arc: rgba(11, 107, 96, 0.75);
 
   /* Composants Nuxt UI en `primary` : alignés sur la couleur d'interface. */
   --color-primary-50: 236 248 246;
@@ -260,6 +282,9 @@ html.theme-migrations {
   --obs-map-islands: var(--obs-turquoise);
   --obs-map-mark: var(--obs-turquoise);
   --obs-map-halo: rgba(7, 29, 43, 0.85);
+  --obs-map-wave: rgba(82, 214, 193, 0.13);
+  --obs-map-shelf: rgba(82, 214, 193, 0.055);
+  --obs-map-arc: rgba(82, 214, 193, 0.8);
 
   background: var(--obs-surface);
   color: var(--obs-ink);
@@ -395,6 +420,103 @@ html.theme-migrations body,
 .theme-migrations .obs-num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
+}
+
+/* ── Éléments partagés par la page et les fiches (/migrations/visages/…) ── */
+.theme-migrations .obs-tag {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--obs-ink-3);
+  border-radius: 999px;
+  color: var(--obs-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+}
+
+.theme-migrations .obs-block-title {
+  color: var(--obs-ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* État vide utile : dit ce qui manque et pourquoi */
+.theme-migrations .obs-emptybox {
+  align-self: start;
+  padding: 1.25rem 1.4rem;
+  border-radius: 6px;
+  background: var(--obs-surface-2);
+}
+
+.theme-migrations .obs-chip {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 999px;
+  background: var(--obs-surface);
+  color: var(--obs-ink-2);
+  font-size: 0.875rem;
+}
+
+.theme-migrations .obs-chip.is-small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8125rem;
+}
+
+.theme-migrations .obs-chip:hover {
+  border-color: var(--obs-ink-3);
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-chip.is-on,
+.theme-migrations .obs-chip[aria-pressed='true'] {
+  border-color: var(--obs-accent);
+  background: var(--obs-accent);
+  color: var(--obs-on-accent);
+  font-weight: 600;
+}
+
+/* Champs de recherche et listes déroulantes des filtres */
+.theme-migrations .obs-input {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--obs-ink-3);
+  border-radius: 4px;
+  background: var(--obs-surface);
+  color: var(--obs-ink);
+  font-size: 0.9375rem;
+}
+
+/* Écran tactile : chaque filtre offre une cible d'au moins 44 px de haut. */
+@media (pointer: coarse) {
+  .theme-migrations .obs-chip {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+
+  .theme-migrations .obs-input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+}
+
+/* Mode présentation et carte en plein écran : ni notification de mise à jour, ni
+   invite d'installation, ni outils de développement par-dessus ce qui est projeté.
+   (Règles limitées à cette section : le reste du site n'est pas touché.) */
+html.theme-migrations:is(.obs-presenting, .obs-fullscreen) [data-sonner-toaster],
+html.theme-migrations:is(.obs-presenting, .obs-fullscreen) #nuxt-devtools-container,
+html.theme-migrations:is(.obs-presenting, .obs-fullscreen) nuxt-devtools-frame,
+html.theme-migrations:is(.obs-presenting, .obs-fullscreen) [id^='vue-inspector'] {
+  display: none !important;
+}
+
+/* Sur cette section, les notifications ne masquent jamais la barre de navigation
+   du bas d'un téléphone : elles restent au-dessus de la zone sûre. */
+html.theme-migrations [data-sonner-toaster] {
+  --offset: max(1rem, env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

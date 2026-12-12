@@ -1,4 +1,7 @@
 {
-  "_lisezMoi": "Portraits publiés (« Les visages du drame »). Fichier produit par `npm run migrations:portraits -- <lot.csv>` : ne pas le remplir à la main. Il ne contient que des champs publics validés.",
+  "_lisezMoi": "Portraits publiés (« Les visages du drame »). Fichier produit par `npm run migrations:portraits -- <lot.csv>` : ne pas le remplir à la main. Il ne contient que des champs publics validés. « attribution.active » : passer à true UNIQUEMENT après accord du journaliste partenaire pour afficher la mention de la rubrique.",
+  "attribution": {
+    "active": false
+  },
   "portraits": []
 }

@@ -56,7 +56,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <button
     type="button"
-    class="obs-accent inline-flex shrink-0 items-center gap-1.5 font-medium"
+    class="obs-accent inline-flex shrink-0 items-center gap-1.5 font-medium [@media(pointer:coarse)]:min-h-11"
     @click="share"
   >
     <UIcon

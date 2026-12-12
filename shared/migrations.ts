@@ -4,11 +4,17 @@
 import type {
   MigrationsArrivals,
   MigrationsAuditStatus,
+  MigrationsCoverage,
   MigrationsDataRow,
   MigrationsDeparturePeriod,
   MigrationsFrontexYear,
+  MigrationsGeoConfidence,
+  MigrationsHeadline,
+  MigrationsHeadlineFigure,
   MigrationsModel,
   MigrationsObservation,
+  MigrationsPlace,
+  MigrationsPlaceTotal,
   MigrationsPlacesPeriod,
   MigrationsSenegaleseYear,
   MigrationsSexAgePeriod,
@@ -276,6 +282,144 @@ function toShares(rows: MigrationsObservation[], ranked: boolean): MigrationsSha
   return items.sort((a, b) => Number(a.unknown) - Number(b.unknown) || b.value - a.value);
 }
 
+/** Libellé public du niveau de confiance d'une géolocalisation. */
+export const GEO_STATUS: Record<MigrationsGeoConfidence, string> = {
+  elevee: 'localisation confirmée',
+  moyenne: 'localisation probable, à confirmer',
+  faible: 'localité à confirmer, non placée sur la carte',
+};
+
+/**
+ * Cumul des lieux de départ sur plusieurs bulletins. Il n'a de sens que si les
+ * périodes sont DISJOINTES et issues du même dispositif : on ne retient que les
+ * cartes OIM, et un toponyme repris sous deux graphies (« Joal », « Joal Fadiouth »)
+ * est réuni sous son nom normalisé.
+ */
+export function buildPlacesCumul(
+  departures: MigrationsDeparturePeriod[],
+): MigrationsModel['placesCumul'] {
+  const periods = departures.filter((d) => d.places.length > 0);
+  const byName = new Map<string, MigrationsPlaceTotal>();
+  for (const period of periods) {
+    for (const place of period.places) {
+      const known = byName.get(place.nom);
+      const detail = {
+        periode: period.periode,
+        idSource: period.idSource,
+        pirogues: place.pirogues,
+        personnes: place.personnes,
+      };
+      if (known) {
+        known.pirogues += place.pirogues;
+        known.personnes += place.personnes;
+        known.parPeriode.push(detail);
+      } else {
+        // Clé de sélection et de repère : la graphie du premier bulletin qui cite le lieu.
+        byName.set(place.nom, { ...place, parPeriode: [detail] });
+      }
+    }
+  }
+  const places = [...byName.values()];
+  return {
+    periodes: periods.map((p) => p.periode),
+    persons: sum(places.map((p) => p.personnes)),
+    boats: sum(places.map((p) => p.pirogues)),
+    places,
+  };
+}
+
+/**
+ * Couverture géographique : ce que la carte représente du total recensé. Le total
+ * inclut TOUJOURS les lieux non placés.
+ */
+export function placesCoverage(
+  places: MigrationsPlace[],
+  pick: 'personnes' | 'pirogues',
+): MigrationsCoverage {
+  const of = (confiance: MigrationsGeoConfidence) =>
+    sum(places.filter((p) => p.confiance === confiance).map((p) => p[pick]));
+  const confirme = of('elevee');
+  const probable = of('moyenne');
+  const total = sum(places.map((p) => p[pick]));
+  return { total, confirme, probable, nonPlace: total - confirme - probable };
+}
+
+/**
+ * Chiffres clés de l'ouverture, par période. Règle : l'année en cours n'est
+ * comparée qu'à la même période de l'année précédente ; une année complète qu'à
+ * une année complète. Chaque chiffre garde SA période et SA source — les
+ * organismes n'arrêtent pas leurs comptes à la même date.
+ */
+export function buildHeadlines(
+  arrivals: MigrationsArrivals,
+  toll: MigrationsTollPeriod[],
+  sources: MigrationsSource[],
+): MigrationsHeadline[] {
+  const groupOf = (id: string) => sources.find((s) => s.id === id)?.groupe ?? id;
+  const tollOf = (year: number): MigrationsHeadlineFigure | null => {
+    const period = toll.find((t) => t.year === year && t.atlantic);
+    return period?.atlantic
+      ? {
+          value: period.atlantic.value,
+          periode: period.label === String(year) ? 'année complète' : period.label,
+          source: groupOf(period.atlantic.obs.idSource),
+          idSource: period.atlantic.obs.idSource,
+        }
+      : null;
+  };
+
+  const out: MigrationsHeadline[] = [];
+  const partial = arrivals.partial;
+  const pLast = partial?.persons.at(-1);
+  const pPrev = partial?.persons.at(-2);
+  // Année en cours : seulement si elle dépasse la dernière année complète.
+  if (partial && pLast && (!arrivals.latest || pLast.year > arrivals.latest.year)) {
+    out.push({
+      key: String(pLast.year),
+      year: pLast.year,
+      provisional: true,
+      arrivals: {
+        value: pLast.value,
+        periode: `${partial.rangeLabel} ${pLast.year}`,
+        source: groupOf(pLast.obs.idSource),
+        idSource: pLast.obs.idSource,
+      },
+      toll: tollOf(pLast.year),
+      change:
+        pPrev && partial.changePct !== null
+          ? { pct: partial.changePct, basis: `par rapport à la même période de ${pPrev.year}` }
+          : null,
+      changeMissing: pPrev ? null : 'Aucune période comparable n’est publiée.',
+      boats: partial.boats.find((b) => b.year === pLast.year)?.value ?? null,
+    });
+  }
+  for (const current of [...arrivals.years].reverse()) {
+    const previous = arrivals.years.find((y) => y.year === current.year - 1);
+    const pct = previous ? changePct(current.value, previous.value) : null;
+    out.push({
+      key: String(current.year),
+      year: current.year,
+      provisional: false,
+      arrivals: {
+        value: current.value,
+        periode: 'année complète',
+        source: groupOf(current.obs.idSource),
+        idSource: current.obs.idSource,
+      },
+      toll: tollOf(current.year),
+      change:
+        previous && pct !== null
+          ? { pct, basis: `par rapport à ${previous.year}, années complètes` }
+          : null,
+      changeMissing: previous
+        ? null
+        : `L’année ${current.year - 1} n’est pas dans les données de l’Observatoire.`,
+      boats: null,
+    });
+  }
+  return out;
+}
+
 /** Lignes de tableau des lieux d'une carte OIM (personnes puis embarcations, par lieu). */
 export function placeRows(period: MigrationsPlacesPeriod, repere: string): MigrationsDataRow[] {
   return period.lieux.flatMap((place) =>
@@ -293,10 +437,7 @@ export function placeRows(period: MigrationsPlacesPeriod, repere: string): Migra
       perimetre: 'Littoral sénégalais suivi',
       idSource: period.idSource,
       repere,
-      statut:
-        place.placement === 'place'
-          ? 'Transcrit de la carte du bulletin'
-          : 'Transcrit de la carte du bulletin · toponyme à confirmer, non placé',
+      statut: `Transcrit de la carte du bulletin (« ${place.lieu} ») · ${GEO_STATUS[place.confiance]}`,
     })),
   );
 }
@@ -368,12 +509,18 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
     snapshot.frontex.idSource,
   ]);
 
+  const arrivals = buildArrivals(observations);
+  const toll = buildToll(observations);
+  const departures = buildDepartures(snapshot);
+
   return {
     dateConsolidation: snapshot.dateConsolidation,
-    arrivals: buildArrivals(observations),
+    arrivals,
     senegalese: buildSenegalese(snapshot),
-    toll: buildToll(observations),
-    departures: buildDepartures(snapshot),
+    toll,
+    departures,
+    headlines: buildHeadlines(arrivals, toll, snapshot.sources),
+    placesCumul: buildPlacesCumul(departures),
     sexAge: buildSexAge(observations),
     operations: {
       year: arrested?.periode ?? seized?.periode ?? '',
@@ -581,6 +728,16 @@ export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string
     for (const place of period.lieux) {
       if (place.personnes < 0 || place.pirogues < 0) {
         errors.push(`Carte ${period.periode} : valeur négative pour ${place.lieu}`);
+      }
+      // Un repère suppose une localisation au moins probable, et une source citée.
+      const placed = place.placement === 'place';
+      if (placed !== (place.confiance !== 'faible')) {
+        errors.push(
+          `Carte ${period.periode} : placement et confiance incohérents pour ${place.lieu}`,
+        );
+      }
+      if (placed && !place.references?.length) {
+        errors.push(`Carte ${period.periode} : ${place.lieu} placé sans source de géolocalisation`);
       }
     }
   }

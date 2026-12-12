@@ -1,6 +1,6 @@
 # Observatoire des migrations — pistes pour un futur site dédié
 
-> Note de cadrage, **rien de ce qui suit n'est développé**. Elle sépare ce que la V2 livre
+> Note de cadrage, **rien de ce qui suit n'est développé**. Elle sépare ce que la V2 / V2.1 livre
 > (décrit dans [`observatoire-migrations.md`](./observatoire-migrations.md)) des pistes à
 > instruire ensuite. À mettre à jour quand une piste devient une décision.
 
@@ -42,6 +42,20 @@ départ, des nationalités ou des portraits.
 
 **Autres chantiers évoqués.** Politiques publiques (textes, accords, dispositifs), page de
 conférence, espace de recherche des disparus avec un canal de contact dédié et modéré.
+
+## Chantiers P2 du brief V2.1 (documentés, non développés)
+
+| Chantier | Ce qu'il suppose | Point d'appui existant |
+| --- | --- | --- |
+| Formulaire de signalement | Modération, consentement, protection des mineurs, Turnstile, stockage hors site public | Page `/contact` ; règles de `toPublicPortraits` |
+| Recherche de personnes | Index des seuls portraits publiés ; jamais de recherche dans les données de travail | Recherche locale de la galerie |
+| Workflow de validation | États `a-valider` → `publie` → `suspendu`, journal des décisions, double relecture | Colonnes `validation`, `accord_diffusion`, `suspendu` du lot CSV |
+| Automatisation n8n | Veille d'articles → brouillons d'événements ; **jamais** de publication automatique | Format `evenements.csv` |
+| Collections Directus | `migration_event`, `migration_portrait` (famille « module métier »), droits de lecture sur les jonctions | [`schema-directus-propose.md`](./schema-directus-propose.md) ; aucune collection créée à ce jour |
+| Cartographie historique | Bulletins OIM antérieurs à décembre 2025, mêmes règles de confiance | `lieux.json`, `buildPlacesCumul` |
+| Langues (wolof) | Textes d'interface externalisés ; données inchangées | — |
+| Site indépendant | Voir « Domaine autonome » | Layout isolé |
+| Thèmes alternatifs | Écartés pour la conférence : l'identité V2 est validée | Variables `--obs-*` |
 
 ## Ce qu'il faudrait trancher avant de commencer
 

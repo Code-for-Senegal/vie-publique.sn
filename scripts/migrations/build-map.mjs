@@ -159,15 +159,22 @@ function buildSenegal() {
     if (d) neighbours.push({ iso, name: feature.properties.NAME_FR ?? feature.properties.NAME, d });
   }
 
+  // Lieux de départ (cartes OIM) et repères d'événements : mêmes règles de placement.
   const registry = JSON.parse(readFileSync(here('./source/lieux.json'), 'utf8'));
+  const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/-/g, ' ');
   const places = {};
-  for (const [lieu, entry] of Object.entries(registry.lieux)) {
+  for (const [lieu, entry] of Object.entries({ ...registry.lieux, ...registry.reperes })) {
     if (entry.placement !== 'place') continue;
     if (typeof entry.lat !== 'number' || typeof entry.lon !== 'number' || !entry.osm) {
       throw new Error(`lieux.json : « ${lieu} » est placé sans coordonnées référencées`);
     }
+    if (!['elevee', 'moyenne'].includes(entry.confiance)) {
+      throw new Error(`lieux.json : « ${lieu} » est placé avec une confiance « ${entry.confiance} »`);
+    }
     const [x, y] = projection([entry.lon, entry.lat]);
-    places[lieu] = { x: round(x), y: round(y) };
+    // Région du fond de carte qui porte le lieu (mise en évidence du territoire).
+    const region = regions.find((r) => fold(r.name) === fold(entry.region ?? ''))?.name ?? null;
+    places[lieu] = { x: round(x), y: round(y), region, probable: entry.confiance === 'moyenne' };
   }
 
   return { width: SENEGAL.width, height, regions, neighbours, places };

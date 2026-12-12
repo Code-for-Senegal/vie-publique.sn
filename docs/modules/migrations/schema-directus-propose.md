@@ -1,7 +1,10 @@
 # Observatoire des migrations — schéma Directus proposé (événements, portraits)
 
-> **Proposition, rien n'est créé.** La V2 lit deux fichiers locaux vides
-> (`app/assets/data/migrations/evenements.json`, `portraits.json`) à travers des adaptateurs
+> **Proposition, rien n'est créé** (consigne du brief V2.1 : aucune collection sans
+> validation). La V2.1 lit deux fichiers locaux
+> (`app/assets/data/migrations/evenements.json` — 7 événements —, `portraits.json` — vide),
+> alimentés par des fichiers CSV (`scripts/migrations/source/modele-evenements.csv`,
+> `modele-portraits.csv` : ce sont les modèles de colonnes à jour) à travers des adaptateurs
 > typés (`shared/migrations-editorial.ts`). Ce document décrit les collections qui pourraient
 > les remplacer. Conventions : `CLAUDE.md` § « Conventions de nommage Directus » — famille
 > **module métier** (`<domaine>_<entité>`), champs en anglais `snake_case`, `status` =
@@ -24,9 +27,12 @@ restent hors du CMS.
 | `title`, `slug`, `summary` | string / text | Titre et résumé publics |
 | `event_date` | date | Date du fait |
 | `place_name` | string | Nom public du lieu |
-| `place_nature` | enum `departure` / `last_news` / `incident` | Ce que désigne le lieu |
+| `event_type` | string | Nature du fait (« Naufrage », « Secours en mer »…) |
+| `event_date_label` | string, nullable | Précision quand la date est une période ou une attribution |
+| `toll_attribution` | string, nullable | À qui le bilan est attribué (autorité, média) |
+| `place_nature` | enum `departure` / `last_news` / `incident` / `residence` | Ce que désigne le lieu — quatre natures jamais confondues |
 | `place_key` | string, nullable | Clé d'un lieu **placé** de `lieux.json` ; vide = pas de position publique fiable |
-| `figures` | Repeater (json) : `label`, `value` (nullable), `figure_status` (`confirmed` / `provisional` / `unknown`) | Jamais de valeur déduite par soustraction |
+| `figures` | Repeater (json) : `key` (`boats` / `aboard` / `rescued` / `deaths` / `missing` / `other`), `label`, `value` (nullable), `figure_status` (`confirmed` / `provisional` / `unknown`) | Jamais de valeur déduite par soustraction |
 | `revisions` | Repeater (json) : `date`, `label`, `value`, `source` | Les anciens bilans restent visibles |
 | `sources` | Repeater (json) : `title`, `media`, `url`, `date` | Un événement ≠ un article : plusieurs sources par événement |
 | `cover_image`, `photo_credit`, `photo_alt` | file / string | Photo publiée seulement avec crédit |
@@ -43,7 +49,12 @@ qualifié et au moins une source publique obligatoires).
 | --- | --- | --- |
 | `id`, `status`, `date_updated` | standard | `published` seulement après validation éditoriale |
 | `public_name` | string | Nom d'affichage autorisé |
-| `person_status` | enum `missing` / `deceased` | Une disparition n'est pas un décès |
+| `slug` | string, unique | Adresse de la fiche `/migrations/visages/<slug>` |
+| `person_status` | enum `missing` / `deceased` / `found` | Situation actuelle **vérifiée** ; une disparition n'est pas un décès |
+| `age_label`, `departure_date`, `departure_place` | string, nullable | Tels que validés ; lieu de départ ≠ localité d'origine |
+| `timeline` | Repeater (json) : `date`, `text` | Fil des informations disponibles |
+| `links` | Repeater (json) : `type` (`video` / `report` / `publication` / `article`), `media`, `title`, `url` | Jamais une adresse de réseau social reprise comme preuve de la situation actuelle |
+| `last_verified` | date | Date de dernière vérification |
 | `last_news` | string | Date ou année validée (« mars 2025 ») |
 | `locality` | string, nullable | Localité générale, si validée |
 | `story` | text | Récit validé |

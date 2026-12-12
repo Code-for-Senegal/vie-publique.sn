@@ -21,6 +21,8 @@
     "version:major": "node scripts/update-version.js major",
     "migrations:import": "node scripts/migrations/import-snapshot.ts",
     "migrations:portraits": "node scripts/migrations/import-portraits.ts",
+    "migrations:portraits:preparer": "node scripts/migrations/prepare-portraits.ts",
+    "migrations:evenements": "node scripts/migrations/import-evenements.ts",
     "migrations:check": "node scripts/migrations/import-snapshot.ts --check",
     "test": "vitest",
     "test:ui": "vitest --ui",

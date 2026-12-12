@@ -80,7 +80,8 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 Règles qui ne se devinent pas dans le code :
 
 - **Une seule page longue**, ancres publiques stables (`app/config/migrations.ts`) : pas de
-  sous-pages, pas d'onglets qui remplacent la page, pas de défilement capturé.
+  sous-pages (hors fiches de portrait), pas d'onglets qui remplacent la page, pas de
+  défilement capturé.
 - **Données = instantané local** `app/assets/data/migrations/snapshot.json`, produit par
   `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
   dans la page, jamais de lien Drive ni de note interne dans le rendu ou les exports.
@@ -94,8 +95,17 @@ Règles qui ne se devinent pas dans le code :
 - **Portraits et événements** : uniquement des contenus validés, à travers les adaptateurs en
   liste blanche de `shared/migrations-editorial.ts`. Jamais de collecte sur les réseaux, jamais
   de contact familial, de preuve d'accord ni de fiche de mineur dans le dépôt ou le HTML.
-- **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`) ;
-  un toponyme incertain reste « suspendu » (tableau seulement).
+- **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`),
+  chacun avec un niveau de confiance : `elevee` = repère plein, `moyenne` = repère en pointillé
+  « localisation probable », `faible` = non placé (« suspendu », classement seulement). Repère =
+  centre de la localité, jamais un point d'embarquement ; les courbes de la route atlantique
+  sont schématiques. Ne jamais confondre lieu de départ, de dernières nouvelles, d'incident et
+  de résidence.
+- **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
+  qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
+- **Fiches de portrait** : `/migrations/visages/<slug>` (seule sous-page admise). Les données
+  de travail du journaliste partenaire ne sont jamais importées telles quelles : lot préparé
+  **hors dépôt** (`migrations:portraits:preparer`), publié seulement après validation.
 - **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée.
 
 ### Environment Configuration

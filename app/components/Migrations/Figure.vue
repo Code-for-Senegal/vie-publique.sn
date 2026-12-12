@@ -183,8 +183,11 @@ const exportPng = async () => {
     <div class="obs-rule obs-figure-foot mt-5 border-t pt-2.5 text-[13px]">
       <p class="obs-t3 flex flex-wrap items-center gap-x-1 gap-y-1">
         <span class="obs-t2 mr-1.5">
-          <span class="font-medium">{{ organismes.join(' · ') }}</span>
-          <span aria-hidden="true"> · </span>{{ periode }}
+          <template v-if="organismes.length">
+            <span class="font-medium">{{ organismes.join(' · ') }}</span>
+            <span aria-hidden="true"> · </span>
+          </template>
+          {{ periode }}
         </span>
         <span class="obs-figure-actions flex flex-wrap items-center">
           <a
@@ -323,6 +326,14 @@ const exportPng = async () => {
   color: var(--obs-accent);
   font-weight: 500;
   line-height: 1.2;
+}
+
+/* Écran tactile : chaque action offre une cible de 44 px de haut. */
+@media (pointer: coarse) {
+  .obs-figure-action {
+    min-height: 2.75rem;
+    padding-inline: 0.7rem;
+  }
 }
 
 .obs-figure-action:hover {

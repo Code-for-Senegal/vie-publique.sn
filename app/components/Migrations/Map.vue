@@ -12,7 +12,10 @@ import mapJson from '~/assets/data/migrations/map.json';
  * le balayage font défiler la page, jamais la carte. Les couleurs viennent des
  * variables `--obs-map-*` : la même carte se lit sur fond bleu nuit ou blanc.
  *
- * Aucun trajet n'est tracé : aucune source n'en publie.
+ * Aucun trajet n'est tracé : aucune source n'en publie. Les courbes de la vue
+ * `route` (option `arcs`) sont SCHÉMATIQUES : elles relient le repère d'un pays
+ * d'embarquement cité à la destination, sans figurer d'itinéraire, de volume ni
+ * de point de navigation — la légende le dit à côté de la carte.
  */
 export interface MapPoint {
   /** Identifiant de sélection. */
@@ -23,7 +26,9 @@ export interface MapPoint {
   /** Rayon en unités de la carte. */
   r: number;
   /** Forme du repère : cercle proportionnel, ou symbole d'événement. */
-  shape?: 'circle' | 'diamond' | 'square';
+  shape?: 'circle' | 'diamond' | 'square' | 'triangle';
+  /** Décalage en unités de carte, quand deux repères partagent la même localité. */
+  dx?: number;
   /** Phrase complète lue au clavier / lecteur d'écran. */
   description: string;
 }
@@ -53,8 +58,23 @@ const props = withDefaults(
     passive?: boolean;
     /** Recadrage plein cadre (ouverture) au lieu d'un ajustement complet. */
     cover?: boolean;
+    /** Vue `route` : courbes schématiques pays cité → destination. */
+    arcs?: boolean;
+    /** Tracé discret des courbes à l'affichage (jamais si l'utilisateur réduit les animations). */
+    animate?: boolean;
+    /** Vue `senegal` : région mise en évidence (territoire du lieu sélectionné). */
+    region?: string | null;
   }>(),
-  { cited: () => [], points: () => [], selected: null, passive: false, cover: false },
+  {
+    cited: () => [],
+    points: () => [],
+    selected: null,
+    passive: false,
+    cover: false,
+    arcs: false,
+    animate: false,
+    region: null,
+  },
 );
 
 const emit = defineEmits<{ select: [id: string]; hover: [id: string | null] }>();
@@ -73,7 +93,7 @@ const map = mapJson as {
     height: number;
     regions: { name: string; d: string }[];
     neighbours: { iso: string; name: string; d: string }[];
-    places: Record<string, { x: number; y: number }>;
+    places: Record<string, { x: number; y: number; region: string | null; probable: boolean }>;
   };
 };
 
@@ -97,11 +117,44 @@ const ROUTE_LABELS: Record<string, { dx: number; dy: number; anchor: 'start' | '
     gambie: { dx: -42, dy: 22, anchor: 'end' },
   };
 
+/**
+ * Courbes schématiques : du repère de chaque pays cité vers la destination, bombées
+ * côté océan. Géométrie purement décorative, calculée entre deux repères de PAYS.
+ */
+const arcPaths = computed(() => {
+  const target = map.route.markers.find((m) => m.role === 'destination');
+  if (!props.arcs || !target) return [];
+  return markers.value
+    .filter((m) => m.role === 'embarquement')
+    .map((m, i) => {
+      const dx = target.x - m.x;
+      const dy = target.y - m.y;
+      const length = Math.hypot(dx, dy);
+      // Normale au segment, orientée vers l'ouest (le large).
+      let nx = -dy / length;
+      let ny = dx / length;
+      if (nx > 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const cx = (m.x + target.x) / 2 + nx * length * 0.24;
+      const cy = (m.y + target.y) / 2 + ny * length * 0.24;
+      return {
+        id: m.id,
+        d: `M${m.x},${m.y}Q${Math.round(cx)},${Math.round(cy)} ${target.x},${target.y}`,
+        delay: `${0.25 + i * 0.18}s`,
+      };
+    });
+});
+
 // ─── Vue « senegal » ───
 const placed = computed(() =>
   props.points
     .filter((p) => map.senegal.places[p.place ?? p.id])
-    .map((p) => ({ ...p, ...map.senegal.places[p.place ?? p.id]! }))
+    .map((p) => {
+      const at = map.senegal.places[p.place ?? p.id]!;
+      return { ...p, x: at.x + (p.dx ?? 0), y: at.y, probable: at.probable };
+    })
     // Les grands cercles d'abord : un petit n'est jamais caché sous un grand.
     .sort((a, b) => b.r - a.r),
 );
@@ -114,6 +167,15 @@ const PLACE_LABELS: Record<string, { side: 'left' | 'right'; dy: number }> = {
   Foundiougne: { side: 'right', dy: -8 },
   'Diamniadio (îles du Saloum)': { side: 'right', dy: 16 },
   Bossinkang: { side: 'right', dy: 4 },
+  Thiallane: { side: 'left', dy: 6 },
+  Bakouss: { side: 'left', dy: 12 },
+  Niafourang: { side: 'right', dy: 4 },
+  'saint-louis': { side: 'right', dy: 4 },
+  bargny: { side: 'right', dy: -4 },
+  yenne: { side: 'right', dy: 12 },
+  lompoul: { side: 'right', dy: 4 },
+  'fass-boye': { side: 'right', dy: 0 },
+  'mboro-sur-mer': { side: 'left', dy: 10 },
 };
 const labelOf = (point: { id: string; place?: string; x: number; y: number; r: number }) => {
   const rule = PLACE_LABELS[point.place ?? point.id] ?? { side: 'right', dy: 4 };
@@ -127,6 +189,8 @@ const labelOf = (point: { id: string; place?: string; x: number; y: number; r: n
 
 const diamond = (x: number, y: number, r: number) =>
   `M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z`;
+const triangle = (x: number, y: number, r: number) =>
+  `M${x},${y - r}L${x + r * 0.95},${y + r * 0.8}L${x - r * 0.95},${y + r * 0.8}Z`;
 
 const pick = (id: string) => {
   if (!props.passive) emit('select', id);
@@ -151,10 +215,28 @@ const hover = (id: string | null, event?: PointerEvent) => {
     <title :id="`${uid}-titre`">{{ title }}</title>
     <desc :id="`${uid}-desc`">{{ description }}</desc>
 
+    <defs>
+      <!-- Houle stylisée : un motif fin, sans valeur de donnée -->
+      <pattern :id="`${uid}-houle`" width="44" height="16" patternUnits="userSpaceOnUse">
+        <path d="M0 8q11-5 22 0t22 0" class="obs-map-wave" />
+      </pattern>
+    </defs>
     <rect :width="size.width" :height="size.height" class="obs-map-ocean" />
+    <rect
+      :width="size.width"
+      :height="size.height"
+      :fill="`url(#${uid}-houle)`"
+      aria-hidden="true"
+      class="obs-map-swell"
+    />
 
     <!-- ══ Route atlantique ══ -->
     <template v-if="view === 'route'">
+      <!-- Plateau côtier : deux halos sous les terres, pour détacher la côte de l'océan -->
+      <g aria-hidden="true" class="obs-map-shelf">
+        <path v-for="country in map.route.countries" :key="country.iso" :d="country.d" />
+        <path :d="map.route.canaries" />
+      </g>
       <path
         v-for="country in map.route.countries"
         :key="country.iso"
@@ -179,6 +261,19 @@ const hover = (id: string | null, event?: PointerEvent) => {
       />
 
       <text x="150" y="330" class="obs-map-sea">Océan Atlantique</text>
+
+      <!-- Courbes schématiques (ni itinéraires, ni volumes) -->
+      <g v-if="arcPaths.length" aria-hidden="true">
+        <path
+          v-for="arc in arcPaths"
+          :key="arc.id"
+          :d="arc.d"
+          pathLength="1"
+          class="obs-map-arc"
+          :class="{ 'is-drawn': animate, 'is-on': selected === arc.id }"
+          :style="animate ? { animationDelay: arc.delay } : undefined"
+        />
+      </g>
 
       <g v-for="marker in markers" :key="marker.id">
         <line
@@ -230,10 +325,11 @@ const hover = (id: string | null, event?: PointerEvent) => {
     <template v-else>
       <path v-for="n in map.senegal.neighbours" :key="n.iso" :d="n.d" class="obs-map-neighbour" />
       <path
-        v-for="region in map.senegal.regions"
-        :key="region.name"
-        :d="region.d"
+        v-for="r in map.senegal.regions"
+        :key="r.name"
+        :d="r.d"
         class="obs-map-land"
+        :class="{ 'is-region-on': r.name === region }"
       />
 
       <text x="34" y="120" class="obs-map-sea">Océan</text>
@@ -245,6 +341,12 @@ const hover = (id: string | null, event?: PointerEvent) => {
         <path
           v-if="point.shape === 'diamond'"
           :d="diamond(point.x, point.y, point.r)"
+          class="obs-map-point"
+          :class="{ 'is-selected': selected === point.id }"
+        />
+        <path
+          v-else-if="point.shape === 'triangle'"
+          :d="triangle(point.x, point.y, point.r)"
           class="obs-map-point"
           :class="{ 'is-selected': selected === point.id }"
         />
@@ -263,7 +365,7 @@ const hover = (id: string | null, event?: PointerEvent) => {
           :cy="point.y"
           :r="point.r"
           class="obs-map-point"
-          :class="{ 'is-selected': selected === point.id }"
+          :class="{ 'is-selected': selected === point.id, 'is-probable': point.probable }"
         />
         <!-- Zone de contact plus large que le repère, focalisable -->
         <circle
@@ -310,6 +412,70 @@ const hover = (id: string | null, event?: PointerEvent) => {
 
 .obs-map-ocean {
   fill: var(--obs-map-ocean);
+}
+
+.obs-map-wave {
+  fill: none;
+  stroke: var(--obs-map-wave);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+
+.obs-map-swell {
+  pointer-events: none;
+}
+
+.obs-map-shelf path {
+  fill: none;
+  stroke: var(--obs-map-shelf);
+  stroke-width: 26;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.obs-map-shelf path + path {
+  stroke-width: 12;
+}
+
+.obs-map-arc {
+  fill: none;
+  stroke: var(--obs-map-arc);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  pointer-events: none;
+}
+
+.obs-map-arc.is-on {
+  stroke: var(--obs-map-focus);
+  stroke-width: 2;
+}
+
+/* Tracé discret à l'ouverture ; sans effet si les animations sont réduites. */
+.obs-map-arc.is-drawn {
+  animation: obs-arc-draw 1.4s ease-out backwards;
+}
+
+@keyframes obs-arc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.obs-map-land.is-region-on {
+  fill: var(--obs-map-cited);
+}
+
+.obs-map-point.is-probable {
+  stroke: var(--obs-ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 2.5;
+}
+
+.obs-map:not(.is-passive) .obs-map-land.is-cited:hover,
+.obs-map:not(.is-passive) .obs-map-islands:hover {
+  filter: brightness(1.12);
 }
 
 .obs-map-land {

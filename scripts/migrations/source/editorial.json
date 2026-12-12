@@ -1,30 +1,179 @@
 {
-  "_lisezMoi": "Compléments éditoriaux PUBLICS joints à l'instantané par ID source. Aucune note interne, aucun lien Drive, aucun contact ici : tout ce fichier part dans le rendu public.",
+  "_lisezMoi": "Compléments éditoriaux PUBLICS joints à l'instantané par ID source. Aucune note interne, aucun lien Drive, aucun contact ici : tout ce fichier part dans le rendu public. `recupere` = le document a été effectivement téléchargé et ouvert par nos soins (sinon la page ne propose que la page d'origine de l'éditeur). Une couverture n'est affichée que si `recupere` est vrai ET que public/migrations-media/couvertures/<id en minuscules>.jpg existe (première page du document).",
   "sources": {
-    "ES23-24": { "groupe": "Ministère espagnol de l’Intérieur", "periode": "2023–2024", "langue": "espagnol" },
-    "ES25": { "groupe": "Ministère espagnol de l’Intérieur", "periode": "2025", "langue": "espagnol" },
-    "ES26": { "groupe": "Ministère espagnol de l’Intérieur", "periode": "Janvier–novembre 2025 et 2026", "langue": "espagnol" },
-    "CIL25": { "groupe": "CILMI", "periode": "2024–2025", "langue": "français" },
-    "CILB": { "groupe": "CILMI", "periode": "3 septembre 2024 – 31 décembre 2025 · chiffres utilisés pour 2025", "langue": "français" },
-    "OIM-AM": { "groupe": "OIM", "periode": "Avril–mai 2026", "langue": "français" },
-    "OIM-FM": { "groupe": "OIM", "periode": "Février–mars 2026", "langue": null },
-    "OIM-DJ": { "groupe": "OIM", "periode": "Décembre 2025 – janvier 2026", "langue": "anglais" },
-    "CF23": { "groupe": "Caminando Fronteras", "periode": "2023", "langue": null },
-    "CF24": { "groupe": "Caminando Fronteras", "periode": "1er janvier – 15 décembre 2024", "langue": "français" },
-    "CF25": { "groupe": "Caminando Fronteras", "periode": "1er janvier – 15 décembre 2025", "langue": "espagnol" },
-    "CF26": { "groupe": "Caminando Fronteras", "periode": "1er janvier – 31 mai 2026", "langue": "espagnol" },
-    "FRONTEX": { "groupe": "Frontex", "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026", "langue": "anglais" },
-    "HCR25": { "groupe": "HCR", "periode": "2025", "langue": "anglais" }
+    "ES23-24": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "2023–2024",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false
+    },
+    "ES25": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "2025",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false
+    },
+    "ES26": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "Janvier–novembre 2025 et 2026",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false
+    },
+    "CIL25": {
+      "groupe": "CILMI",
+      "periode": "2024–2025",
+      "langue": "français",
+      "categorie": "Statistiques officielles",
+      "nature": "Sénégalais arrivés aux Canaries",
+      "recupere": false
+    },
+    "CILB": {
+      "groupe": "CILMI",
+      "periode": "3 septembre 2024 – 31 décembre 2025 · chiffres utilisés pour 2025",
+      "langue": "français",
+      "categorie": "Bilan institutionnel",
+      "nature": "Actions de l’État sénégalais",
+      "recupere": false
+    },
+    "OIM-AM": {
+      "groupe": "OIM",
+      "periode": "Avril–mai 2026",
+      "langue": "français",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false
+    },
+    "OIM-FM": {
+      "groupe": "OIM",
+      "periode": "Février–mars 2026",
+      "langue": null,
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false
+    },
+    "OIM-DJ": {
+      "groupe": "OIM",
+      "periode": "Décembre 2025 – janvier 2026",
+      "langue": "anglais",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false
+    },
+    "CF23": {
+      "groupe": "Caminando Fronteras",
+      "periode": "2023",
+      "langue": null,
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true
+    },
+    "CF24": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 15 décembre 2024",
+      "langue": "français",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true
+    },
+    "CF25": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 15 décembre 2025",
+      "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true
+    },
+    "CF26": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 31 mai 2026",
+      "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true
+    },
+    "FRONTEX": {
+      "groupe": "Frontex",
+      "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026",
+      "langue": "anglais",
+      "categorie": "Jeu de données",
+      "nature": "Détections aux frontières",
+      "recupere": true
+    },
+    "HCR25": {
+      "groupe": "HCR",
+      "periode": "2025",
+      "langue": "anglais",
+      "categorie": "Tableau de bord",
+      "nature": "Arrivées par mer et par terre",
+      "recupere": false
+    }
   },
   "sigles": [
-    { "sigle": "APS", "definition": "Agence de presse sénégalaise" },
-    { "sigle": "CCADM", "definition": "Centre de collecte et d’analyse des données sur la migration, rattaché au CILMI" },
-    { "sigle": "CILMI", "definition": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)" },
-    { "sigle": "DAMT", "definition": "Departure Areas Monitoring Tool, outil de suivi des zones de départ de l’OIM" },
-    { "sigle": "DSN", "definition": "Departamento de Seguridad Nacional, département de la sécurité nationale (Espagne)" },
-    { "sigle": "DTM", "definition": "Displacement Tracking Matrix, matrice de suivi des déplacements de l’OIM" },
-    { "sigle": "Frontex", "definition": "Agence européenne de garde-frontières et de garde-côtes" },
-    { "sigle": "HCR", "definition": "Haut-Commissariat des Nations unies pour les réfugiés" },
-    { "sigle": "OIM", "definition": "Organisation internationale pour les migrations" }
+    {
+      "sigle": "APS",
+      "definition": "Agence de presse sénégalaise"
+    },
+    {
+      "sigle": "CCADM",
+      "definition": "Centre de collecte et d’analyse des données sur la migration, rattaché au CILMI"
+    },
+    {
+      "sigle": "CICR",
+      "definition": "Comité international de la Croix-Rouge, qui aide les familles à rechercher un proche"
+    },
+    {
+      "sigle": "CILEC",
+      "definition": "Comité interministériel de lutte contre l’émigration clandestine, nom du comité dans la stratégie nationale de 2022"
+    },
+    {
+      "sigle": "CILMI",
+      "definition": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "DAMT",
+      "definition": "Departure Areas Monitoring Tool, outil de suivi des zones de départ de l’OIM"
+    },
+    {
+      "sigle": "DNLT",
+      "definition": "Division nationale de lutte contre le trafic de migrants et pratiques assimilées (police, Sénégal)"
+    },
+    {
+      "sigle": "DPAF",
+      "definition": "Direction de la police de l’air et des frontières (Sénégal)"
+    },
+    {
+      "sigle": "DSN",
+      "definition": "Departamento de Seguridad Nacional, département de la sécurité nationale (Espagne)"
+    },
+    {
+      "sigle": "DTM",
+      "definition": "Displacement Tracking Matrix, matrice de suivi des déplacements de l’OIM"
+    },
+    {
+      "sigle": "Frontex",
+      "definition": "Agence européenne de garde-frontières et de garde-côtes"
+    },
+    {
+      "sigle": "HCR",
+      "definition": "Haut-Commissariat des Nations unies pour les réfugiés"
+    },
+    {
+      "sigle": "MMP",
+      "definition": "Missing Migrants Project, base de l’OIM sur les décès et disparitions en migration"
+    },
+    {
+      "sigle": "OIM",
+      "definition": "Organisation internationale pour les migrations"
+    },
+    {
+      "sigle": "SNLMI",
+      "definition": "Stratégie nationale de lutte contre la migration irrégulière (Sénégal)"
+    }
   ]
 }

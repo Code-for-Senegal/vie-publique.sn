@@ -1,0 +1,7 @@
+{
+  "_lisezMoi": "Photographies éditoriales de l’Observatoire, par emplacement. `null` = aucune photo validée : l’emplacement n’est pas rendu (un repère de mise en page n’apparaît qu’en démonstration, sur le serveur de développement). Une photo n’est publiée qu’avec un crédit, un texte alternatif et l’accord de son auteur ; fichier dans public/migrations-media/photos/ (pas public/migrations/ : ce dossier masquerait la page). Besoins détaillés : docs/modules/migrations/observatoire-migrations.md.",
+  "emplacements": {
+    "bilan-humain": null,
+    "profils": null
+  }
+}

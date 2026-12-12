@@ -20,7 +20,7 @@ import { parseCsv, toPublicPortraits } from '../../shared/migrations-editorial.t
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 const OUTPUT = path('../../app/assets/data/migrations/portraits.json');
-const PHOTOS = path('../../public/migrations/portraits/');
+const PHOTOS = path('../../public/migrations-media/portraits/');
 
 const arg = process.argv[2];
 if (!arg) {
@@ -33,13 +33,14 @@ const portraits = toPublicPortraits(rows);
 
 for (const portrait of portraits) {
   if (portrait.photo && !existsSync(PHOTOS + portrait.photo.src.split('/').pop())) {
-    console.warn(`⚠ ${portrait.id} : photo introuvable dans public/migrations/portraits/ — fiche publiée sans photo`);
+    console.warn(`⚠ ${portrait.id} : photo introuvable dans public/migrations-media/portraits/ — fiche publiée sans photo`);
     portrait.photo = null;
   }
 }
 
 const current = JSON.parse(readFileSync(OUTPUT, 'utf8'));
-writeFileSync(OUTPUT, `${JSON.stringify({ _lisezMoi: current._lisezMoi, portraits }, null, 2)}\n`);
+// `attribution` (mention du partenaire) se règle à la main dans le fichier : on la conserve.
+writeFileSync(OUTPUT, `${JSON.stringify({ ...current, portraits }, null, 2)}\n`);
 console.log(
   `✔ ${portraits.length} fiche(s) publiée(s) sur ${rows.length} ligne(s) du lot — ` +
     `${rows.length - portraits.length} écartée(s) (non validée, sans accord, suspendue, mineur ou incomplète).`,

@@ -28,6 +28,14 @@ export interface MigrationsSource {
   periode: string | null;
   /** Langue du document, si connue. */
   langue: string | null;
+  /** Type de publication (filtre « Catégorie » des documents). */
+  categorie: string | null;
+  /** Nature des données publiées, en clair. */
+  nature: string | null;
+  /** Le document a été effectivement téléchargé et ouvert par la rédaction. */
+  recupere: boolean;
+  /** Première page du document (image locale), seulement s'il a été récupéré. */
+  couverture: string | null;
   /** Page d'origine (avec repère de page quand il existe). */
   url: string;
   /** Document de l'éditeur (PDF, fichier), s'il est distinct de la page d'origine. */
@@ -81,7 +89,62 @@ export interface MigrationsPlace {
   personnes: number;
   /** `suspendu` : toponyme non identifié avec certitude → tableau seulement, pas de repère. */
   placement: 'place' | 'suspendu';
+  /**
+   * Confiance de la géolocalisation : `elevee` (correspondance unique, graphie attestée),
+   * `moyenne` (repère « localisation probable »), `faible` (non placé).
+   */
+  confiance: MigrationsGeoConfidence;
+  region: string | null;
+  departement: string | null;
+  commune: string | null;
+  /** Sources de géolocalisation (référentiels ouverts), en clair. */
+  references: string[];
   note: string | null;
+}
+
+export type MigrationsGeoConfidence = 'elevee' | 'moyenne' | 'faible';
+
+/** Un lieu de départ cumulé sur plusieurs bulletins compatibles (périodes disjointes). */
+export interface MigrationsPlaceTotal extends MigrationsPlace {
+  /** Détail par période, dans l'ordre chronologique. */
+  parPeriode: { periode: string; idSource: string; pirogues: number; personnes: number }[];
+}
+
+/** Part des personnes (ou embarcations) recensées que la carte représente. */
+export interface MigrationsCoverage {
+  total: number;
+  /** Lieux placés avec une confiance élevée. */
+  confirme: number;
+  /** Lieux placés avec une confiance moyenne (« localisation probable »). */
+  probable: number;
+  /** Lieux non placés : comptés dans le total, absents de la carte. */
+  nonPlace: number;
+}
+
+/** Chiffres clés de l'ouverture pour une période au choix. */
+export interface MigrationsHeadline {
+  /** Clé d'URL (`2026`, `2025`…). */
+  key: string;
+  year: number;
+  /** Année en cours : cumuls partiels, périodes différentes selon l'organisme. */
+  provisional: boolean;
+  arrivals: MigrationsHeadlineFigure | null;
+  toll: MigrationsHeadlineFigure | null;
+  /** Évolution des arrivées par rapport à la période COMPARABLE (jamais partiel vs complet). */
+  change: { pct: number; basis: string } | null;
+  /** Pourquoi l'évolution n'est pas calculée, le cas échéant. */
+  changeMissing: string | null;
+  /** Embarcations arrivées sur la même période que `arrivals`, si publiées. */
+  boats: number | null;
+}
+
+export interface MigrationsHeadlineFigure {
+  value: number;
+  /** Période couverte, en clair (« du 1er janvier au 30 novembre 2026 », « année complète »). */
+  periode: string;
+  /** Organisme, en clair. */
+  source: string;
+  idSource: string;
 }
 
 export interface MigrationsPlacesPeriod {
@@ -231,6 +294,15 @@ export interface MigrationsModel {
     /** Dernier mois publié, en clair (« octobre 2026 »). */
     lastMonthLabel: string;
   };
+  /** Chiffres clés de l'ouverture, de la période la plus récente à la plus ancienne. */
+  headlines: MigrationsHeadline[];
+  /** Cumul des lieux de départ sur les bulletins compatibles, et périodes retenues. */
+  placesCumul: {
+    periodes: string[];
+    persons: number;
+    boats: number;
+    places: MigrationsPlaceTotal[];
+  };
   /** Sources effectivement utilisées par la page. */
   sources: MigrationsSource[];
 }
@@ -258,11 +330,30 @@ export interface MigrationsRelatedItem {
   /** Rubrique ou type de document. */
   kind: string;
   cover: string | null;
+  /** Début du texte, nettoyé (articles seulement). */
+  excerpt: string | null;
 }
 
 export interface MigrationsRelatedContent {
   articles: MigrationsRelatedItem[];
   documents: MigrationsRelatedItem[];
+}
+
+/**
+ * Photographie éditoriale. Aucune image n'est publiée sans crédit ni texte
+ * alternatif ; une image générée n'est jamais présentée comme un fait réel.
+ */
+export interface MigrationsPhoto {
+  /** Chemin public (`/migrations-media/photos/…`), adresse complète ou identifiant de fichier du CMS. */
+  src: string;
+  alt: string;
+  credit: string;
+  legende?: string | null;
+  /** Publication ou fonds d'où vient l'image, et son adresse. */
+  source?: string | null;
+  sourceUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
 }
 
 // ─── Contenus éditoriaux : événements et portraits (V2) ──────────────────────
@@ -271,11 +362,17 @@ export interface MigrationsRelatedContent {
 // entrer dans le dépôt ni dans un fichier servi au navigateur.
 
 /** Ce que désigne le lieu rattaché à un événement. */
-export type MigrationsPlaceNature = 'depart' | 'dernieres-nouvelles' | 'incident';
+/**
+ * À ne jamais confondre : lieu de départ, lieu des dernières nouvelles, lieu de
+ * l'incident (ou du secours), localité de résidence des personnes concernées.
+ */
+export type MigrationsPlaceNature = 'depart' | 'dernieres-nouvelles' | 'incident' | 'residence';
 
 export type MigrationsFigureStatus = 'confirme' | 'provisoire' | 'inconnu';
 
 export interface MigrationsEventFigure {
+  /** Rôle du chiffre (ordre et libellé d'affichage stables). */
+  cle: 'embarcations' | 'a-bord' | 'secourus' | 'deces' | 'disparus' | 'autre';
   libelle: string;
   /** `null` = inconnu. Jamais déduit par soustraction. */
   valeur: number | null;
@@ -300,10 +397,17 @@ export interface MigrationsEventRevision {
 export interface MigrationsEvent {
   id: string;
   titre: string;
+  /** Nature du fait, en clair (« Naufrage », « Secours en mer »…). */
+  type: string | null;
   resume: string;
-  /** Date du fait (AAAA-MM-JJ). */
+  /** Date du fait (AAAA-MM-JJ) : sert au classement. */
   dateFait: string;
+  /** Précision en clair quand la date est une période ou une attribution. */
+  dateLibelle: string | null;
+  /** Date du dernier bilan vérifié. */
   dateMaj: string;
+  /** À qui le bilan est attribué (autorité, média). */
+  attribution: string | null;
   lieu: {
     nom: string;
     nature: MigrationsPlaceNature;
@@ -320,22 +424,46 @@ export interface MigrationsEvent {
   aLaUne: boolean;
 }
 
-export type MigrationsPortraitStatus = 'disparu' | 'decede';
+/** Situation actuelle VÉRIFIÉE. Une disparition n'est pas un décès. */
+export type MigrationsPortraitStatus = 'disparu' | 'decede' | 'retrouve';
+
+export type MigrationsPortraitLinkType = 'publication' | 'reportage' | 'article' | 'video';
+
+export interface MigrationsPortraitLink {
+  /** `publication` = publication d'origine du journaliste ; `video` = témoignage filmé. */
+  type: MigrationsPortraitLinkType;
+  titre: string;
+  media: string | null;
+  url: string;
+}
 
 export interface MigrationsPortrait {
   id: string;
+  /** Adresse de la fiche : /migrations/visages/<slug>. */
+  slug: string;
   /** Nom d'affichage autorisé par la famille. */
   nomPublic: string;
   /** Une disparition n'est pas un décès : le statut est toujours explicite. */
   statut: MigrationsPortraitStatus;
+  /** Âge au moment du signalement, tel que validé (« 35 ans », « la vingtaine »). */
+  age: string | null;
   /** Date ou année des dernières nouvelles, telle que validée (« 2024 », « mars 2025 »). */
   dernieresNouvelles: string;
   annee: number | null;
-  /** Localité générale, seulement si validée. */
+  /** Localité d'ORIGINE (résidence), seulement si validée — distincte du lieu de départ. */
   localite: string | null;
+  /** Date du départ, telle que validée. */
+  departDate: string | null;
+  /** Localité du DÉPART, seulement si validée. */
+  departLieu: string | null;
   recit: string;
+  /** Fil des informations disponibles, du plus ancien au plus récent. */
+  chronologie: { date: string; texte: string }[];
   photo: { src: string; credit: string } | null;
+  /** Témoignages vidéo, reportages, publications d'origine, articles complémentaires. */
+  liens: MigrationsPortraitLink[];
   sourcePublique: { titre: string; url: string } | null;
+  /** Date de dernière vérification (AAAA-MM-JJ). */
   miseAJour: string;
   evenementId: string | null;
 }

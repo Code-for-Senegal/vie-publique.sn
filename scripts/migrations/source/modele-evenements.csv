@@ -1,0 +1,7 @@
+id;validation;titre;type;date_fait;date_libelle;date_maj;lieu_nom;lieu_nature;lieu_cle;resume;embarcations;a_bord;a_bord_statut;secourus;secourus_statut;deces;deces_statut;disparus;disparus_statut;attribution_bilan;revisions;sources;photo;photo_credit;photo_alt;a_la_une
+# Une ligne par ÉVÉNEMENT (pas par article). Contenu public uniquement : aucune note interne, aucun nom de victime ou de proche, aucun lien Drive.;;;;;;;;;;;;;;;;;;;;;;;;;;
+# validation = publie pour afficher · date_fait = AAAA-MM-JJ · date_libelle = précision en clair (facultatif) · date_maj = date du dernier bilan vérifié;;;;;;;;;;;;;;;;;;;;;;;;;;
+# lieu_nature = depart | dernieres-nouvelles | incident | residence (ne jamais les confondre) · lieu_cle = clé d’un repère de lieux.json (vide = non placé sur la carte);;;;;;;;;;;;;;;;;;;;;;;;;;
+# Chiffres : valeur + statut (confirme | provisoire | inconnu). Statut « inconnu » sans valeur = « Inconnu » affiché ; valeur ET statut vides = chiffre non affiché. Jamais de chiffre obtenu par soustraction.;;;;;;;;;;;;;;;;;;;;;;;;;;
+# revisions = une ligne par ancien bilan : date | libellé | valeur | source · sources = une ligne par article : média | titre | https://… | AAAA-MM-JJ;;;;;;;;;;;;;;;;;;;;;;;;;;
+# photo = fichier déposé dans public/migrations/evenements/ (jamais publiée sans photo_credit ni photo_alt) · a_la_une = oui pour au plus un événement;;;;;;;;;;;;;;;;;;;;;;;;;;

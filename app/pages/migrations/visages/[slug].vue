@@ -1,0 +1,306 @@
+<script setup lang="ts">
+import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import type { MigrationsPortraitLinkType } from '~~/types/migrations';
+
+/**
+ * Fiche d'un portrait de « Les visages du drame » — adresse partageable
+ * `/migrations/visages/<slug>`.
+ *
+ * Seules les fiches PUBLIÉES existent : validées, avec l'accord de diffusion de la
+ * famille, sans mineur identifiable (voir toPublicPortraits). Tout autre slug
+ * répond 404. La fiche ne montre que les champs publics ; ni contact, ni note de
+ * travail, ni preuve d'accord n'atteignent cette page.
+ * Comme toute la section, la page reste en `noindex` (posé par le layout).
+ */
+definePageMeta({ layout: 'migrations', colorMode: 'light' });
+
+const route = useRoute();
+const { events, portraits, attribution, demo } = await useMigrationsEditorial();
+const portraitLink = useMigrationsPortraitLink();
+
+const portrait = portraits.find((p) => p.slug === route.params.slug);
+if (!portrait) {
+  throw createError({ statusCode: 404, statusMessage: 'Portrait introuvable', fatal: true });
+}
+
+const formatDate = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : iso;
+
+const event = events.find((e) => e.id === portrait.evenementId) ?? null;
+const backQuery = demo ? { demo: '1' } : undefined;
+
+/** Ce que l'on sait, champ par champ. Un champ non validé n'est pas affiché. */
+const facts = [
+  { label: 'Âge au moment du signalement', value: portrait.age },
+  { label: 'Localité d’origine', value: portrait.localite },
+  { label: 'Date du départ', value: portrait.departDate },
+  { label: 'Lieu du départ', value: portrait.departLieu },
+  { label: 'Dernières nouvelles', value: portrait.dernieresNouvelles },
+].filter((fact): fact is { label: string; value: string } => !!fact.value);
+
+const LINK_GROUPS: { type: MigrationsPortraitLinkType; title: string }[] = [
+  { type: 'video', title: 'Témoignages vidéo de la famille' },
+  { type: 'reportage', title: 'Reportages' },
+  { type: 'publication', title: 'Publications d’origine' },
+  { type: 'article', title: 'Articles complémentaires' },
+];
+const linkGroups = LINK_GROUPS.map((group) => ({
+  ...group,
+  links: portrait.liens.filter((link) => link.type === group.type),
+})).filter((group) => group.links.length);
+
+/** Autres portraits, pour poursuivre la lecture. */
+const others = portraits.filter((p) => p.id !== portrait.id).slice(0, 3);
+
+useSeoMeta({
+  title: `${portrait.nomPublic} · Les visages du drame`,
+  description: `${PORTRAIT_STATUS[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations.`,
+});
+</script>
+
+<template>
+  <article class="obs-wrap obs-fiche">
+    <!-- Retiré du build de production, comme le mode démonstration lui-même -->
+    <DevOnly>
+      <p v-if="demo" class="obs-fiche-demo" role="note">
+        Mode démonstration : cette fiche est fictive et ne décrit aucune personne réelle.
+      </p>
+    </DevOnly>
+
+    <nav aria-label="Retour" class="text-sm">
+      <NuxtLink :to="{ path: '/migrations', query: backQuery, hash: '#visages' }" class="obs-link">
+        <span aria-hidden="true">←</span> Les visages du drame
+      </NuxtLink>
+    </nav>
+
+    <div class="obs-fiche-grid mt-6">
+      <header class="min-w-0">
+        <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
+          Portrait · {{ PORTRAIT_STATUS[portrait.statut] }}
+        </p>
+        <h1 class="obs-serif obs-t1 mt-2 text-[34px] leading-tight sm:text-[44px]">
+          {{ portrait.nomPublic }}
+        </h1>
+        <p class="obs-t2 mt-3 text-[17px] leading-relaxed">
+          <template v-if="portrait.statut === 'disparu'">
+            Sa famille est sans nouvelles depuis {{ portrait.dernieresNouvelles }}.
+          </template>
+          <template v-else-if="portrait.statut === 'retrouve'">
+            Le contact avec sa famille a été rétabli. Dernières nouvelles :
+            {{ portrait.dernieresNouvelles }}.
+          </template>
+          <template v-else>
+            Son décès a été confirmé. Dernières nouvelles : {{ portrait.dernieresNouvelles }}.
+          </template>
+        </p>
+
+        <dl class="obs-fiche-facts">
+          <div v-for="fact in facts" :key="fact.label">
+            <dt class="obs-t3 text-sm">{{ fact.label }}</dt>
+            <dd class="obs-t1 text-[15px] font-medium">{{ fact.value }}</dd>
+          </div>
+          <div>
+            <dt class="obs-t3 text-sm">Situation vérifiée</dt>
+            <dd class="obs-t1 text-[15px] font-medium">
+              {{ PORTRAIT_STATUS[portrait.statut] }}
+              <span class="obs-t3 font-normal">
+                · vérifiée le {{ formatDate(portrait.miseAJour) }}
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      <MigrationsPhoto
+        v-if="portrait.photo"
+        :photo="{ ...portrait.photo, alt: `Portrait de ${portrait.nomPublic}` }"
+        ratio="4/5"
+        sizes="(min-width: 1024px) 24rem, 100vw"
+        eager
+        class="obs-fiche-photo"
+      />
+    </div>
+
+    <div class="obs-fiche-body">
+      <section aria-labelledby="fiche-recit">
+        <h2 id="fiche-recit" class="obs-block-title">Son histoire</h2>
+        <p class="obs-t1 mt-3 whitespace-pre-line text-[17px] leading-[1.75]">
+          {{ portrait.recit }}
+        </p>
+      </section>
+
+      <section v-if="portrait.chronologie.length" aria-labelledby="fiche-chrono" class="mt-10">
+        <h2 id="fiche-chrono" class="obs-block-title">Chronologie</h2>
+        <ol class="obs-fiche-chrono mt-4">
+          <li v-for="(step, i) in portrait.chronologie" :key="i">
+            <p class="obs-t3 text-sm font-semibold">{{ step.date }}</p>
+            <p class="obs-t1 text-[15px] leading-relaxed">{{ step.texte }}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section v-if="event" aria-labelledby="fiche-evenement" class="mt-10">
+        <h2 id="fiche-evenement" class="obs-block-title">Événement lié</h2>
+        <p class="obs-t2 mt-2 text-[15px] leading-relaxed">
+          <NuxtLink
+            :to="{ path: '/migrations', query: backQuery, hash: `#evenement-${event.id}` }"
+            class="obs-link"
+          >
+            {{ event.titre }}
+          </NuxtLink>
+          · {{ formatDate(event.dateFait) }}, {{ event.lieu.nom }}
+        </p>
+      </section>
+
+      <section
+        v-for="group in linkGroups"
+        :key="group.type"
+        :aria-labelledby="`fiche-liens-${group.type}`"
+        class="mt-10"
+      >
+        <h2 :id="`fiche-liens-${group.type}`" class="obs-block-title">{{ group.title }}</h2>
+        <ul class="obs-rule mt-3 border-t">
+          <li v-for="link in group.links" :key="link.url" class="obs-rule border-b py-3">
+            <a :href="link.url" target="_blank" rel="noopener" class="obs-link text-[15px]">
+              {{ link.titre }}<span class="sr-only"> (nouvel onglet)</span>
+            </a>
+            <span v-if="link.media" class="obs-t3 block text-sm">{{ link.media }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <footer class="obs-rule obs-t2 mt-12 space-y-2 border-t pt-5 text-sm leading-relaxed">
+        <p v-if="portrait.sourcePublique">
+          Source :
+          <a :href="portrait.sourcePublique.url" target="_blank" rel="noopener" class="obs-link">
+            {{ portrait.sourcePublique.titre }}<span class="sr-only"> (nouvel onglet)</span>
+          </a>
+        </p>
+        <p>Dernière vérification : {{ formatDate(portrait.miseAJour) }}.</p>
+        <p v-if="attribution">
+          Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par le
+          journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
+        </p>
+        <p>
+          Ce portrait est publié avec l’accord de la famille. Il ne s’ajoute à aucun décompte de
+          l’Observatoire.
+        </p>
+        <p>
+          <NuxtLink to="/contact" class="obs-link">Demander une correction ou un retrait</NuxtLink>
+        </p>
+      </footer>
+    </div>
+
+    <aside v-if="others.length" aria-labelledby="fiche-autres" class="obs-rule mt-14 border-t pt-8">
+      <h2 id="fiche-autres" class="obs-block-title">Autres portraits</h2>
+      <ul class="mt-4 grid gap-x-8 sm:grid-cols-3">
+        <li v-for="other in others" :key="other.id" class="obs-rule border-b py-3 sm:border-b-0">
+          <NuxtLink :to="portraitLink(other.slug)" class="group block">
+            <span class="obs-serif obs-t1 block text-lg leading-snug group-hover:underline">
+              {{ other.nomPublic }}
+            </span>
+            <span class="obs-t2 block text-sm">
+              {{ PORTRAIT_STATUS[other.statut] }} · {{ other.dernieresNouvelles }}
+            </span>
+          </NuxtLink>
+        </li>
+      </ul>
+      <p class="mt-6 text-sm">
+        <NuxtLink
+          :to="{ path: '/migrations', query: backQuery, hash: '#visages' }"
+          class="obs-link"
+        >
+          Voir tous les portraits
+        </NuxtLink>
+      </p>
+    </aside>
+  </article>
+</template>
+
+<style scoped>
+.obs-fiche {
+  padding-top: 1.5rem;
+  padding-bottom: 4rem;
+}
+
+.obs-fiche-demo {
+  margin-bottom: 1.25rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--obs-ink-3);
+  color: var(--obs-ink-2);
+  font-size: 0.875rem;
+}
+
+.obs-fiche-grid {
+  display: grid;
+  gap: 1.75rem;
+}
+
+/* Téléphone : la photo vient avant le texte, dans un cadre contenu. */
+.obs-fiche-photo {
+  order: -1;
+  max-width: 20rem;
+}
+
+@media (min-width: 768px) {
+  .obs-fiche {
+    padding-top: 2.5rem;
+  }
+
+  .obs-fiche-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    align-items: start;
+    gap: 3.5rem;
+  }
+
+  .obs-fiche-photo {
+    order: 0;
+    max-width: none;
+  }
+}
+
+.obs-fiche-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid var(--obs-ink);
+  gap: 1rem 2rem;
+}
+
+.obs-fiche-body {
+  max-width: 44rem;
+  margin-top: 3rem;
+}
+
+.obs-fiche-chrono {
+  border-left: 1px solid var(--obs-rule);
+}
+
+.obs-fiche-chrono li {
+  position: relative;
+  padding: 0 0 1.1rem 1.25rem;
+}
+
+.obs-fiche-chrono li::before {
+  position: absolute;
+  top: 0.4rem;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--obs-ink-3);
+  content: '';
+}
+
+.obs-fiche-chrono li:last-child {
+  padding-bottom: 0;
+}
+</style>

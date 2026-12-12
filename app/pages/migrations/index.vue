@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
 import { expandMonths, frontexRows, observationToRow } from '#shared/migrations';
-import { toPublicEvents, toPublicPortraits } from '#shared/migrations-editorial';
-import eventsJson from '~/assets/data/migrations/evenements.json';
-import mapJson from '~/assets/data/migrations/map.json';
-import portraitsJson from '~/assets/data/migrations/portraits.json';
 import {
   MIGRATIONS_MAP_VIEWS,
   MIGRATIONS_SECTIONS,
   type MigrationsMapView,
   useMigrationsActiveSection,
 } from '~/config/migrations';
+import photosJson from '~/assets/data/migrations/photos.json';
 import type { BarRow } from '~/components/Migrations/BarRows.vue';
 import type {
   MigrationsDataRow,
-  MigrationsEvent,
-  MigrationsPortrait,
+  MigrationsPhoto,
   MigrationsRelatedContent,
   MigrationsValue,
 } from '~~/types/migrations';
@@ -54,28 +50,44 @@ const consolidation = formatDate(`${model.dateConsolidation}T00:00:00Z`);
 
 // ─── Contenus éditoriaux : événements et portraits ───────────────────────────
 
-const placedKeys = Object.keys(mapJson.senegal.places);
-let events: MigrationsEvent[] = toPublicEvents(eventsJson.evenements, placedKeys);
-let portraits = portraitsJson.portraits as MigrationsPortrait[];
+// Validés (fichiers versionnés) ou, en développement avec `?demo=1`, fictifs.
+const { events, portraits, attribution, demo } = await useMigrationsEditorial();
 
-// Aperçu LOCAL des composants avec des fiches techniques anonymes : `?demo=1`,
-// serveur de développement uniquement. En production, `import.meta.dev` vaut
-// `false` à la compilation : ce bloc et le module de démonstration disparaissent.
-const demo = import.meta.dev && route.query.demo === '1';
-if (import.meta.dev && demo) {
-  const fixtures = await import('~~/test/fixtures/migrations/demo');
-  events = toPublicEvents(fixtures.demoEventRows, placedKeys);
-  portraits = toPublicPortraits(fixtures.demoPortraitRows);
-}
+/** Photographies éditoriales validées, par emplacement (`null` = rien n'est rendu). */
+const photos = photosJson.emplacements as Record<string, MigrationsPhoto | null>;
+/** Repère de mise en page d'une photo attendue : démonstration seulement. */
+const slot = (text: string) => (demo ? text : '');
 
 // ─── 01 · Ouverture ──────────────────────────────────────────────────────────
 
 const latestToll = toll.filter((t) => !t.partial && t.atlantic).at(-1) ?? null;
 const partialPersons = arrivals.partial?.persons.at(-1) ?? null;
 const partialPersonsPrev = arrivals.partial?.persons.at(-2) ?? null;
-const partialBoats = arrivals.partial?.boats.at(-1) ?? null;
-const partialBoatsPrev = arrivals.partial?.boats.at(-2) ?? null;
 const lastDeparture = departures.at(-1) ?? null;
+
+// Chiffres clés : période au choix (paramètre d'URL `chiffres`). Par défaut, la plus
+// récente. Chaque chiffre garde sa période et sa source : rien n'est aligné de force.
+const { headlines } = model;
+const initialHeadline = queryValue('chiffres');
+const headlineKey = ref(
+  headlines.some((h) => h.key === initialHeadline) ? initialHeadline! : (headlines[0]?.key ?? ''),
+);
+const headline = computed(() => headlines.find((h) => h.key === headlineKey.value) ?? headlines[0]);
+
+// Carte de l'ouverture : le survol nomme le pays, le clic ouvre la carte détaillée.
+const heroHover = ref<string | null>(null);
+const heroPlaceLabel = computed(() => {
+  if (!heroHover.value) return null;
+  if (heroHover.value === 'canaries') return 'Îles Canaries · destination';
+  const country = embarkation?.countries.find(
+    (label) =>
+      label
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') === heroHover.value,
+  );
+  return country ? `${country} · pays d’embarquement cité par l’OIM` : null;
+});
 
 // ─── 02 · Arrivées ───────────────────────────────────────────────────────────
 
@@ -160,15 +172,23 @@ const mapIndicator = ref<'personnes' | 'pirogues'>(
   queryValue('indicateur') === 'pirogues' ? 'pirogues' : 'personnes',
 );
 const mapSelected = ref(queryValue('lieu') ?? '');
+const mapCumul = ref(queryValue('cumul') === '1');
 
 /** « Voir les départs au Sénégal » / « Voir sur la carte » : l'ancre fait défiler, on règle la vue. */
 const showDepartures = () => {
   mapView.value = 'departs';
+  mapCumul.value = false;
   mapSelected.value = '';
 };
 const locateEvent = (id: string) => {
   mapView.value = 'evenements';
   mapSelected.value = id;
+};
+/** Clic sur un pays de la carte d'ouverture : même pays, dans la carte détaillée. */
+const openRoutePlace = (id: string) => {
+  mapView.value = 'route';
+  mapSelected.value = id;
+  window.location.hash = 'carte';
 };
 
 // ─── 06 · Actualités et chronologie ──────────────────────────────────────────
@@ -179,18 +199,21 @@ const { data: related, error: relatedError } = await useAsyncData<MigrationsRela
   () => $fetch<MigrationsRelatedContent>('/api/migrations/ressources'),
   { default: () => null },
 );
-const featuredEvent = events.find((e) => e.aLaUne) ?? null;
-const featuredArticle = computed(() => related.value?.articles[0] ?? null);
-const briefArticles = computed(() => related.value?.articles.slice(1) ?? []);
+/** Trois articles illustrés en tête de rubrique ; les suivants en brèves. */
+const leadArticles = computed(() => related.value?.articles.slice(0, 3) ?? []);
+const briefArticles = computed(() => related.value?.articles.slice(3) ?? []);
 const chronoPlace = ref(queryValue('localite') ?? '');
+const chronoYear = ref(queryValue('annee-chrono') ?? '');
 
 // ─── 07 · Les visages du drame ───────────────────────────────────────────────
 
 const portraitSearch = ref('');
 const portraitYear = ref(queryValue('annee-visages') ?? '');
-const portraitOpen = ref(
-  portraits.some((p) => p.id === queryValue('fiche')) ? queryValue('fiche')! : '',
-);
+// Ancien lien partagé `?fiche=<id>` (V2) : la fiche a désormais sa propre adresse.
+const legacyPortrait = portraits.find((p) => p.id === queryValue('fiche'));
+if (legacyPortrait) {
+  await navigateTo(useMigrationsPortraitLink()(legacyPortrait.slug), { redirectCode: 301 });
+}
 
 // ─── 08 · Dossiers et documents — filtres LOCAUX année / organisme ───────────
 
@@ -225,11 +248,16 @@ const sourcesShown = computed(() =>
     ? model.sources.filter((s) => s.groupe === groupSelected.value)
     : model.sources,
 );
+const reportCategories = [
+  ...new Set(reports.map((s) => s.categorie).filter((c): c is string => !!c)),
+];
+const reportCategory = ref('');
 const reportsShown = computed(() =>
   reports.filter(
     (s) =>
       (!groupSelected.value || s.groupe === groupSelected.value) &&
-      (!reportYear.value || yearsOf(s.periode).includes(reportYear.value)),
+      (!reportYear.value || yearsOf(s.periode).includes(reportYear.value)) &&
+      (!reportCategory.value || s.categorie === reportCategory.value),
   ),
 );
 /** Sigle court d'un organisme, pour la couverture typographique d'un rapport. */
@@ -329,26 +357,37 @@ useHead({ titleTemplate: '%s' });
 
 <template>
   <div>
+    <!-- Aperçu de développement : rappelle que rien de ce qui suit n'est réel -->
+    <DevOnly>
+      <p v-if="demo" class="obs-demo" role="status">
+        Aperçu de développement · portraits et événements <strong>fictifs</strong>, absents du site
+        public.
+      </p>
+    </DevOnly>
+
     <!-- ══ 01 · Ouverture : bandeau bleu océan, pleine largeur ══ -->
     <section id="vue-ensemble" class="obs-hero" aria-labelledby="vue-ensemble-titre">
       <div class="obs-dark obs-hero-band">
         <div class="obs-wrap obs-hero-inner">
           <div class="obs-hero-text">
-            <p class="obs-accent text-xs font-semibold uppercase tracking-[0.18em]">
+            <p
+              class="obs-accent flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em]"
+            >
+              <MigrationsLogo :size="22" class="obs-t1" />
               Observatoire des migrations
             </p>
             <h1
               id="vue-ensemble-titre"
               tabindex="-1"
-              class="obs-serif obs-t1 mt-5 text-[38px] leading-[1.08] sm:text-[50px] xl:text-[60px]"
+              class="obs-serif obs-t1 mt-4 text-[33px] leading-[1.08] sm:mt-5 sm:text-[50px] xl:text-[60px]"
             >
               La route atlantique vers les Canaries
             </h1>
-            <p class="obs-t2 mt-6 max-w-xl text-lg leading-relaxed sm:text-xl">
+            <p class="obs-t2 mt-4 max-w-xl text-[17px] leading-relaxed sm:mt-6 sm:text-xl">
               Suivez les arrivées aux Canaries, les départs signalés au Sénégal et le bilan humain
               des traversées.
             </p>
-            <p class="mt-8 flex flex-wrap gap-3">
+            <p class="mt-6 flex flex-wrap gap-3 sm:mt-8">
               <a href="#arrivees" class="obs-cta is-primary">Explorer les données</a>
               <a href="#carte" class="obs-cta" @click="showDepartures">
                 Voir les départs au Sénégal
@@ -363,101 +402,136 @@ useHead({ titleTemplate: '%s' });
             <MigrationsMap
               uid="obs-ouverture-carte"
               view="route"
-              passive
+              arcs
+              animate
               title="Carte de la côte ouest-africaine et des îles Canaries"
-              :description="`Le Sénégal est mis en évidence. Pays d’embarquement cités par l’OIM : ${embarkation?.countries.join(', ') ?? 'non disponibles'}. Destination : îles Canaries.`"
+              :description="`Le Sénégal est mis en évidence. Pays d’embarquement cités par l’OIM : ${embarkation?.countries.join(', ') ?? 'non disponibles'}. Destination : îles Canaries. Les courbes sont schématiques. Choisir un pays ouvre la carte détaillée.`"
               :cited="embarkation?.countries ?? []"
+              :selected="heroHover"
+              @hover="heroHover = $event"
+              @select="openRoutePlace"
             />
           </div>
+          <!-- Légende : dit ce que les courbes ne sont pas -->
+          <p class="obs-hero-legend" aria-live="polite">
+            <template v-if="heroPlaceLabel">
+              <strong class="obs-t1 font-semibold">{{ heroPlaceLabel }}</strong>
+              <span class="hidden lg:inline"> · cliquer pour ouvrir la carte détaillée</span>
+            </template>
+            <template v-else>
+              <span class="obs-hero-legend-arc" aria-hidden="true" />
+              Courbes schématiques : elles relient les pays d’embarquement cités aux Canaries, sans
+              figurer d’itinéraire ni de volume.
+            </template>
+          </p>
         </div>
 
-        <!-- Bande de chiffres : chaque chiffre mène à sa section -->
-        <div class="obs-wrap obs-hero-figures">
-          <ul class="obs-hero-stats">
-            <li v-if="arrivals.latest">
-              <a href="#arrivees" class="group block">
-                <span class="obs-hero-num obs-num">{{ formatNumber(arrivals.latest.value) }}</span>
-                <span class="obs-t1 mt-2 block text-[15px] font-medium group-hover:underline">
-                  arrivées par la mer aux Canaries en {{ arrivals.latest.year }}
+        <!-- Chiffres clés : période au choix, chaque chiffre mène à sa section -->
+        <div v-if="headline" class="obs-wrap obs-hero-figures">
+          <div class="obs-hero-period">
+            <div
+              class="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Période des chiffres clés"
+            >
+              <button
+                v-for="h in headlines"
+                :key="h.key"
+                type="button"
+                class="obs-chip is-small"
+                :class="{ 'is-on': h.key === headline.key }"
+                :aria-pressed="h.key === headline.key"
+                @click="headlineKey = h.key"
+              >
+                {{ h.year }}<template v-if="h.provisional"> · Provisoire</template>
+              </button>
+            </div>
+            <p class="obs-t3 text-[13px]">Données actualisées le {{ consolidation }}</p>
+          </div>
+
+          <ul class="obs-hero-stats" aria-live="polite">
+            <li v-if="headline.arrivals">
+              <a href="#arrivees" class="obs-hero-stat group">
+                <span class="obs-hero-num obs-num">{{
+                  formatNumber(headline.arrivals.value)
+                }}</span>
+                <span class="min-w-0">
+                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
+                    personnes arrivées par la mer aux Canaries
+                  </span>
+                  <span class="obs-t3 mt-1 block text-[13px] leading-snug first-letter:uppercase">
+                    {{ headline.arrivals.periode
+                    }}<template v-if="!headline.provisional"> {{ headline.year }}</template> ·
+                    toutes nationalités<template v-if="headline.boats !== null">
+                      · {{ formatNumber(headline.boats) }} embarcations</template
+                    >
+                  </span>
+                  <span class="obs-t3 block text-[13px]"
+                    >Source : {{ headline.arrivals.source }}</span
+                  >
                 </span>
-                <span class="obs-t3 mt-1 block text-sm">Toutes nationalités · année complète</span>
               </a>
             </li>
-            <li v-if="latestToll?.atlantic">
-              <a href="#bilan-humain" class="group block">
+            <li>
+              <a href="#bilan-humain" class="obs-hero-stat group">
                 <span class="obs-hero-num obs-num">
-                  {{ formatNumber(latestToll.atlantic.value) }}
+                  {{ headline.toll ? formatNumber(headline.toll.value) : '—' }}
                 </span>
-                <span class="obs-t1 mt-2 block text-[15px] font-medium group-hover:underline">
-                  décès et disparitions documentés sur la route atlantique
-                </span>
-                <span class="obs-t3 mt-1 block text-sm first-letter:uppercase">
-                  {{ latestToll.label }} · selon Caminando Fronteras
+                <span class="min-w-0">
+                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
+                    décès et disparitions documentés sur la route atlantique
+                  </span>
+                  <span
+                    v-if="headline.toll"
+                    class="obs-t3 mt-1 block text-[13px] leading-snug first-letter:uppercase"
+                  >
+                    {{ headline.toll.periode
+                    }}<template v-if="headline.toll.periode === 'année complète'">
+                      {{ headline.year }}</template
+                    >
+                  </span>
+                  <span v-else class="obs-t3 mt-1 block text-[13px] leading-snug">
+                    Aucun bilan publié pour cette période
+                  </span>
+                  <span v-if="headline.toll" class="obs-t3 block text-[13px]">
+                    Source : {{ headline.toll.source }}
+                  </span>
                 </span>
               </a>
             </li>
-            <li v-if="arrivals.latest && arrivals.previous && arrivals.changePct !== null">
-              <a href="#arrivees" class="group block">
-                <span class="obs-hero-num obs-num">{{ signedPct(arrivals.changePct) }}</span>
-                <span class="obs-t1 mt-2 block text-[15px] font-medium group-hover:underline">
-                  d’arrivées par rapport à {{ arrivals.previous.year }}
+            <li>
+              <a href="#arrivees" class="obs-hero-stat group">
+                <span class="obs-hero-num obs-num">
+                  {{ headline.change ? signedPct(headline.change.pct) : '—' }}
                 </span>
-                <span class="obs-t3 mt-1 block text-sm">
-                  Années complètes {{ arrivals.previous.year }} et {{ arrivals.latest.year }}
+                <span class="min-w-0">
+                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
+                    <template v-if="headline.change">
+                      d’arrivées {{ headline.change.basis }}
+                    </template>
+                    <template v-else>évolution des arrivées non calculée</template>
+                  </span>
+                  <span class="obs-t3 mt-1 block text-[13px] leading-snug">
+                    <template v-if="headline.change && headline.provisional">
+                      Comparaison à date égale, jamais avec une année complète
+                    </template>
+                    <template v-else-if="headline.change">Deux années civiles complètes</template>
+                    <template v-else>{{ headline.changeMissing }}</template>
+                  </span>
                 </span>
               </a>
             </li>
           </ul>
-          <p class="obs-t3 pb-8 pt-4 text-[13px] leading-relaxed">
+          <p class="obs-t3 pb-7 pt-4 text-[13px] leading-relaxed">
+            <template v-if="headline.provisional && headline.arrivals && headline.toll">
+              <strong class="obs-t2 font-semibold"
+                >Chiffres provisoires, arrêtés à des dates différentes :</strong
+              >
+              arrivées {{ headline.arrivals.periode }}, victimes documentées
+              {{ headline.toll.periode }}.
+            </template>
             Les victimes documentées ne sont pas un sous-ensemble des personnes arrivées : les deux
-            chiffres viennent de sources différentes et ne portent pas sur les mêmes personnes.
-          </p>
-        </div>
-      </div>
-
-      <!-- Point de situation de l'année en cours : compact, sur blanc, tenu à part -->
-      <div v-if="partialPersons && arrivals.partial" class="obs-wrap">
-        <div class="obs-situation">
-          <h2 class="obs-t1 text-[15px] font-semibold">
-            Point de situation {{ partialPersons.year }}
-            <span class="obs-tag">provisoire</span>
-          </h2>
-          <dl class="obs-situation-grid">
-            <div>
-              <dd class="obs-num obs-t1 text-2xl font-semibold">
-                {{ formatNumber(partialPersons.value) }}
-              </dd>
-              <dt class="obs-t2 text-sm leading-snug">
-                arrivées aux Canaries {{ arrivals.partial.rangeLabel }} {{ partialPersons.year
-                }}<template v-if="partialPersonsPrev"
-                  >, contre
-                  <span class="obs-num">{{ formatNumber(partialPersonsPrev.value) }}</span> à la
-                  même période de {{ partialPersonsPrev.year }}</template
-                >
-              </dt>
-            </div>
-            <div v-if="arrivals.partial.changePct !== null">
-              <dd class="obs-num obs-t1 text-2xl font-semibold">
-                {{ signedPct(arrivals.partial.changePct) }}
-              </dd>
-              <dt class="obs-t2 text-sm leading-snug">d’arrivées, à date égale</dt>
-            </div>
-            <div v-if="partialBoats">
-              <dd class="obs-num obs-t1 text-2xl font-semibold">
-                {{ formatNumber(partialBoats.value) }}
-              </dd>
-              <dt class="obs-t2 text-sm leading-snug">
-                embarcations arrivées<template v-if="partialBoatsPrev"
-                  >, contre
-                  <span class="obs-num">{{ formatNumber(partialBoatsPrev.value) }}</span> en
-                  {{ partialBoatsPrev.year }}</template
-                >
-              </dt>
-            </div>
-          </dl>
-          <p class="obs-t3 mt-3 text-[13px]">
-            Bulletin du ministère espagnol de l’Intérieur, susceptible d’être révisé ·
-            <a href="#fig-arrivees-a-date" class="obs-link">Voir le détail</a>
+            chiffres viennent de sources différentes.
           </p>
         </div>
       </div>
@@ -690,7 +764,18 @@ useHead({ titleTemplate: '%s' });
           title="Le bilan humain des traversées"
           lead="Caminando Fronteras recense les personnes mortes ou disparues sur les routes vers l’Espagne, à partir des alertes reçues et des familles."
         >
-          <!-- Séquence courte, bleu profond : composition typographique, sans image -->
+          <MigrationsPhoto
+            :photo="photos['bilan-humain'] ?? null"
+            ratio="21/9"
+            sizes="(min-width: 1280px) 60rem, 100vw"
+            class="mb-8"
+            :placeholder="
+              slot(
+                'Panoramique du littoral ou d’un quai de pêche, sans personne identifiable. 2 400 × 1 030 px minimum (21:9), JPEG ou WebP.',
+              )
+            "
+          />
+          <!-- Séquence courte, bleu profond : composition typographique -->
           <div v-if="latestToll?.atlantic" class="obs-dark obs-sequence">
             <p class="obs-sequence-num obs-serif obs-num">
               {{ formatNumber(latestToll.atlantic.value) }}
@@ -761,6 +846,18 @@ useHead({ titleTemplate: '%s' });
             sénégalais ; ces observations sont partielles et ne décrivent pas les personnes arrivées
             aux Canaries.
           </template>
+
+          <MigrationsPhoto
+            :photo="photos['profils'] ?? null"
+            ratio="16/9"
+            sizes="(min-width: 1280px) 48rem, 100vw"
+            class="mb-8 max-w-3xl"
+            :placeholder="
+              slot(
+                'Vie quotidienne sur le littoral (pirogues à quai, retour de pêche), sans personne identifiable. 1 800 × 1 010 px minimum (16:9), JPEG ou WebP.',
+              )
+            "
+          />
 
           <!-- Sélecteur local : ne recharge rien, ne déplace pas la page -->
           <div
@@ -929,10 +1026,11 @@ useHead({ titleTemplate: '%s' });
           numero="05"
           kicker="Carte"
           title="Explorer les territoires"
-          lead="Une seule carte, trois vues : la route atlantique, les lieux de départ signalés au Sénégal et les événements documentés."
+          lead="Une carte, trois lectures : la route atlantique, les lieux de départ signalés sur le littoral sénégalais et les événements documentés."
           :share-query="{
             vue: mapView,
-            periode: mapView === 'departs' ? periodKeySelected : '',
+            periode: mapView === 'departs' && !mapCumul ? periodKeySelected : '',
+            cumul: mapView === 'departs' && mapCumul ? '1' : '',
             indicateur: mapView === 'departs' && mapIndicator === 'pirogues' ? 'pirogues' : '',
             lieu: mapSelected,
           }"
@@ -943,7 +1041,9 @@ useHead({ titleTemplate: '%s' });
               v-model:period="periodKeySelected"
               v-model:indicator="mapIndicator"
               v-model:selected="mapSelected"
+              v-model:cumul="mapCumul"
               :events="events"
+              :portraits="portraits"
             />
           </div>
         </MigrationsSection>
@@ -954,63 +1054,52 @@ useHead({ titleTemplate: '%s' });
           numero="06"
           kicker="Actualités"
           title="Actualités et chronologie des drames"
-          lead="Les faits documentés sur la route atlantique, et les articles qui les couvrent."
-          :share-query="{ localite: chronoPlace }"
+          lead="Les articles de la rédaction, puis les drames documentés, un par un, avec leur bilan et leurs sources."
+          :share-query="{ localite: chronoPlace, 'annee-chrono': chronoYear }"
         >
-          <!-- À la une : un événement validé, sinon le dernier article publié -->
-          <article v-if="featuredEvent" class="obs-featured">
-            <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">À la une</p>
-            <h3 class="obs-serif obs-t1 mt-2 text-2xl leading-snug sm:text-[28px]">
-              {{ featuredEvent.titre }}
-            </h3>
-            <p class="obs-t3 mt-2 text-sm">
-              {{ formatDate(featuredEvent.dateFait) }} · {{ featuredEvent.lieu.nom }}
-            </p>
-            <p v-if="featuredEvent.resume" class="obs-t2 mt-3 max-w-2xl leading-relaxed">
-              {{ featuredEvent.resume }}
-            </p>
-            <p class="mt-4 text-sm">
-              <a :href="`#evenement-${featuredEvent.id}`" class="obs-link">
-                Voir dans la chronologie
-              </a>
-            </p>
-          </article>
-          <article v-else-if="featuredArticle" class="obs-featured">
-            <NuxtLink
-              :to="featuredArticle.to"
-              class="group grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)]"
-            >
-              <img
-                v-if="featuredArticle.cover"
-                :src="useCmsImage(featuredArticle.cover, 70)"
-                alt=""
-                loading="lazy"
-                width="440"
-                height="300"
-                class="aspect-[4/3] w-full object-cover"
-              />
-              <span class="min-w-0">
-                <span class="obs-t3 block text-xs font-semibold uppercase tracking-wider">
-                  À la une sur Vie-Publique.sn
+          <!-- Articles de Vie-Publique.sn étiquetés « migrations » : trois en tête, illustrés -->
+          <ul v-if="leadArticles.length" class="grid gap-x-8 gap-y-10 md:grid-cols-3">
+            <li v-for="item in leadArticles" :key="item.id">
+              <NuxtLink :to="item.to" class="group block">
+                <MigrationsPhoto
+                  v-if="item.cover"
+                  :photo="{ src: item.cover, credit: '', alt: '' }"
+                  ratio="3/2"
+                  sizes="(min-width: 768px) 30vw, 100vw"
+                  bare
+                />
+                <span v-else class="obs-article-nocover" aria-hidden="true" />
+                <span class="obs-t3 mt-3 block text-xs font-semibold uppercase tracking-wider">
+                  {{ item.kind
+                  }}<template v-if="item.date"> · {{ formatDate(item.date) }}</template>
                 </span>
                 <span
-                  class="obs-serif obs-t1 mt-2 block text-2xl leading-snug group-hover:underline sm:text-[28px]"
+                  class="obs-serif obs-t1 mt-1.5 block text-[22px] leading-snug group-hover:underline"
                 >
-                  {{ featuredArticle.title }}
+                  {{ item.title }}
                 </span>
-                <span class="obs-t3 mt-2 block text-sm">
-                  {{ featuredArticle.kind
-                  }}<template v-if="featuredArticle.date">
-                    · {{ formatDate(featuredArticle.date) }}</template
-                  >
+                <span v-if="item.excerpt" class="obs-t2 mt-2 block text-[15px] leading-relaxed">
+                  {{ item.excerpt }}
                 </span>
-              </span>
-            </NuxtLink>
-          </article>
+                <span class="obs-accent mt-2 block text-sm font-medium">
+                  Lire sur Vie-Publique.sn
+                </span>
+              </NuxtLink>
+            </li>
+          </ul>
+          <p v-else class="obs-empty max-w-2xl">
+            <template v-if="relatedError">
+              Les articles de Vie-Publique.sn ne sont pas disponibles pour le moment.
+            </template>
+            <template v-else>
+              Aucun article de Vie-Publique.sn n’est encore rattaché à cette rubrique. Les faits
+              documentés figurent dans la chronologie ci-dessous, avec leurs sources.
+            </template>
+          </p>
 
-          <!-- Brèves récentes -->
+          <!-- Brèves : les articles suivants -->
           <div v-if="briefArticles.length" class="mt-10">
-            <h3 class="obs-block-title">Brèves récentes</h3>
+            <h3 class="obs-block-title">Aussi sur Vie-Publique.sn</h3>
             <ul class="obs-rule mt-4 grid border-t sm:grid-cols-2 sm:gap-x-12">
               <li v-for="item in briefArticles" :key="item.id" class="obs-rule border-b">
                 <NuxtLink :to="item.to" class="group block py-3.5">
@@ -1025,21 +1114,21 @@ useHead({ titleTemplate: '%s' });
               </li>
             </ul>
           </div>
-          <p v-else-if="!featuredEvent && !featuredArticle" class="obs-empty">
-            <template v-if="relatedError">
-              Les articles de Vie-Publique.sn ne sont pas disponibles pour le moment.
-            </template>
-            <template v-else>Aucun article n’est encore rattaché à cette rubrique.</template>
-          </p>
 
           <!-- Chronologie -->
           <div class="mt-14">
-            <h3 class="obs-block-title">Chronologie</h3>
+            <h3 class="obs-block-title">Chronologie des drames</h3>
+            <p class="obs-t2 mt-2 max-w-2xl text-[15px] leading-relaxed">
+              Chaque événement est daté, situé et sourcé. Un bilan peut évoluer : ses versions
+              successives restent lisibles. Ces chiffres ne s’ajoutent à aucun total de la page.
+            </p>
             <MigrationsChronology
               v-if="events.length"
               v-model:place="chronoPlace"
+              v-model:year="chronoYear"
               class="mt-6"
               :events="events"
+              :portraits="portraits"
               @locate="locateEvent"
             />
             <div v-else class="obs-emptybox mt-4">
@@ -1061,16 +1150,19 @@ useHead({ titleTemplate: '%s' });
           kicker="Portraits"
           title="Les visages du drame"
           lead="Des familles recherchent un proche dont elles sont sans nouvelles. Ces portraits retracent leur histoire et les dernières informations vérifiées."
-          :share-query="{ 'annee-visages': portraitYear, fiche: portraitOpen }"
+          :share-query="{ 'annee-visages': portraitYear }"
         >
           <MigrationsPortraits
             v-model:search="portraitSearch"
             v-model:year="portraitYear"
-            v-model:open="portraitOpen"
             :portraits="portraits"
-            @event="chronoPlace = ''"
           />
           <p class="obs-t3 mt-10 max-w-2xl text-[13px] leading-relaxed">
+            <!-- Mention du journaliste partenaire : affichée seulement après son accord -->
+            <template v-if="attribution">
+              Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par
+              le journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
+            </template>
             Cette galerie n’est ni un bilan, ni une liste complète : elle ne s’ajoute à aucun
             décompte de cette page. Pour toute demande concernant un portrait :
             <NuxtLink to="/contact" class="obs-link">demander une correction ou un retrait</NuxtLink
@@ -1242,39 +1334,104 @@ useHead({ titleTemplate: '%s' });
               </button>
             </div>
           </div>
+          <div
+            v-if="reportCategories.length > 1"
+            class="mt-3 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filtrer les rapports par catégorie"
+          >
+            <span class="obs-t3 mr-1 text-sm">Catégorie</span>
+            <button
+              type="button"
+              class="obs-chip is-small"
+              :class="{ 'is-on': !reportCategory }"
+              :aria-pressed="!reportCategory"
+              @click="reportCategory = ''"
+            >
+              Toutes
+            </button>
+            <button
+              v-for="category in reportCategories"
+              :key="category"
+              type="button"
+              class="obs-chip is-small"
+              :class="{ 'is-on': category === reportCategory }"
+              :aria-pressed="category === reportCategory"
+              @click="reportCategory = category"
+            >
+              {{ category }}
+            </button>
+          </div>
           <p class="sr-only" aria-live="polite">
             {{ reportsShown.length }} rapport{{ reportsShown.length > 1 ? 's' : '' }} affiché{{
               reportsShown.length > 1 ? 's' : ''
             }}
           </p>
 
-          <ul v-if="reportsShown.length" class="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-            <li v-for="source in reportsShown" :key="source.id">
-              <a
-                :href="source.urlDocument!"
-                target="_blank"
-                rel="noopener"
-                class="group flex items-start gap-4"
-              >
-                <!-- Couverture typographique : aucune couverture de PDF n'est reproduite -->
-                <span class="obs-cover" aria-hidden="true">
-                  <span class="obs-cover-org">{{ coverOf(source.groupe) }}</span>
-                  <span class="obs-cover-year obs-num">{{ yearSpan(source.periode) }}</span>
-                </span>
-                <span class="min-w-0">
-                  <span
-                    class="obs-t1 block text-[15px] font-medium leading-snug group-hover:underline"
+          <ul v-if="reportsShown.length" class="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            <li v-for="source in reportsShown" :key="source.id" class="flex items-start gap-4">
+              <!-- Couverture réelle si le document a été récupéré ; sinon cartouche typographique -->
+              <img
+                v-if="source.couverture"
+                :src="source.couverture"
+                :alt="`Couverture : ${source.publication}, ${source.organisme}`"
+                loading="lazy"
+                decoding="async"
+                width="88"
+                height="118"
+                class="obs-cover-img"
+              />
+              <span v-else class="obs-cover" aria-hidden="true">
+                <span class="obs-cover-org">{{ coverOf(source.groupe) }}</span>
+                <span class="obs-cover-year obs-num">{{ yearSpan(source.periode) }}</span>
+              </span>
+              <div class="min-w-0">
+                <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
+                  {{ source.organisme }}
+                </p>
+                <p class="obs-t1 mt-1 text-[15px] font-medium leading-snug">
+                  {{ source.publication }}
+                </p>
+                <p class="obs-t2 mt-1 text-sm">
+                  <template v-if="source.nature">{{ source.nature }}</template>
+                  <template v-if="source.categorie">
+                    <span class="obs-t3"> · {{ source.categorie }}</span>
+                  </template>
+                </p>
+                <p v-if="source.periode || source.langue" class="obs-t3 mt-0.5 text-xs">
+                  {{
+                    [source.periode, source.langue ? `en ${source.langue}` : null]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}
+                </p>
+                <p class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                  <!-- « Consulter » seulement pour un document que nous avons effectivement ouvert -->
+                  <a
+                    v-if="source.recupere"
+                    :href="source.urlDocument!"
+                    target="_blank"
+                    rel="noopener"
+                    class="obs-doc-button"
                   >
-                    {{ source.publication }}<span class="sr-only"> (nouvel onglet)</span>
-                  </span>
-                  <span class="obs-t2 mt-1 block text-sm">{{ source.organisme }}</span>
-                  <span class="obs-t3 mt-0.5 block text-xs">
-                    Publication officielle<template v-if="source.periode">
-                      · {{ source.periode }}</template
-                    ><template v-if="source.langue"> · en {{ source.langue }}</template>
-                  </span>
-                </span>
-              </a>
+                    {{
+                      /\.pdf($|\?)/i.test(source.urlDocument!) ? 'Consulter le PDF' : 'Consulter'
+                    }}
+                    <span class="sr-only">
+                      : {{ source.publication }}, {{ source.organisme }} (nouvel onglet)
+                    </span>
+                  </a>
+                  <a :href="source.url" target="_blank" rel="noopener" class="obs-link">
+                    Page d’origine<span class="sr-only">
+                      : {{ source.publication }}, {{ source.organisme }} (nouvel onglet)</span
+                    >
+                  </a>
+                </p>
+                <p v-if="!source.recupere" class="obs-t3 mt-1.5 text-xs leading-relaxed">
+                  Document consulté sur le site de l’éditeur ; aucune copie n’a pu être contrôlée
+                  par nos soins.
+                </p>
+              </div>
             </li>
           </ul>
           <p v-else class="obs-t2 mt-6 text-[15px]">
@@ -1285,10 +1442,16 @@ useHead({ titleTemplate: '%s' });
               @click="
                 reportYear = '';
                 groupSelected = '';
+                reportCategory = '';
               "
             >
               Tout afficher
             </button>
+          </p>
+          <p class="obs-t3 mt-8 max-w-2xl text-xs leading-relaxed">
+            Les documents restent hébergés par leurs éditeurs : le bouton ouvre le fichier
+            d’origine, que le navigateur permet d’enregistrer. Les couvertures reproduisent la
+            première page des publications, © leurs éditeurs.
           </p>
         </MigrationsSection>
 
@@ -1457,14 +1620,42 @@ useHead({ titleTemplate: '%s' });
 .theme-migrations .obs-hero-inner {
   position: relative;
   z-index: 1;
-  padding-block: 2.75rem 2rem;
+  padding-block: 1.75rem 1.5rem;
 }
 
 .theme-migrations .obs-hero-map {
   order: 3;
   display: flex;
-  justify-content: center;
-  padding: 0.5rem 1.25rem 2.5rem;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 1.25rem 2rem;
+}
+
+.theme-migrations .obs-hero-legend {
+  max-width: 21rem;
+  margin-top: 0.75rem;
+  color: var(--obs-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.theme-migrations .obs-hero-legend-arc {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-top: 1.5px solid var(--obs-map-arc);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  vertical-align: -0.1rem;
+}
+
+.theme-migrations .obs-demo {
+  padding: 0.5rem 1.25rem;
+  background: var(--obs-sand);
+  color: #102532;
+  font-size: 0.8125rem;
+  text-align: center;
 }
 
 /* Carte compacte : même SVG, recadré sur la côte (l'océan vide est rogné). */
@@ -1494,16 +1685,29 @@ useHead({ titleTemplate: '%s' });
     --obs-hero-h: 34rem;
   }
 
+  /* Le bloc de texte couvre toute la largeur : il laisse passer la souris vers la carte. */
   .theme-migrations .obs-hero-inner {
     display: flex;
     min-height: var(--obs-hero-h);
     align-items: center;
     padding-block: 4rem;
+    pointer-events: none;
   }
 
   /* Environ 45 % pour le texte, 55 % pour la carte. */
   .theme-migrations .obs-hero-text {
     width: 46%;
+    pointer-events: auto;
+  }
+
+  .theme-migrations .obs-hero-legend {
+    /* Dans l'océan, à gauche des côtes : la légende ne recouvre aucun pays. */
+    position: absolute;
+    bottom: 1.25rem;
+    left: 4%;
+    max-width: clamp(9.5rem, 15vw, 12.5rem);
+    margin: 0;
+    text-align: left;
   }
 
   .theme-migrations .obs-hero-map {
@@ -1511,7 +1715,7 @@ useHead({ titleTemplate: '%s' });
     inset: 0 0 auto auto;
     width: 56%;
     height: var(--obs-hero-h);
-    justify-content: flex-end;
+    align-items: flex-end;
     padding: 0;
   }
 
@@ -1562,15 +1766,42 @@ useHead({ titleTemplate: '%s' });
   background: #7be3d2;
 }
 
-/* Bande de chiffres, intégrée au bandeau */
+/* Chiffres clés : sélecteur de période, puis trois indicateurs */
+.theme-migrations .obs-hero-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--obs-rule);
+}
+
 .theme-migrations .obs-hero-stats {
   display: grid;
   border-top: 1px solid var(--obs-rule);
 }
 
 .theme-migrations .obs-hero-stats > li {
-  padding: 1.5rem 0;
   border-bottom: 1px solid var(--obs-rule);
+}
+
+/* Téléphone : chiffre à gauche, lecture à droite — trois lignes compactes. */
+.theme-migrations .obs-hero-stat {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+  padding: 0.95rem 0;
+}
+
+.theme-migrations .obs-hero-num {
+  display: block;
+  color: var(--obs-sand);
+  font-size: 1.85rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 
 @media (min-width: 768px) {
@@ -1580,55 +1811,27 @@ useHead({ titleTemplate: '%s' });
   }
 
   .theme-migrations .obs-hero-stats > li {
-    padding: 1.75rem 2rem 1.75rem 0;
     border-bottom: 0;
   }
 
-  .theme-migrations .obs-hero-stats > li + li {
+  .theme-migrations .obs-hero-stat {
+    display: block;
+    padding: 1.6rem 2rem 1.6rem 0;
+  }
+
+  .theme-migrations .obs-hero-stats > li + li .obs-hero-stat {
     padding-left: 2rem;
+  }
+
+  .theme-migrations .obs-hero-stats > li + li {
     border-left: 1px solid var(--obs-rule);
   }
-}
 
-.theme-migrations .obs-hero-num {
-  display: block;
-  color: var(--obs-sand);
-  font-size: 2.75rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-/* Point de situation : compact, sur blanc */
-.theme-migrations .obs-situation {
-  margin-top: 2.25rem;
-  padding: 1.25rem 0 1.25rem 1.25rem;
-  border-left: 2px solid var(--obs-accent);
-}
-
-.theme-migrations .obs-situation-grid {
-  display: grid;
-  gap: 1rem 2.5rem;
-  margin-top: 0.875rem;
-}
-
-@media (min-width: 768px) {
-  .theme-migrations .obs-situation-grid {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  .theme-migrations .obs-hero-num {
+    margin-bottom: 0.55rem;
+    font-size: 2.75rem;
+    line-height: 1;
   }
-}
-
-.theme-migrations .obs-tag {
-  margin-left: 0.5rem;
-  padding: 0.1rem 0.45rem;
-  border: 1px solid var(--obs-ink-3);
-  border-radius: 999px;
-  color: var(--obs-ink-2);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  vertical-align: 0.15em;
 }
 
 /* ── Sections ── */
@@ -1642,13 +1845,6 @@ useHead({ titleTemplate: '%s' });
 .theme-migrations .obs-block {
   padding-top: 1.25rem;
   border-top: 2px solid var(--obs-ink);
-}
-
-.theme-migrations .obs-block-title {
-  color: var(--obs-ink);
-  font-size: 1.1875rem;
-  font-weight: 600;
-  line-height: 1.3;
 }
 
 .theme-migrations .obs-block-who {
@@ -1673,14 +1869,6 @@ useHead({ titleTemplate: '%s' });
   font-size: 0.9375rem;
 }
 
-/* État vide utile : dit ce qui manque et pourquoi */
-.theme-migrations .obs-emptybox {
-  align-self: start;
-  padding: 1.25rem 1.4rem;
-  border-radius: 6px;
-  background: var(--obs-surface-2);
-}
-
 /* Avertissement : filet + texte, lisible sans la couleur */
 .theme-migrations .obs-warning {
   padding-left: 0.875rem;
@@ -1692,33 +1880,6 @@ useHead({ titleTemplate: '%s' });
 
 .theme-migrations .obs-warning strong {
   color: var(--obs-ink);
-}
-
-.theme-migrations .obs-chip {
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--obs-rule);
-  border-radius: 999px;
-  background: var(--obs-surface);
-  color: var(--obs-ink-2);
-  font-size: 0.875rem;
-}
-
-.theme-migrations .obs-chip.is-small {
-  padding: 0.3rem 0.7rem;
-  font-size: 0.8125rem;
-}
-
-.theme-migrations .obs-chip:hover {
-  border-color: var(--obs-ink-3);
-  color: var(--obs-ink);
-}
-
-.theme-migrations .obs-chip.is-on,
-.theme-migrations .obs-chip[aria-pressed='true'] {
-  border-color: var(--obs-accent);
-  background: var(--obs-accent);
-  color: var(--obs-on-accent);
-  font-weight: 600;
 }
 
 /* ── Séquences bleu nuit (bilan humain, carte) ── */
@@ -1744,6 +1905,12 @@ useHead({ titleTemplate: '%s' });
 }
 
 /* ── Actualités ── */
+/* Article sans image : un filet tient la place, sans faux visuel. */
+.theme-migrations .obs-article-nocover {
+  display: block;
+  border-top: 2px solid var(--obs-ink);
+}
+
 .theme-migrations .obs-featured {
   padding-bottom: 2rem;
   border-bottom: 1px solid var(--obs-rule);
@@ -1760,6 +1927,29 @@ useHead({ titleTemplate: '%s' });
   padding: 0.5rem;
   background: var(--obs-navy);
   color: #fff;
+}
+
+.theme-migrations .obs-cover-img {
+  width: 5.5rem;
+  height: auto;
+  flex: none;
+  border: 1px solid var(--obs-rule);
+}
+
+.theme-migrations .obs-doc-button {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--obs-accent);
+  border-radius: 999px;
+  color: var(--obs-accent);
+  font-weight: 600;
+}
+
+.theme-migrations .obs-doc-button:hover {
+  background: var(--obs-accent);
+  color: var(--obs-on-accent);
 }
 
 .theme-migrations .obs-cover-org {

@@ -7,6 +7,7 @@ import portraitsJson from '../../../app/assets/data/migrations/portraits.json';
 import snapshotJson from '../../../app/assets/data/migrations/snapshot.json';
 import {
   buildMigrationsModel,
+  buildPlacesCumul,
   expandMonths,
   frontexRows,
   isPartialYear,
@@ -14,10 +15,19 @@ import {
   periodKey,
   periodToSentence,
   placeRows,
+  placesCoverage,
   toCsv,
   validateMigrationsSnapshot,
 } from '../../../shared/migrations';
-import { parseCsv, toPublicEvents, toPublicPortraits } from '../../../shared/migrations-editorial';
+import {
+  eventsFromCsv,
+  fromWorkingSheet,
+  parseCsv,
+  PORTRAIT_COLUMNS,
+  slugify,
+  toPublicEvents,
+  toPublicPortraits,
+} from '../../../shared/migrations-editorial';
 import type { MigrationsSnapshot } from '../../../types/migrations';
 import { demoEventRows, demoPortraitRows, PRIVATE_MARKER } from '../../fixtures/migrations/demo';
 
@@ -234,18 +244,67 @@ describe('cartes OIM : lieux de départ', () => {
     );
   });
 
-  it('ne place que les lieux dont la position est attestée', () => {
+  it('ne place que les lieux dont la position est référencée, avec un niveau de confiance', () => {
     const places = snapshot.cartesOIM.periodes.flatMap((p) => p.lieux);
     const placed = Object.keys(mapJson.senegal.places);
     for (const place of places) {
       // Placé ⇔ présent dans le fond de carte ; suspendu ⇒ aucune coordonnée nulle part.
       expect(placed.includes(place.lieu)).toBe(place.placement === 'place');
+      // Un lieu placé cite ses référentiels ; une confiance faible n'est jamais placée.
+      if (place.placement === 'place') {
+        expect(['elevee', 'moyenne']).toContain(place.confiance);
+        expect(place.references.length).toBeGreaterThan(0);
+        expect(place.region).toBeTruthy();
+      } else {
+        expect(place.confiance).toBe('faible');
+      }
     }
-    expect(places.filter((p) => p.placement === 'suspendu').map((p) => p.lieu)).toEqual([
-      'Thiallane',
-      'Bakouss',
-      'Niafourang',
-    ]);
+    // Graphies du bulletin conservées ; nom normalisé distinct.
+    const byKey = Object.fromEntries(places.map((p) => [p.lieu, p]));
+    expect(byKey.Thiallane!.nom).toBe('Thialane');
+    expect(byKey.Bakouss!.nom).toBe('Bakous');
+    expect(byKey.Niafourang!.nom).toBe('Niafarang');
+    expect(byKey.Bakouss!.confiance).toBe('moyenne');
+    expect(byKey.Niafourang!.confiance).toBe('elevee');
+  });
+
+  it('refuse un lieu placé sans référence, ou placé avec une confiance faible', () => {
+    const bad = clone();
+    bad.cartesOIM.periodes[0]!.lieux[0]!.references = [];
+    bad.cartesOIM.periodes[1]!.lieux[0]!.confiance = 'faible';
+    expect(validateMigrationsSnapshot(bad).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('cumule les bulletins sans changer les totaux, un lieu par nom normalisé', () => {
+    const cumul = buildPlacesCumul(model.departures);
+    expect(cumul.periodes).toHaveLength(3);
+    expect(cumul.persons).toBe(712 + 336 + 1295);
+    expect(cumul.boats).toBe(5 + 2 + 8);
+    expect(cumul.places.reduce((a, p) => a + p.personnes, 0)).toBe(cumul.persons);
+    expect(cumul.places.reduce((a, p) => a + p.pirogues, 0)).toBe(cumul.boats);
+    expect(new Set(cumul.places.map((p) => p.nom)).size).toBe(cumul.places.length);
+    for (const place of cumul.places) {
+      expect(place.parPeriode.reduce((a, h) => a + h.personnes, 0)).toBe(place.personnes);
+    }
+    expect(model.placesCumul).toEqual(cumul);
+  });
+
+  it('mesure la couverture : le total inclut toujours les lieux non placés', () => {
+    const period = snapshot.cartesOIM.periodes[2]!;
+    const coverage = placesCoverage(period.lieux, 'personnes');
+    expect(coverage.total).toBe(1295);
+    expect(coverage.confirme + coverage.probable + coverage.nonPlace).toBe(coverage.total);
+    expect(coverage.probable).toBe(300);
+    // Un lieu redevenu incertain sort de la carte, pas du total.
+    const lieux = period.lieux.map((l) =>
+      l.lieu === 'Bakouss'
+        ? { ...l, placement: 'suspendu' as const, confiance: 'faible' as const }
+        : l,
+    );
+    const degraded = placesCoverage(lieux, 'personnes');
+    expect(degraded.total).toBe(1295);
+    expect(degraded.nonPlace).toBe(300);
+    expect(degraded.confirme + degraded.probable).toBe(995);
   });
 
   it('place Diamniadio dans les îles du Saloum, pas près de Dakar', () => {
@@ -256,10 +315,12 @@ describe('cartes OIM : lieux de départ', () => {
     expect(saloum.x - places.Dakar!.x).toBeGreaterThan(80);
   });
 
-  it('exporte les lieux non placés dans le tableau, avec leur statut', () => {
+  it('exporte chaque lieu avec la graphie du bulletin et son niveau de localisation', () => {
     const rows = placeRows(snapshot.cartesOIM.periodes[2]!, snapshot.cartesOIM.repere);
     expect(rows).toHaveLength(8);
-    expect(rows.find((r) => r.segment === 'Bakouss')!.statut).toMatch(/non placé/);
+    const row = rows.find((r) => /Bakous/.test(r.segment))!;
+    expect(row.statut).toMatch(/« Bakouss »/);
+    expect(row.statut).toMatch(/localisation probable/);
   });
 });
 
@@ -327,12 +388,37 @@ describe('portraits : seuls les champs publics validés sortent', () => {
   const portraits = toPublicPortraits(demoPortraitRows);
 
   it('écarte les fiches non validées, suspendues ou de mineurs', () => {
-    expect(portraits.map((p) => p.id)).toEqual([
-      'fiche-technique-1',
-      'fiche-technique-2',
-      'fiche-technique-3',
-      'fiche-technique-4',
-      'fiche-technique-5',
+    expect(portraits.map((p) => p.id)).toEqual(
+      Array.from({ length: 9 }, (_, i) => `fiche-fictive-${i + 1}`),
+    );
+  });
+
+  it('n’emploie que des fiches de démonstration déclarées fictives', () => {
+    for (const portrait of portraits) {
+      expect(portrait.nomPublic).toMatch(/\(fiche fictive\)$/);
+      expect(portrait.recit).toMatch(/^Récit fictif/);
+    }
+  });
+
+  it('donne à chaque fiche une adresse unique et stable', () => {
+    const slugs = portraits.map((p) => p.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(slugs[0]).toBe('modou-s-fiche-fictive');
+    expect(slugify('Aïssatou  N’Diaye-Sow ')).toBe('aissatou-n-diaye-sow');
+    // Deux homonymes : la seconde adresse est distinguée par l'identifiant.
+    const base = demoPortraitRows[0]!;
+    const twins = toPublicPortraits([base, { ...base, id: 'autre-7' }]);
+    expect(twins.map((p) => p.slug)).toEqual([
+      'modou-s-fiche-fictive',
+      'modou-s-fiche-fictive-autre-7',
+    ]);
+  });
+
+  it('distingue trois situations vérifiées, dont le contact rétabli', () => {
+    expect([...new Set(portraits.map((p) => p.statut))].sort()).toEqual([
+      'decede',
+      'disparu',
+      'retrouve',
     ]);
   });
 
@@ -340,15 +426,21 @@ describe('portraits : seuls les champs publics validés sortent', () => {
     expect(JSON.stringify(portraits)).not.toContain(PRIVATE_MARKER);
     expect(Object.keys(portraits[0]!).sort()).toEqual(
       [
+        'age',
         'annee',
+        'chronologie',
+        'departDate',
+        'departLieu',
         'dernieresNouvelles',
         'evenementId',
         'id',
+        'liens',
         'localite',
         'miseAJour',
         'nomPublic',
         'photo',
         'recit',
+        'slug',
         'sourcePublique',
         'statut',
       ].sort(),
@@ -357,9 +449,9 @@ describe('portraits : seuls les champs publics validés sortent', () => {
 
   it('retire une fiche dès qu’elle est suspendue', () => {
     const rows = demoPortraitRows.map((r) =>
-      r.id === 'fiche-technique-2' ? { ...r, suspendu: 'oui' } : r,
+      r.id === 'fiche-fictive-2' ? { ...r, suspendu: 'oui' } : r,
     );
-    expect(toPublicPortraits(rows).map((p) => p.id)).not.toContain('fiche-technique-2');
+    expect(toPublicPortraits(rows).map((p) => p.id)).not.toContain('fiche-fictive-2');
   });
 
   it('exige accord, statut explicite et crédit photo', () => {
@@ -381,18 +473,177 @@ describe('portraits : seuls les champs publics validés sortent', () => {
       'utf8',
     );
     expect(toPublicPortraits(parseCsv(template))).toEqual([]);
-    const header = template.split('\n')[0]!;
-    const line =
-      'p1;publie;oui;non;non;"Nom ; public";disparu;2024;;"Récit sur\ndeux lignes";;;;;2026-12-01;';
-    const [row] = toPublicPortraits(parseCsv(`${header};telephone\n${line};${PRIVATE_MARKER}\n`));
+    const header = template.split('\n').find((l) => l.startsWith('id;'))!;
+    expect(header.split(';')).toEqual([...PORTRAIT_COLUMNS]);
+    const cells: Record<string, string> = {
+      id: 'p1',
+      validation: 'publie',
+      accord_diffusion: 'oui',
+      mineur: 'non',
+      suspendu: 'non',
+      nom_public: '"Nom ; public"',
+      statut: 'disparu',
+      dernieres_nouvelles: '2024',
+      recit: '"Récit sur\ndeux lignes"',
+      chronologie: '"2024 | Départ rapporté.\n2025 | Signalement."',
+      liens: '"video | Média | Témoignage | https://exemple.sn/v\narticle | | Sans adresse | "',
+      mise_a_jour: '2026-12-01',
+    };
+    const line = PORTRAIT_COLUMNS.map((c) => cells[c] ?? '').join(';');
+    const [row] = toPublicPortraits(
+      parseCsv(`# commentaire\n${header};telephone\n${line};${PRIVATE_MARKER}\n`),
+    );
     expect(row!.nomPublic).toBe('Nom ; public');
+    expect(row!.slug).toBe('nom-public');
     expect(row!.recit).toBe('Récit sur\ndeux lignes');
+    expect(row!.chronologie).toHaveLength(2);
+    // Un lien sans adresse publique n'est pas repris.
+    expect(row!.liens).toEqual([
+      { type: 'video', media: 'Média', titre: 'Témoignage', url: 'https://exemple.sn/v' },
+    ]);
     expect(JSON.stringify(row)).not.toContain(PRIVATE_MARKER);
   });
 
-  it('ne publie aucune fiche réelle tant qu’aucun lot n’est importé', () => {
+  it('ne publie aucune fiche réelle tant qu’aucun lot validé n’est importé', () => {
     expect(portraitsJson.portraits).toEqual([]);
-    expect(eventsJson.evenements).toEqual([]);
+    // La mention du journaliste partenaire attend son accord.
+    expect(portraitsJson.attribution.active).toBe(false);
+  });
+});
+
+describe('fichier de travail → lot à valider : rien n’est publiable', () => {
+  // Lignes FICTIVES au format du fichier de relecture interne.
+  const working = [
+    {
+      ID: 'T-001',
+      'Nom relevé': 'Personne Fictive',
+      Âge: '31',
+      'Départ signalé': 'Ville fictive',
+      'Dernier contact': 'octobre 2024',
+      'Repère de recherche': 'Repère fictif',
+      Publication: 'https://x.com/compte/status/1234567890',
+      'Source complémentaire': 'https://www.exemple-presse.sn/article',
+      'Contrôle à faire': 'Vérifier la situation actuelle',
+    },
+    { ID: 'T-002', 'Nom relevé': 'Enfant Fictif', Âge: '15', Publication: 'https://exemple.sn/a' },
+    { ID: 'T-003', 'Nom relevé': '', Âge: '', Publication: 'https://miroir.net/x/status/99887766' },
+    { ID: '', 'Nom relevé': 'Sans identifiant' },
+  ];
+  const lot = fromWorkingSheet(working);
+
+  it('ne produit aucune fiche publiable, même après passage par l’adaptateur public', () => {
+    expect(lot).toHaveLength(3);
+    for (const row of lot) {
+      expect(row.validation).toBe('a-valider');
+      expect(row.nom_public).toBe('');
+      expect(row.statut).toBe('');
+      expect(row.accord_diffusion).toBe('');
+    }
+    expect(toPublicPortraits(lot)).toEqual([]);
+    // Même « validée » par erreur, une fiche sans nom public, statut ni accord ne sort pas.
+    expect(toPublicPortraits(lot.map((row) => ({ ...row, validation: 'publie' })))).toEqual([]);
+  });
+
+  it('vide de toute identité une personne mineure ou non identifiée', () => {
+    for (const row of lot.slice(1)) {
+      expect(row.mineur).toBe('oui');
+      expect(row.travail_nom_releve).toBe('');
+      expect(row.age).toBe('');
+      expect(row.source_url).toBe('');
+    }
+  });
+
+  it('ne reprend jamais une publication de réseau social comme source', () => {
+    expect(lot[0]!.source_url).toBe('https://www.exemple-presse.sn/article');
+    expect(JSON.stringify(lot)).not.toMatch(/x\.com|\/status\//);
+  });
+});
+
+describe('événements réels publiés', () => {
+  const placed = Object.keys(mapJson.senegal.places);
+  const published = toPublicEvents(eventsJson.evenements, placed);
+
+  it('ont tous une date, un lieu qualifié et au moins une source de presse ou d’agence', () => {
+    expect(published).toHaveLength(eventsJson.evenements.length);
+    for (const event of published) {
+      expect(event.dateFait).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(event.sources.length).toBeGreaterThan(0);
+      expect(JSON.stringify(event)).not.toMatch(
+        /drive\.google|docs\.google|x\.com|facebook\.com|tiktok\.com/,
+      );
+    }
+  });
+
+  it('ne présentent jamais un lieu de résidence comme un lieu de départ', () => {
+    const fassBoye = published.find((e) => e.id === 'EVT-001')!;
+    expect(fassBoye.lieu.nature).toBe('residence');
+    expect(published.find((e) => e.id === 'EVT-006')!.lieu.nature).toBe('depart');
+  });
+
+  it('gardent inconnu ce qui n’est pas publié, et provisoire ce qui n’est pas consolidé', () => {
+    const bargny = published.find((e) => e.id === 'EVT-006')!;
+    const figure = (cle: string) => bargny.chiffres.find((c) => c.cle === cle)!;
+    expect(figure('deces')).toMatchObject({ valeur: null, statut: 'inconnu' });
+    expect(figure('disparus').statut).toBe('provisoire');
+    // Bilan évolutif de Lompoul : l'historique reste lisible.
+    expect(published.find((e) => e.id === 'EVT-004')!.revisions.length).toBeGreaterThan(1);
+  });
+
+  it('sont reproduits à l’identique par l’import du fichier CSV', () => {
+    const csv = readFileSync(
+      resolve(process.cwd(), 'scripts/migrations/source/evenements.csv'),
+      'utf8',
+    );
+    const rows = eventsFromCsv(parseCsv(csv));
+    expect(toPublicEvents(rows, placed)).toEqual(published);
+  });
+
+  it('ignorent un événement du CSV qui n’est pas marqué « publie »', () => {
+    const csv = readFileSync(
+      resolve(process.cwd(), 'scripts/migrations/source/evenements.csv'),
+      'utf8',
+    );
+    const rows = eventsFromCsv(parseCsv(csv)).map((row, i) =>
+      i === 0 ? { ...row, validation: 'brouillon' } : row,
+    );
+    expect(toPublicEvents(rows, placed)).toHaveLength(published.length - 1);
+  });
+});
+
+describe('chiffres clés de l’ouverture', () => {
+  const byKey = Object.fromEntries(model.headlines.map((h) => [h.key, h]));
+
+  it('propose 2026 en provisoire, puis les années complètes', () => {
+    expect(model.headlines.map((h) => [h.key, h.provisional])).toEqual([
+      ['2026', true],
+      ['2025', false],
+      ['2024', false],
+      ['2023', false],
+    ]);
+  });
+
+  it('ne compare jamais une année incomplète à une année complète', () => {
+    const current = byKey['2026']!;
+    expect(current.arrivals!.value).toBe(29081);
+    expect(Math.round(current.change!.pct)).toBe(73);
+    expect(current.change!.basis).toMatch(/même période/);
+    expect(current.change!.basis).not.toMatch(/année complète/);
+    // 29 081 (onze mois) contre 17 788 (année 2025 complète) donnerait +63 % : jamais affiché.
+    expect(Math.round(current.change!.pct)).not.toBe(Math.round((29081 / 17788 - 1) * 100));
+  });
+
+  it('donne à chaque organisme sa propre période pour 2026', () => {
+    const current = byKey['2026']!;
+    expect(current.arrivals!.periode).toBeTruthy();
+    expect(current.arrivals!.periode).not.toBe(current.toll!.periode);
+    expect(current.toll!.value).toBe(635);
+  });
+
+  it('compare les années complètes entre elles, et signale l’année sans référence', () => {
+    expect(Math.round(byKey['2025']!.change!.pct)).toBe(-62);
+    expect(Math.round(byKey['2024']!.change!.pct)).toBe(17);
+    expect(byKey['2023']!.change).toBeNull();
+    expect(byKey['2023']!.changeMissing).toBeTruthy();
   });
 });
 

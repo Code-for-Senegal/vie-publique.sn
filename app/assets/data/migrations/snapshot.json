@@ -8,6 +8,10 @@
       "publication": "Bilan des flux 2024",
       "periode": "2023–2024",
       "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "couverture": null,
       "url": "https://www.dsn.gob.es/es/actualidad/ultima-hora/nacional-flujos-migratorios-irregulares-03ene025",
       "urlDocument": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2024/24_informe_quincenal_acumulado_01-01_al_31-12-2024.pdf"
     },
@@ -18,6 +22,10 @@
       "publication": "Bilan des flux 2025",
       "periode": "2025",
       "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "couverture": null,
       "url": "https://www.dsn.gob.es/en/node/29394",
       "urlDocument": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2025/23_informe_quincenal_acumulado_01-01_al_31-12-2025.pdf"
     },
@@ -28,6 +36,10 @@
       "publication": "Bulletin au 30 novembre, p. 7",
       "periode": "Janvier–novembre 2025 et 2026",
       "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "couverture": null,
       "url": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2026/21_informe_quincenal_acumulado_01-01_al_30-11-2026.pdf#page=7",
       "urlDocument": null
     },
@@ -38,6 +50,10 @@
       "publication": "Présentation des chiffres du CCADM",
       "periode": "2024–2025",
       "langue": "français",
+      "categorie": "Statistiques officielles",
+      "nature": "Sénégalais arrivés aux Canaries",
+      "recupere": false,
+      "couverture": null,
       "url": "https://aps.sn/migration-irreguliere-le-nombre-de-senegalais-arrives-aux-iles-canaries-en-baisse-en-2025-responsable-climi/",
       "urlDocument": null
     },
@@ -48,6 +64,10 @@
       "publication": "Bilan des actions 2024–2025",
       "periode": "3 septembre 2024 – 31 décembre 2025 · chiffres utilisés pour 2025",
       "langue": "français",
+      "categorie": "Bilan institutionnel",
+      "nature": "Actions de l’État sénégalais",
+      "recupere": false,
+      "couverture": null,
       "url": "https://cilmi.gouv.sn/rapport-2024-2025-du-cilmi-bilan-des-actions-et-resultats-telechargez-le-pdf/",
       "urlDocument": "https://cilmi.gouv.sn/"
     },
@@ -58,6 +78,10 @@
       "publication": "Suivi des lieux de départ, avril–mai 2026",
       "periode": "Avril–mai 2026",
       "langue": "français",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "couverture": null,
       "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DAMT%20SENEGAL%20Avril-Mai%20FR_0.pdf#page=1",
       "urlDocument": null
     },
@@ -68,6 +92,10 @@
       "publication": "Suivi des lieux de départ, février–mars 2026",
       "periode": "Février–mars 2026",
       "langue": null,
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "couverture": null,
       "url": "https://dtm.iom.int/dtm_download_track/104221?file=1&id=68176&type=node#page=1",
       "urlDocument": null
     },
@@ -78,6 +106,10 @@
       "publication": "Suivi des lieux de départ, déc. 2025–janv. 2026",
       "periode": "Décembre 2025 – janvier 2026",
       "langue": "anglais",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "couverture": null,
       "url": "https://dtm.iom.int/reports/senegal-departure-areas-monitoring-tool-movements-canary-islands-december-2025-january-2026",
       "urlDocument": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DAMT%20SENEGAL%20Dec%20-%20Janv%20EN_0.pdf"
     },
@@ -88,6 +120,10 @@
       "publication": "Suivi du droit à la vie",
       "periode": "2023",
       "langue": null,
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "couverture": "/migrations-media/couvertures/cf23.jpg",
       "url": "https://caminandofronteras.org/fr/monitoreo/suivi-droit-a-la-vie-2023/",
       "urlDocument": "https://bit.ly/3OKXkW6"
     },
@@ -98,6 +134,10 @@
       "publication": "Suivi du droit à la vie",
       "periode": "1er janvier – 15 décembre 2024",
       "langue": "français",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "couverture": "/migrations-media/couvertures/cf24.jpg",
       "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-annee-2024/",
       "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2024/12/DALV2024_FR-WEB-3.pdf"
     },
@@ -108,6 +148,10 @@
       "publication": "Suivi du droit à la vie",
       "periode": "1er janvier – 15 décembre 2025",
       "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "couverture": "/migrations-media/couvertures/cf25.jpg",
       "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-2025/",
       "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2025/12/Monitoreo-Derecho-a-la-Vida-2025-ES_Web.pdf"
     },
@@ -118,6 +162,10 @@
       "publication": "Suivi du droit à la vie",
       "periode": "1er janvier – 31 mai 2026",
       "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "couverture": "/migrations-media/couvertures/cf26.jpg",
       "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-cinq-premiers-mois-de-2026/",
       "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2026/06/Informe-DALV-5-meses-2026-ESP-dig_compressed.pdf"
     },
@@ -128,6 +176,10 @@
       "publication": "Migratory Map · détections mensuelles",
       "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026",
       "langue": "anglais",
+      "categorie": "Jeu de données",
+      "nature": "Détections aux frontières",
+      "recupere": true,
+      "couverture": null,
       "url": "https://www.frontex.europa.eu/what-we-do/monitoring-and-risk-analysis/migratory-map/",
       "urlDocument": "https://www.frontex.europa.eu/assets/Migratory_routes/2026/Monthly_detections_of_IBC_20261202.xlsx"
     },
@@ -138,6 +190,10 @@
       "publication": "Spain Sea and Land Arrivals",
       "periode": "2025",
       "langue": "anglais",
+      "categorie": "Tableau de bord",
+      "nature": "Arrivées par mer et par terre",
+      "recupere": false,
+      "couverture": null,
       "url": "https://data.unhcr.org/en/documents/download/120563",
       "urlDocument": null
     }
@@ -928,7 +984,7 @@
   },
   "cartesOIM": {
     "repere": "Carte 1, page 1 de chaque bulletin",
-    "attribution": "Positions des localités : © contributeurs OpenStreetMap (ODbL), consulté le 12/12/2026",
+    "attribution": "Positions des localités : © contributeurs OpenStreetMap (ODbL), recoupées avec Wikidata et GeoNames, consultés le 12/12/2026",
     "periodes": [
       {
         "idSource": "OIM-DJ",
@@ -940,7 +996,14 @@
             "pirogues": 1,
             "personnes": 90,
             "placement": "place",
-            "note": null
+            "confiance": "elevee",
+            "region": "Dakar",
+            "departement": "Dakar",
+            "commune": null,
+            "references": [
+              "OpenStreetMap, relation 12982139"
+            ],
+            "note": "Le bulletin désigne la ville, sans préciser de site : le repère est posé au centre de l’agglomération."
           },
           {
             "lieu": "Joal Fadiouth",
@@ -948,6 +1011,13 @@
             "pirogues": 1,
             "personnes": 144,
             "placement": "place",
+            "confiance": "elevee",
+            "region": "Thiès",
+            "departement": "Mbour",
+            "commune": "Joal-Fadiouth",
+            "references": [
+              "OpenStreetMap, relation 13059661"
+            ],
             "note": null
           },
           {
@@ -956,15 +1026,31 @@
             "pirogues": 1,
             "personnes": 200,
             "placement": "place",
-            "note": "Village du delta du Saloum, distinct de la commune de Diamniadio près de Dakar. Position à confirmer localement."
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": null,
+            "commune": null,
+            "references": [
+              "OpenStreetMap, nœud 3329032905 (village « Diamniadio », delta du Saloum)"
+            ],
+            "note": "Deux localités portent ce nom au Sénégal. Le bulletin précise « îles du Saloum » : le repère est posé sur le village du delta, pas sur la commune proche de Dakar. Rattachement administratif à confirmer."
           },
           {
             "lieu": "Thiallane",
-            "nom": "Thiallane",
+            "nom": "Thialane",
             "pirogues": 1,
             "personnes": 148,
-            "placement": "suspendu",
-            "note": "Graphie à confirmer : aucune localité de ce nom n’a été identifiée avec certitude."
+            "placement": "place",
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Bassoul",
+            "references": [
+              "OpenStreetMap, nœud 3329034511 (« Tialane »)",
+              "Wikidata Q3528001 (« Thialane », alias « Tialane »)",
+              "GeoNames 2244518"
+            ],
+            "note": "Le bulletin écrit « Thiallane ». Seul village insulaire du delta du Saloum de ce nom (graphies Thialane, Tialane) ; l’homonyme « Bé Thialane », dans l’intérieur des terres, est écarté. Graphie à confirmer auprès de l’OIM."
           },
           {
             "lieu": "Foundiougne",
@@ -972,6 +1058,13 @@
             "pirogues": 1,
             "personnes": 130,
             "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Foundiougne",
+            "references": [
+              "OpenStreetMap, relation 12995360"
+            ],
             "note": null
           }
         ]
@@ -986,6 +1079,13 @@
             "pirogues": 2,
             "personnes": 336,
             "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Foundiougne",
+            "references": [
+              "OpenStreetMap, relation 12995360"
+            ],
             "note": null
           }
         ]
@@ -1000,15 +1100,29 @@
             "pirogues": 1,
             "personnes": 150,
             "placement": "place",
+            "confiance": "elevee",
+            "region": "Thiès",
+            "departement": "Mbour",
+            "commune": "Joal-Fadiouth",
+            "references": [
+              "OpenStreetMap, relation 13059661"
+            ],
             "note": "Libellé « Joal » sur la carte du bulletin ; repère de la commune de Joal-Fadiouth."
           },
           {
             "lieu": "Bakouss",
-            "nom": "Bakouss",
+            "nom": "Bakous",
             "pirogues": 2,
             "personnes": 300,
-            "placement": "suspendu",
-            "note": "Aucune localité de ce nom n’a été identifiée."
+            "placement": "place",
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Toubacouta",
+            "references": [
+              "OpenStreetMap, nœud 3329032272 (hameau « Bakous »)"
+            ],
+            "note": "Le bulletin écrit « Bakouss ». Une seule correspondance, dans OpenStreetMap uniquement : un hameau du delta du Saloum, à environ 4 km de Bossinkang, cité par le même bulletin. Absent de Wikidata et de GeoNames : à confirmer auprès de l’OIM."
           },
           {
             "lieu": "Bossinkang",
@@ -1016,15 +1130,31 @@
             "pirogues": 3,
             "personnes": 480,
             "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Toubacouta",
+            "references": [
+              "OpenStreetMap, nœud 3329032815"
+            ],
             "note": null
           },
           {
             "lieu": "Niafourang",
-            "nom": "Niafourang",
+            "nom": "Niafarang",
             "pirogues": 2,
             "personnes": 365,
-            "placement": "suspendu",
-            "note": "Graphie à confirmer avant placement."
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Ziguinchor",
+            "departement": "Bignona",
+            "commune": "Kataba 1",
+            "references": [
+              "OpenStreetMap, nœud 2386189382 (« Niafarang »)",
+              "Wikidata Q3339418 (« Niafrang », alias « Niafourang »)",
+              "GeoNames 2247319 (variantes « Niafarang », « Niafourang »)"
+            ],
+            "note": "Village côtier de Casamance. La graphie du bulletin, « Niafourang », est attestée comme variante par GeoNames et Wikidata."
           }
         ]
       }
@@ -1040,12 +1170,28 @@
       "definition": "Centre de collecte et d’analyse des données sur la migration, rattaché au CILMI"
     },
     {
+      "sigle": "CICR",
+      "definition": "Comité international de la Croix-Rouge, qui aide les familles à rechercher un proche"
+    },
+    {
+      "sigle": "CILEC",
+      "definition": "Comité interministériel de lutte contre l’émigration clandestine, nom du comité dans la stratégie nationale de 2022"
+    },
+    {
       "sigle": "CILMI",
       "definition": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)"
     },
     {
       "sigle": "DAMT",
       "definition": "Departure Areas Monitoring Tool, outil de suivi des zones de départ de l’OIM"
+    },
+    {
+      "sigle": "DNLT",
+      "definition": "Division nationale de lutte contre le trafic de migrants et pratiques assimilées (police, Sénégal)"
+    },
+    {
+      "sigle": "DPAF",
+      "definition": "Direction de la police de l’air et des frontières (Sénégal)"
     },
     {
       "sigle": "DSN",
@@ -1064,8 +1210,16 @@
       "definition": "Haut-Commissariat des Nations unies pour les réfugiés"
     },
     {
+      "sigle": "MMP",
+      "definition": "Missing Migrants Project, base de l’OIM sur les décès et disparitions en migration"
+    },
+    {
       "sigle": "OIM",
       "definition": "Organisation internationale pour les migrations"
+    },
+    {
+      "sigle": "SNLMI",
+      "definition": "Stratégie nationale de lutte contre la migration irrégulière (Sénégal)"
     }
   ]
 }

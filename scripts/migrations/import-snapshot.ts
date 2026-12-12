@@ -14,7 +14,7 @@
  * Seuls les champs publics sont repris. Le site ne contacte jamais Google Sheets.
  * Exécuté par Node directement (≥ 23.6, types TypeScript retirés à la volée).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   AUDIT_LABELS,
@@ -31,6 +31,7 @@ const path = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const SOURCE = path('./source/annexe-v2.json');
 const LIEUX = path('./source/lieux.json');
 const EDITORIAL = path('./source/editorial.json');
+const COVERS = path('../../public/migrations-media/couvertures/');
 const OUTPUT = path('../../app/assets/data/migrations/snapshot.json');
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
@@ -56,6 +57,14 @@ function build(): MigrationsSnapshot {
       publication: s.publication as string,
       periode: extra.periode ?? null,
       langue: extra.langue ?? null,
+      categorie: extra.categorie ?? null,
+      nature: extra.nature ?? null,
+      recupere: extra.recupere === true,
+      // Couverture réelle : seulement pour un document effectivement récupéré.
+      couverture:
+        extra.recupere === true && existsSync(`${COVERS}${(s.id as string).toLowerCase()}.jpg`)
+          ? `/migrations-media/couvertures/${(s.id as string).toLowerCase()}.jpg`
+          : null,
       url,
       // Inutile de proposer deux fois le même lien.
       urlDocument: urlDocument && urlDocument !== url.split('#')[0] ? urlDocument : null,
@@ -101,6 +110,11 @@ function build(): MigrationsSnapshot {
             pirogues,
             personnes,
             placement: known.placement as 'place' | 'suspendu',
+            confiance: known.confiance,
+            region: known.region ?? null,
+            departement: known.departement ?? null,
+            commune: known.commune ?? null,
+            references: known.references ?? [],
             note: (known.note as string | null) ?? null,
           };
         }),

@@ -9,12 +9,36 @@ import { useMigrationsPresenting } from '~/config/migrations';
  * premier plan par CSS (`.is-presented`) — ses filtres, son tableau et ses
  * exports restent actifs. En sortant, la page continue reprend là où se trouve
  * la figure. La page normale n'est jamais modifiée par ce mode.
+ *
+ * Projection : le bouton « Plein écran » masque la barre du navigateur quand
+ * l'appareil le permet (API Fullscreen ; absent sur iPhone, où le bouton n'est
+ * pas proposé). Sur grand écran, la figure est agrandie pour rester lisible du
+ * fond d'une salle. Notifications et outils de développement sont masqués
+ * (règles du layout).
  */
 const presenting = useMigrationsPresenting();
 
 const figures = ref<HTMLElement[]>([]);
 const index = ref(0);
 const bar = ref<HTMLElement | null>(null);
+
+// ─── Plein écran du navigateur (facultatif, selon l'appareil) ───
+const canFullscreen = ref(false);
+const isFullscreen = ref(false);
+const onFullscreenChange = () => (isFullscreen.value = !!document.fullscreenElement);
+const toggleFullscreen = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    // Refusé par le navigateur : la présentation continue dans la fenêtre.
+    canFullscreen.value = false;
+  }
+};
+onMounted(() => {
+  canFullscreen.value = !!document.fullscreenEnabled;
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+});
 
 const collect = () =>
   [...document.querySelectorAll<HTMLElement>('[data-obs-figure]')].filter(
@@ -63,6 +87,7 @@ watch(presenting, async (on) => {
     el?.classList.remove('is-presented');
     document.documentElement.classList.remove('obs-presenting');
     window.removeEventListener('keydown', onKey);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     // Retour à la page continue, à l'endroit de la figure quittée.
     el?.scrollIntoView({ block: 'center' });
     figures.value = [];
@@ -72,6 +97,7 @@ watch(presenting, async (on) => {
 onBeforeUnmount(() => {
   if (!import.meta.client) return;
   presenting.value = false;
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.documentElement.classList.remove('obs-presenting');
   window.removeEventListener('keydown', onKey);
 });
@@ -94,6 +120,23 @@ onBeforeUnmount(() => {
     </button>
     <button type="button" class="obs-presenter-button" @click="show(index + 1)">
       Suivant <UIcon name="i-heroicons-arrow-right-20-solid" class="h-4 w-4" />
+    </button>
+    <button
+      v-if="canFullscreen"
+      type="button"
+      class="obs-presenter-button max-sm:hidden"
+      :aria-pressed="isFullscreen"
+      @click="toggleFullscreen"
+    >
+      <UIcon
+        :name="
+          isFullscreen
+            ? 'i-heroicons-arrows-pointing-in-20-solid'
+            : 'i-heroicons-arrows-pointing-out-20-solid'
+        "
+        class="h-4 w-4"
+      />
+      {{ isFullscreen ? 'Fenêtre' : 'Plein écran' }}
     </button>
     <button type="button" class="obs-presenter-button is-quit" @click="presenting = false">
       Quitter <span class="obs-t3">(Échap)</span>
@@ -128,6 +171,13 @@ html.obs-presenting .is-presented .obs-figure-title {
   font-size: clamp(1.375rem, 2.4vw, 2rem);
 }
 
+/* Projection : sur grand écran, tout le contenu de la figure est agrandi. */
+@media (min-width: 1280px) and (min-height: 700px) {
+  html.obs-presenting .is-presented {
+    zoom: 1.2;
+  }
+}
+
 /* …et la barre de commande. */
 html.obs-presenting .obs-presenter {
   position: fixed;
@@ -146,6 +196,7 @@ html.obs-presenting .obs-presenter {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  min-height: 2.5rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--obs-rule);
   border-radius: 999px;

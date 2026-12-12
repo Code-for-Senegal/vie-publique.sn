@@ -14,6 +14,9 @@ import type {
   MigrationsFigureStatus,
   MigrationsPlaceNature,
   MigrationsPortrait,
+  MigrationsPortraitLink,
+  MigrationsPortraitLinkType,
+  MigrationsPortraitStatus,
 } from '../types/migrations';
 
 type Raw = Record<string, unknown>;
@@ -36,6 +39,35 @@ export const PUBLISHED = 'publie';
 // ─── Portraits ───────────────────────────────────────────────────────────────
 
 /**
+ * Situation actuelle VÉRIFIÉE, en clair. Une disparition n'est pas un décès ;
+ * « contact rétabli » = la personne a été retrouvée ou a pu joindre ses proches.
+ */
+export const PORTRAIT_STATUS: Record<MigrationsPortraitStatus, string> = {
+  disparu: 'Sans nouvelles',
+  decede: 'Décès confirmé',
+  retrouve: 'Contact rétabli',
+};
+const PORTRAIT_STATUSES = Object.keys(PORTRAIT_STATUS) as MigrationsPortraitStatus[];
+const LINK_TYPES: MigrationsPortraitLinkType[] = ['publication', 'reportage', 'article', 'video'];
+
+/** « Prénom Nom » → « prenom-nom » (ASCII, minuscules, tirets). */
+export function slugify(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Cellule multi-lignes « a | b | c » → tableau de cellules par ligne. */
+const lines = (value: unknown): string[][] =>
+  text(value)
+    .split(/\r?\n|\s*\|\|\s*/)
+    .map((line) => line.split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells.some(Boolean));
+
+/**
  * Fiches publiables d'un lot brut. Une fiche est écartée si elle n'est pas
  * validée, si l'accord de diffusion n'est pas acquis, si elle est suspendue, si
  * elle concerne une personne mineure, ou s'il lui manque un champ public requis.
@@ -43,6 +75,7 @@ export const PUBLISHED = 'publie';
 export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
   const out: MigrationsPortrait[] = [];
   const seen = new Set<string>();
+  const slugs = new Set<string>();
   for (const row of rows) {
     const id = text(row.id);
     if (!id || seen.has(id)) continue;
@@ -53,32 +86,54 @@ export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
     if (text(row.mineur).toLowerCase() !== 'non') continue;
 
     const nomPublic = text(row.nom_public);
-    const statut = text(row.statut).toLowerCase();
+    const statut = text(row.statut).toLowerCase() as MigrationsPortraitStatus;
     const recit = text(row.recit);
     const dernieresNouvelles = text(row.dernieres_nouvelles);
     const miseAJour = text(row.mise_a_jour);
     if (!nomPublic || !recit || !dernieresNouvelles || !miseAJour) continue;
-    if (statut !== 'disparu' && statut !== 'decede') continue;
+    if (!PORTRAIT_STATUSES.includes(statut)) continue;
 
     const photoSrc = text(row.photo);
     const photoCredit = text(row.photo_credit);
     const sourceUrl = httpsOrNull(row.source_url);
     const year = dernieresNouvelles.match(/\b(19|20)\d{2}\b/);
 
+    // Adresse stable : celle du lot si elle est fournie, sinon le nom ; l'identifiant
+    // lève les homonymies.
+    let slug = slugify(text(row.slug) || nomPublic) || slugify(id);
+    if (slugs.has(slug)) slug = `${slug}-${slugify(id)}`;
+    slugs.add(slug);
+
     seen.add(id);
     out.push({
       id,
+      slug,
       nomPublic,
       statut,
+      age: textOrNull(row.age),
       dernieresNouvelles,
       annee: year ? Number(year[0]) : null,
       localite: textOrNull(row.localite),
+      departDate: textOrNull(row.depart_date),
+      departLieu: textOrNull(row.depart_lieu),
       recit,
+      chronologie: lines(row.chronologie)
+        .filter((cells) => cells[0] && cells[1])
+        .map((cells) => ({ date: cells[0]!, texte: cells.slice(1).join(' | ') })),
       // Une photo sans crédit n'est pas publiée.
       photo:
         photoSrc && photoCredit && /^[\w.-]+\.(jpe?g|png|webp)$/i.test(photoSrc)
-          ? { src: `/migrations/portraits/${photoSrc}`, credit: photoCredit }
+          ? { src: `/migrations-media/portraits/${photoSrc}`, credit: photoCredit }
           : null,
+      liens: lines(row.liens)
+        .map((cells): MigrationsPortraitLink | null => {
+          const type = (cells[0] ?? '').toLowerCase() as MigrationsPortraitLinkType;
+          const url = httpsOrNull(cells[3]);
+          return LINK_TYPES.includes(type) && cells[2] && url
+            ? { type, media: cells[1] || null, titre: cells[2], url }
+            : null;
+        })
+        .filter((link): link is MigrationsPortraitLink => link !== null),
       sourcePublique:
         sourceUrl && text(row.source_titre)
           ? { titre: text(row.source_titre), url: sourceUrl }
@@ -90,10 +145,118 @@ export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
   return out;
 }
 
+/** Colonnes PUBLIQUES du lot de portraits, dans l'ordre du modèle CSV. */
+export const PORTRAIT_COLUMNS = [
+  'id',
+  'validation',
+  'accord_diffusion',
+  'mineur',
+  'suspendu',
+  'nom_public',
+  'slug',
+  'statut',
+  'age',
+  'localite',
+  'depart_date',
+  'depart_lieu',
+  'dernieres_nouvelles',
+  'recit',
+  'chronologie',
+  'photo',
+  'photo_credit',
+  'liens',
+  'source_titre',
+  'source_url',
+  'mise_a_jour',
+  'evenement_id',
+] as const;
+
+/** Colonnes de TRAVAIL ajoutées au lot pré-rempli : jamais lues par `toPublicPortraits`. */
+export const WORK_COLUMNS = [
+  'travail_nom_releve',
+  'travail_repere',
+  'travail_publication',
+  'travail_a_verifier',
+] as const;
+
+const SOCIAL_RE =
+  /(^|\.)(x|twitter|facebook|instagram|tiktok|threads|youtube|t)\.(com|co|me|net)$/i;
+const isPressUrl = (value: unknown): boolean => {
+  const url = httpsOrNull(value);
+  if (!url) return false;
+  // Une publication de réseau social, ou son miroir, reste reconnaissable à son chemin.
+  if (/\/status\/\d+/.test(url)) return false;
+  try {
+    return !SOCIAL_RE.test(new URL(url).hostname.replace(/^www\./, ''));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Fichier de TRAVAIL (relecture interne) → lot à faire valider, au format du
+ * modèle. Rien n'est jamais publiable en sortie :
+ *   - `validation` vaut « a-valider », `accord_diffusion` et `statut` restent vides
+ *     (une ancienne publication ne dit rien de la situation actuelle) ;
+ *   - le nom relevé va dans une colonne de travail, pas dans `nom_public` ;
+ *   - une personne mineure, ou sans nom, est marquée `mineur = oui` et vidée de
+ *     toute identité ;
+ *   - une publication sur un réseau social n'est jamais reprise comme source.
+ * Le résultat est destiné à un fichier HORS dépôt, complété par le journaliste.
+ */
+export function fromWorkingSheet(rows: Raw[]): Record<string, string>[] {
+  const pick = (row: Raw, start: string) => {
+    const key = Object.keys(row).find((name) => name.trim().toLowerCase().startsWith(start));
+    return key ? text(row[key]) : '';
+  };
+  return rows
+    .map((row) => {
+      const id = pick(row, 'id');
+      if (!id) return null;
+      const name = pick(row, 'nom');
+      const age = pick(row, 'âge') || pick(row, 'age');
+      const years = /^\d+$/.test(age) ? Number(age) : null;
+      const minor = (years !== null && years < 18) || !name || /mineur/i.test(pick(row, 'repère'));
+      const press = [pick(row, 'source compl'), pick(row, 'publication'), pick(row, 'lien')].find(
+        isPressUrl,
+      );
+      const out: Record<string, string> = Object.fromEntries(
+        [...PORTRAIT_COLUMNS, ...WORK_COLUMNS].map((column) => [column, '']),
+      );
+      out.id = id;
+      out.validation = 'a-valider';
+      out.mineur = minor ? 'oui' : '';
+      if (minor) {
+        out.travail_a_verifier = 'Personne mineure ou non identifiée : ne pas diffuser.';
+        return out;
+      }
+      out.age = years !== null ? `${years} ans` : age;
+      out.depart_lieu = pick(row, 'départ');
+      out.dernieres_nouvelles = pick(row, 'dernier contact');
+      if (press) {
+        out.source_url = press;
+        out.travail_publication = press;
+      }
+      out.travail_nom_releve = name;
+      out.travail_repere = pick(row, 'repère');
+      out.travail_a_verifier = pick(row, 'contrôle');
+      return out;
+    })
+    .filter((row): row is Record<string, string> => row !== null);
+}
+
 // ─── Événements ──────────────────────────────────────────────────────────────
 
-const NATURES: MigrationsPlaceNature[] = ['depart', 'dernieres-nouvelles', 'incident'];
+const NATURES: MigrationsPlaceNature[] = ['depart', 'dernieres-nouvelles', 'incident', 'residence'];
 const STATUSES: MigrationsFigureStatus[] = ['confirme', 'provisoire', 'inconnu'];
+const FIGURE_KEYS: MigrationsEventFigure['cle'][] = [
+  'embarcations',
+  'a-bord',
+  'secourus',
+  'deces',
+  'disparus',
+  'autre',
+];
 
 const list = (value: unknown): Raw[] =>
   Array.isArray(value) ? value.filter((v): v is Raw => typeof v === 'object' && v !== null) : [];
@@ -135,16 +298,25 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
     out.push({
       id,
       titre,
+      type: textOrNull(row.type),
       resume: text(row.resume),
       dateFait,
+      dateLibelle: textOrNull(row.date_libelle),
       dateMaj: text(row.date_maj) || dateFait,
+      attribution: textOrNull(row.attribution),
       lieu: { nom: text(place.nom), nature, cle: placedKeys.includes(key) ? key : null },
       chiffres: list(row.chiffres)
         .map((c): MigrationsEventFigure | null => {
           const statut = text(c.statut) as MigrationsFigureStatus;
           if (!text(c.libelle) || !STATUSES.includes(statut)) return null;
           const valeur = statut === 'inconnu' ? null : numberOrNull(c.valeur);
-          return { libelle: text(c.libelle), valeur, statut: valeur === null ? 'inconnu' : statut };
+          const cle = text(c.cle) as MigrationsEventFigure['cle'];
+          return {
+            cle: FIGURE_KEYS.includes(cle) ? cle : 'autre',
+            libelle: text(c.libelle),
+            valeur,
+            statut: valeur === null ? 'inconnu' : statut,
+          };
         })
         .filter((c): c is MigrationsEventFigure => c !== null),
       revisions: list(row.revisions)
@@ -160,8 +332,9 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
         )
         .filter((r): r is MigrationsEventRevision => r !== null),
       sources,
+      // Une photo sans crédit ni texte alternatif n'est pas publiée.
       photo:
-        text(photo.src) && text(photo.credit)
+        text(photo.src) && text(photo.credit) && text(photo.alt)
           ? { src: text(photo.src), credit: text(photo.credit), alt: text(photo.alt) }
           : null,
       recit: /^\/[\w/-]+$/.test(text(row.recit)) ? text(row.recit) : null,
@@ -170,6 +343,74 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
   }
   // Du plus récent au plus ancien.
   return out.sort((a, b) => b.dateFait.localeCompare(a.dateFait));
+}
+
+const EVENT_FIGURES: [MigrationsEventFigure['cle'], string, string][] = [
+  ['a-bord', 'a_bord', 'Personnes à bord'],
+  ['secourus', 'secourus', 'Personnes secourues ou rescapées'],
+  ['deces', 'deces', 'Décès rapportés'],
+  ['disparus', 'disparus', 'Personnes sans nouvelles'],
+];
+
+/**
+ * Lignes du CSV d'événements (modèle : modele-evenements.csv) → fiches brutes
+ * attendues par `toPublicEvents`. Un chiffre sans valeur ET sans statut n'existe
+ * pas ; « inconnu » s'écrit explicitement. Aucun chiffre n'est calculé ici.
+ */
+export function eventsFromCsv(rows: Raw[]): Raw[] {
+  return rows.map((row) => {
+    const chiffres: Raw[] = [];
+    const boats = text(row.embarcations);
+    if (/^\d+$/.test(boats)) {
+      chiffres.push({
+        cle: 'embarcations',
+        libelle: Number(boats) > 1 ? 'Embarcations' : 'Embarcation',
+        valeur: Number(boats),
+        statut: 'confirme',
+      });
+    }
+    for (const [cle, column, libelle] of EVENT_FIGURES) {
+      const raw = text(row[column]);
+      const statut = text(row[`${column}_statut`]).toLowerCase();
+      if (!raw && !statut) continue;
+      chiffres.push({
+        cle,
+        libelle,
+        valeur: /^\d+$/.test(raw) ? Number(raw) : null,
+        statut: /^\d+$/.test(raw) ? statut || 'provisoire' : 'inconnu',
+      });
+    }
+    const photo = text(row.photo);
+    return {
+      id: row.id,
+      validation: row.validation,
+      titre: row.titre,
+      type: row.type,
+      resume: row.resume,
+      date_fait: row.date_fait,
+      date_libelle: row.date_libelle,
+      date_maj: row.date_maj,
+      attribution: row.attribution_bilan,
+      lieu: { nom: row.lieu_nom, nature: row.lieu_nature, cle: row.lieu_cle },
+      chiffres,
+      revisions: lines(row.revisions).map((cells) => ({
+        date: cells[0],
+        libelle: cells[1],
+        valeur: /^\d+$/.test(cells[2] ?? '') ? Number(cells[2]) : null,
+        source: cells[3] ?? '',
+      })),
+      sources: lines(row.sources).map((cells) => ({
+        media: cells[0],
+        titre: cells[1],
+        url: cells[2],
+        date: cells[3] ?? null,
+      })),
+      photo: photo
+        ? { src: `/migrations/evenements/${photo}`, credit: row.photo_credit, alt: row.photo_alt }
+        : null,
+      a_la_une: yes(row.a_la_une),
+    };
+  });
 }
 
 // ─── CSV ─────────────────────────────────────────────────────────────────────
@@ -181,7 +422,7 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
  */
 export function parseCsv(input: string): Raw[] {
   const source = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
-  const firstLine = source.split(/\r?\n/, 1)[0] ?? '';
+  const firstLine = source.split(/\r?\n/).find((line) => !line.trim().startsWith('#')) ?? '';
   const separator = firstLine.split(';').length >= firstLine.split(',').length ? ';' : ',';
 
   const rows: string[][] = [];
@@ -213,10 +454,13 @@ export function parseCsv(input: string): Raw[] {
     rows.push(row);
   }
 
-  const [header, ...lines] = rows.filter((r) => r.some((c) => c.trim()));
+  // Les lignes de commentaire sont ignorées partout, y compris avant l'en-tête.
+  const [header, ...body] = rows.filter(
+    (r) => r.some((c) => c.trim()) && !r[0]?.trim().startsWith('#'),
+  );
   if (!header) return [];
   const names = header.map((name) => name.trim());
-  return lines
-    .filter((line) => !line[0]?.trim().startsWith('#'))
-    .map((line) => Object.fromEntries(names.map((name, i) => [name, (line[i] ?? '').trim()])));
+  return body.map((line) =>
+    Object.fromEntries(names.map((name, i) => [name, (line[i] ?? '').trim()])),
+  );
 }
