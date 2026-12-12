@@ -5,73 +5,15 @@ import { useNotifications } from './composables/useNotifications';
 // Push Notifications
 const { initState, setupForegroundHandler, validateAndRefreshToken } = useNotifications();
 
-// Le chat historique garde la mise en page du site, mais sans la nav mobile fixe,
-// qui mangerait la zone de saisie.
-const isChatRoute = (path: string) => path === '/chatbot';
+// L'habillage du site (en-tête, pied de page, navigation mobile) vit dans les
+// LAYOUTS (`app/layouts/`), plus ici : une section peut ainsi avoir le sien
+// (ex. `/migrations` → layout `migrations`). Ne restent ici que les éléments
+// réellement globaux : indicateur de chargement, alertes, toasts, logique PWA.
+const route = useRoute();
 
-// Le banc d'essai /chat/** est en PLEIN ÉCRAN (comme /carte et /dashboard) : une
-// conversation doit tenir dans la fenêtre, saisie comprise. Dans le conteneur du
-// site, la bannière appli et le pied de page repoussaient le champ hors de l'écran
-// sur mobile.
-// (/chat/liste reste une page normale du site : c'est une liste, pas une conversation.)
-// La carte des communes est plein écran pour la même raison que /carte.
-const isFullscreenRoute = (path: string) =>
-  path.startsWith('/carte/') ||
-  path.startsWith('/dashboard/') ||
-  path.startsWith('/collectivites-territoriales/carte') ||
-  (path.startsWith('/chat/') && path !== '/chat/liste');
-
-const isChatBenchRoute = (path: string) => path === '/chat' || path.startsWith('/chat/');
-
-const isChatPage = ref(isChatRoute(useRoute().path));
-const isFullscreenPage = ref(isFullscreenRoute(useRoute().path));
-const isChatBench = ref(isChatBenchRoute(useRoute().path));
-watch(
-  () => useRoute().path,
-  (newPath) => {
-    isChatPage.value = isChatRoute(newPath);
-    isFullscreenPage.value = isFullscreenRoute(newPath);
-    isChatBench.value = isChatBenchRoute(newPath);
-  },
-);
-const links = [
-  {
-    label: 'Accueil',
-    icon: 'i-heroicons-home',
-    to: '/',
-  },
-  {
-    label: 'Actualités',
-    description: 'Communiqués, Annonces, Articles',
-    photo: '/unknown_member.webp',
-    icon: 'i-heroicons-newspaper',
-    to: '/actualites',
-  },
-  {
-    label: 'Assemblée',
-    description: "Suivez l'activité parlementaire",
-    icon: 'i-heroicons-building-library',
-    to: '/assemblee-nationale',
-  },
-  {
-    label: 'Budget',
-    description: 'Analyse et suivi du budget sénégalais',
-    icon: 'i-heroicons-currency-dollar',
-    to: '/budget-senegal',
-  },
-  {
-    label: 'Documents',
-    description: 'Journal officiel, Codes, Rapports OFNAC Cour des comptes...',
-    icon: 'i-heroicons-rectangle-stack',
-    to: '/documents',
-  },
-  {
-    label: 'Menu',
-    description: '',
-    icon: 'i-heroicons-bars-3',
-    to: '/menu',
-  },
-];
+// Jamais de fenêtre de consentement sur /chat/** : elle s'ouvrait par-dessus une
+// conversation en cours (micro, lecture).
+const isChatBench = computed(() => route.path === '/chat' || route.path.startsWith('/chat/'));
 
 onMounted(() => {
   if (!import.meta.client || !('serviceWorker' in navigator)) return;
@@ -148,9 +90,6 @@ onMounted(() => {
     <!-- loader quand on change de page -->
     <NuxtLoadingIndicator />
 
-    <!-- Header consolidé avec navigation -->
-    <AppHeader :links="links" />
-
     <!-- App alert online and offline -->
     <ClientOnly>
       <AppLineAlert />
@@ -161,31 +100,14 @@ onMounted(() => {
       <AppInstallPrompt />
     </ClientOnly> -->
 
-    <!-- Notification Consent Modal — jamais sur /chat/** : elle s'ouvrait
-         par-dessus une conversation en cours (micro, lecture). -->
+    <!-- Notification Consent Modal — jamais sur /chat/** (voir isChatBench). -->
     <ClientOnly>
       <NotificationConsentModal v-if="!isChatBench" :delay="5000" />
     </ClientOnly>
 
     <Toaster position="bottom-center" />
-  </div>
-  <UContainer
-    v-if="!isFullscreenPage"
-    class="px-0 pb-20 sm:px-10 md:px-14 lg:px-28 lg:pb-0 xl:px-40"
-  >
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
 
-    <!-- Promo app mobile : visible uniquement côté web (masquée dans l'app/PWA) -->
-    <AppMobileAppBanner />
-
-    <AppFooter />
-
-    <!-- Navigation mobile fixe en bas -->
-    <AppBottomNav v-show="!isChatPage && !isFullscreenPage" />
-  </UContainer>
-  <div v-else class="w-full" style="height: calc(100vh - 64px); height: calc(100dvh - 64px)">
+    <!-- En-tête, pied de page et navigation : fournis par le layout de la page. -->
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

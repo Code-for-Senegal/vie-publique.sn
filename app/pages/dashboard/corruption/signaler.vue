@@ -6,6 +6,9 @@ import type {
   WhistleblowingSubmitResponse,
 } from '~/types/corruption';
 
+// En-tête seul, sans pied de page ni navigation mobile (voir layouts/dashboard.vue).
+definePageMeta({ layout: 'dashboard' });
+
 // ─── Feature flag guard ──────────────────────────────────────────────
 // const { isFeatureEnabled } = useFeatureFlags();
 // if (!isFeatureEnabled('menu_dashboard_corruption')) {

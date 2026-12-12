@@ -50,6 +50,26 @@ cd test/locust && locust       # Run load tests (Python required)
 
 4. **Type Definitions**: Centralized in `/types/` with separate files for each domain (assembly.ts, budget.ts, election.ts).
 
+### Layouts & habillage du site (IMPORTANT)
+
+L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** (`app/layouts/`),
+**pas** dans `app/app.vue` (qui ne garde que le global : indicateur de chargement, toasts, PWA).
+
+| Layout | Habillage | Pages |
+| --- | --- | --- |
+| `default` | en-tête + pied de page + nav mobile | toutes, sauf mention contraire |
+| `fullscreen` | en-tête seul, contenu sur toute la hauteur | cartes, tableaux de bord, conversations `/chat/<variante>` |
+| `dashboard` | en-tête seul, contenu centré qui défile | `/dashboard/conseil-ministre`, `/dashboard/corruption/**` |
+| `migrations` | **habillage et thème propres** à la section | `/migrations/**` |
+
+- Une page plein écran se déclare par `definePageMeta({ layout: 'fullscreen' })` — il n'y a plus
+  de test sur le chemin dans `app.vue`.
+- **Section à habillage propre** (modèle : `app/layouts/migrations.vue`) : un layout + une classe
+  de thème posée sur `<html>` via `useHead({ htmlAttrs })`, styles préfixés par cette classe.
+  Détail : `docs/modules/migrations/observatoire-migrations.md`.
+- ⚠️ Dans un layout, garder le `<div>` qui entoure `<AppHeader>` : c'est lui qui empêche
+  l'en-tête `sticky` de recouvrir les barres collantes des pages.
+
 ### Environment Configuration
 
 Required environment variables (see .env.example):

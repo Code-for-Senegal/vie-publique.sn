@@ -1,11 +1,6 @@
 <template>
   <div class="min-h-screen p-4 pb-16">
-    <AppBreadcrumb
-      :items="[
-        { label: 'Dashboard' },
-        { label: 'Conseil des Ministres' }
-      ]"
-    />
+    <AppBreadcrumb :items="[{ label: 'Dashboard' }, { label: 'Conseil des Ministres' }]" />
 
     <h1 class="mb-4 text-2xl font-bold">Décisions du Conseil des Ministres</h1>
 
@@ -86,11 +81,9 @@
                   'bg-purple-100 text-purple-800': decision.type === 'Décret',
                   'bg-blue-100 text-blue-800': decision.type === 'Arrêté',
                   'bg-indigo-100 text-indigo-800': decision.type === 'Décision',
-                  'bg-gray-100 text-gray-800': ![
-                    'Décret',
-                    'Arrêté',
-                    'Décision',
-                  ].includes(decision.type),
+                  'bg-gray-100 text-gray-800': !['Décret', 'Arrêté', 'Décision'].includes(
+                    decision.type,
+                  ),
                 }"
               >
                 {{ decision.type }}
@@ -101,17 +94,14 @@
                 :class="{
                   'rounded-full px-3 py-1 text-xs font-medium': true,
                   'bg-green-100 text-green-800': decision.status === 'active',
-                  'bg-yellow-100 text-yellow-800':
-                    decision.status === 'pending',
+                  'bg-yellow-100 text-yellow-800': decision.status === 'pending',
                   'bg-red-100 text-red-800': decision.status === 'inactive',
                 }"
               >
                 {{ getStatusLabel(decision.status) }}
               </span>
             </td>
-            <td
-              class="whitespace-nowrap px-6 py-4 text-right text-sm font-medium"
-            >
+            <td class="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
               <button
                 class="rounded-md bg-blue-50 px-3 py-1 text-blue-600 transition-colors hover:bg-blue-100 hover:text-blue-900"
                 @click="openModal(decision)"
@@ -134,10 +124,7 @@
           <h2 class="text-xl font-bold text-gray-900">
             {{ selectedDecision.title }}
           </h2>
-          <button
-            class="text-gray-500 transition-colors hover:text-gray-700"
-            @click="closeModal"
-          >
+          <button class="text-gray-500 transition-colors hover:text-gray-700" @click="closeModal">
             <span class="text-2xl">&times;</span>
           </button>
         </div>
@@ -148,9 +135,7 @@
           </div>
           <div class="grid grid-cols-2 gap-4">
             <div class="rounded-lg bg-gray-50 p-4">
-              <h3 class="mb-2 font-semibold text-gray-900">
-                Ministère concerné
-              </h3>
+              <h3 class="mb-2 font-semibold text-gray-900">Ministère concerné</h3>
               <p class="text-gray-700">{{ selectedDecision.ministry }}</p>
             </div>
             <div class="rounded-lg bg-gray-50 p-4">
@@ -158,17 +143,12 @@
               <span
                 :class="{
                   'rounded-full px-3 py-1 text-xs font-medium': true,
-                  'bg-purple-100 text-purple-800':
-                    selectedDecision.type === 'Décret',
-                  'bg-blue-100 text-blue-800':
-                    selectedDecision.type === 'Arrêté',
-                  'bg-indigo-100 text-indigo-800':
-                    selectedDecision.type === 'Décision',
-                  'bg-gray-100 text-gray-800': ![
-                    'Décret',
-                    'Arrêté',
-                    'Décision',
-                  ].includes(selectedDecision.type),
+                  'bg-purple-100 text-purple-800': selectedDecision.type === 'Décret',
+                  'bg-blue-100 text-blue-800': selectedDecision.type === 'Arrêté',
+                  'bg-indigo-100 text-indigo-800': selectedDecision.type === 'Décision',
+                  'bg-gray-100 text-gray-800': !['Décret', 'Arrêté', 'Décision'].includes(
+                    selectedDecision.type,
+                  ),
                 }"
               >
                 {{ selectedDecision.type }}
@@ -179,12 +159,9 @@
               <span
                 :class="{
                   'rounded-full px-3 py-1 text-xs font-medium': true,
-                  'bg-green-100 text-green-800':
-                    selectedDecision.status === 'active',
-                  'bg-yellow-100 text-yellow-800':
-                    selectedDecision.status === 'pending',
-                  'bg-red-100 text-red-800':
-                    selectedDecision.status === 'inactive',
+                  'bg-green-100 text-green-800': selectedDecision.status === 'active',
+                  'bg-yellow-100 text-yellow-800': selectedDecision.status === 'pending',
+                  'bg-red-100 text-red-800': selectedDecision.status === 'inactive',
                 }"
               >
                 {{ getStatusLabel(selectedDecision.status) }}
@@ -198,11 +175,14 @@
 </template>
 
 <script setup>
-const { data } = useFetch("/api/councyl-minister");
+// En-tête seul, sans pied de page ni navigation mobile (voir layouts/dashboard.vue).
+definePageMeta({ layout: 'dashboard' });
+
+const { data } = useFetch('/api/councyl-minister');
 const selectedDecision = ref(null);
 const filters = ref({
-  status: "",
-  type: "",
+  status: '',
+  type: '',
 });
 
 // Calculer les types uniques pour le filtre
@@ -216,10 +196,8 @@ const filteredDecisions = computed(() => {
   if (!data.value?.data) return [];
 
   return data.value.data.filter((decision) => {
-    const statusMatch =
-      !filters.value.status || decision.status === filters.value.status;
-    const typeMatch =
-      !filters.value.type || decision.type === filters.value.type;
+    const statusMatch = !filters.value.status || decision.status === filters.value.status;
+    const typeMatch = !filters.value.type || decision.type === filters.value.type;
     return statusMatch && typeMatch;
   });
 });
@@ -227,9 +205,9 @@ const filteredDecisions = computed(() => {
 // Fonction pour obtenir le libellé du statut
 const getStatusLabel = (status) => {
   const labels = {
-    active: "Actif",
-    pending: "En attente",
-    inactive: "Inactif",
+    active: 'Actif',
+    pending: 'En attente',
+    inactive: 'Inactif',
   };
   return labels[status] || status;
 };
