@@ -14,7 +14,7 @@ const dashboards = [
   {
     title: 'Observatoire des migrations',
     description:
-      'Arrivées aux îles Canaries, départs observés au Sénégal, bilan humain. Maquette : données simulées.',
+      'Route atlantique vers les Canaries : arrivées, départs signalés au Sénégal, bilan humain, carte et sources.',
     to: '/migrations',
   },
   {

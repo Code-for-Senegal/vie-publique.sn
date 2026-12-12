@@ -19,6 +19,8 @@
     "version:patch": "node scripts/update-version.js patch",
     "version:minor": "node scripts/update-version.js minor",
     "version:major": "node scripts/update-version.js major",
+    "migrations:import": "node scripts/migrations/import-snapshot.ts",
+    "migrations:check": "node scripts/migrations/import-snapshot.ts --check",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage"

@@ -12,8 +12,15 @@ const { initState, setupForegroundHandler, validateAndRefreshToken } = useNotifi
 const route = useRoute();
 
 // Jamais de fenêtre de consentement sur /chat/** : elle s'ouvrait par-dessus une
-// conversation en cours (micro, lecture).
-const isChatBench = computed(() => route.path === '/chat' || route.path.startsWith('/chat/'));
+// conversation en cours (micro, lecture). Ni sur l'Observatoire des migrations,
+// qui a son propre univers (et se lit en présentation).
+const hideNotificationConsent = computed(
+  () =>
+    route.path === '/chat' ||
+    route.path.startsWith('/chat/') ||
+    route.path === '/migrations' ||
+    route.path.startsWith('/migrations/'),
+);
 
 onMounted(() => {
   if (!import.meta.client || !('serviceWorker' in navigator)) return;
@@ -100,9 +107,9 @@ onMounted(() => {
       <AppInstallPrompt />
     </ClientOnly> -->
 
-    <!-- Notification Consent Modal — jamais sur /chat/** (voir isChatBench). -->
+    <!-- Notification Consent Modal — jamais sur /chat/** (voir hideNotificationConsent). -->
     <ClientOnly>
-      <NotificationConsentModal v-if="!isChatBench" :delay="5000" />
+      <NotificationConsentModal v-if="!hideNotificationConsent" :delay="5000" />
     </ClientOnly>
 
     <Toaster position="bottom-center" />

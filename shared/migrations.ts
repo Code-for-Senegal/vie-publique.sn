@@ -1,0 +1,479 @@
+// Observatoire des migrations — logique PURE, partagée par la page, les tests et
+// le script d'import (`scripts/migrations/import-snapshot.ts`). Aucun import de
+// valeur ici (seulement des types) : le fichier doit rester exécutable par Node seul.
+import type {
+  MigrationsArrivals,
+  MigrationsAuditStatus,
+  MigrationsDataRow,
+  MigrationsDeparturePeriod,
+  MigrationsModel,
+  MigrationsObservation,
+  MigrationsSenegaleseYear,
+  MigrationsSexAgePeriod,
+  MigrationsShareItem,
+  MigrationsSnapshot,
+  MigrationsSource,
+  MigrationsTollPeriod,
+  MigrationsValue,
+  MigrationsYearValue,
+} from '../types/migrations';
+
+// ─── Intitulés du classeur (un seul endroit) ─────────────────────────────────
+
+export const IND = {
+  arrivals: 'Arrivées par voie maritime',
+  arrivalBoats: 'Embarcations arrivées',
+  senegalese: 'Arrivées de ressortissants sénégalais',
+  toll: 'Victimes documentées',
+  sexAge: 'Sexe / âge selon catégories OIM',
+  nationality: 'Nationalité des personnes observées',
+  departurePersons: 'Personnes à bord de départs signalés',
+  departureBoats: 'Embarcations parties (signalées)',
+  embarkation: 'Pays d’embarquement comparés',
+  arrested: 'Personnes interpellées',
+  seizedBoats: 'Embarcations arraisonnées',
+} as const;
+
+export const SEG = {
+  allRoutes: 'Toutes routes',
+  atlantic: 'Route atlantique',
+} as const;
+
+const UNKNOWN_RE = /^non renseign/i;
+
+// ─── Statuts d'audit ─────────────────────────────────────────────────────────
+
+/** Statut à partir de la pastille du classeur (🟢 / 🟠 / 🟡). */
+export function parseAuditStatus(raw: string): MigrationsAuditStatus | null {
+  if (raw.startsWith('🟢')) return 'verifie';
+  if (raw.startsWith('🟠')) return 'secondaire';
+  if (raw.startsWith('🟡')) return 'officiel-incomplet';
+  return null;
+}
+
+/** Libellé public d'un statut : compréhensible sans la couleur. */
+export const AUDIT_LABELS: Record<MigrationsAuditStatus, string> = {
+  verifie: 'Vérifié dans le document d’origine',
+  secondaire: 'Source secondaire, à confirmer',
+  'officiel-incomplet': 'Site officiel, rapport complet à obtenir',
+};
+
+// ─── Périodes ────────────────────────────────────────────────────────────────
+
+const MONTHS: Record<string, string> = {
+  'janv.': 'janvier',
+  'févr.': 'février',
+  'avr.': 'avril',
+  'juill.': 'juillet',
+  'sept.': 'septembre',
+  'oct.': 'octobre',
+  'nov.': 'novembre',
+  'déc.': 'décembre',
+};
+
+/** Dernière année citée dans un libellé de période, ou `null`. */
+export function periodYear(periode: string): number | null {
+  const all = periode.match(/\b(20\d{2})\b/g);
+  return all ? Number(all[all.length - 1]) : null;
+}
+
+/** « 2025 · année complète » → 2025 ; autre chose → `null`. */
+export function fullYearOf(periode: string): number | null {
+  const m = periode.match(/^(20\d{2}) · année complète$/);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Découpe un cumul « 1er janv.–30 nov. 2026 » en plage (sans l'année) et année.
+ * `null` si le libellé n'est pas un cumul borné par deux dates.
+ */
+export function splitRange(periode: string): { range: string; year: number } | null {
+  const m = periode.match(/^(.+–.+) (20\d{2})$/);
+  return m ? { range: m[1]!, year: Number(m[2]) } : null;
+}
+
+/** Développe les abréviations de mois : « 30 nov. » → « 30 novembre ». */
+export function expandMonths(text: string): string {
+  return text.replace(/[a-zéû]+\./gi, (abbr) => {
+    const full = MONTHS[abbr.toLowerCase()];
+    if (!full) return abbr;
+    return abbr[0] === abbr[0]!.toUpperCase() ? full[0]!.toUpperCase() + full.slice(1) : full;
+  });
+}
+
+/** « 1er janv.–30 nov. » → « du 1er janvier au 30 novembre ». */
+export function rangeToSentence(range: string): string {
+  const [from, to] = expandMonths(range).split('–');
+  return to ? `du ${from!.trim()} au ${to.trim()}` : expandMonths(range);
+}
+
+/** Libellé long d'une période : « 1er janv.–15 déc. 2024 » → « du 1er janvier au 15 décembre 2024 ». */
+export function periodToSentence(periode: string): string {
+  const split = splitRange(periode);
+  if (split && /^\d|^1er/.test(split.range)) return `${rangeToSentence(split.range)} ${split.year}`;
+  return expandMonths(periode);
+}
+
+/** Une période bornée qui ne se termine pas en décembre est infra-annuelle. */
+export function isPartialYear(periode: string): boolean {
+  const m = periode.match(/–\s*\d+\s+(\S+)\s+20\d{2}$/);
+  return m ? !m[1]!.toLowerCase().startsWith('déc') : false;
+}
+
+/** Clé d'URL stable : « Avril–mai 2026 » → `avril-mai-2026`. */
+export function periodKey(periode: string): string {
+  return periode
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+// ─── Calculs ─────────────────────────────────────────────────────────────────
+
+/** Variation de `value` par rapport à `base`, en % non arrondi (`null` si base nulle). */
+export function changePct(value: number, base: number): number | null {
+  return base === 0 ? null : ((value - base) / base) * 100;
+}
+
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+// ─── Construction du modèle ──────────────────────────────────────────────────
+
+function toValue(obs: MigrationsObservation | undefined): MigrationsValue | null {
+  return obs && obs.valeur !== null ? { value: obs.valeur, obs } : null;
+}
+
+function buildArrivals(observations: MigrationsObservation[]): MigrationsArrivals {
+  const persons = observations.filter((o) => o.indicateur === IND.arrivals && o.valeur !== null);
+  const boats = observations.filter((o) => o.indicateur === IND.arrivalBoats && o.valeur !== null);
+
+  const years: MigrationsYearValue[] = persons
+    .map((obs) => ({ year: fullYearOf(obs.periode), value: obs.valeur as number, obs }))
+    .filter((y): y is MigrationsYearValue => y.year !== null)
+    .sort((a, b) => a.year - b.year);
+
+  const latest = years.at(-1) ?? null;
+  const previous = years.at(-2) ?? null;
+
+  const ranged = (list: MigrationsObservation[]) =>
+    list
+      .map((obs) => ({ split: splitRange(obs.periode), obs }))
+      .filter((r): r is { split: { range: string; year: number }; obs: MigrationsObservation } =>
+        Boolean(r.split),
+      );
+  const personRanges = ranged(persons);
+  // La plage retenue est celle de l'année la plus récente ; on ne compare qu'à date égale.
+  const lastRange = personRanges.sort((a, b) => b.split.year - a.split.year)[0]?.split.range;
+
+  const sameRange = (list: MigrationsObservation[]): MigrationsYearValue[] =>
+    ranged(list)
+      .filter((r) => r.split.range === lastRange)
+      .map((r) => ({ year: r.split.year, value: r.obs.valeur as number, obs: r.obs }))
+      .sort((a, b) => a.year - b.year);
+
+  const partialPersons = lastRange ? sameRange(persons) : [];
+  const pLast = partialPersons.at(-1);
+  const pPrev = partialPersons.at(-2);
+
+  return {
+    years,
+    latest,
+    previous,
+    changePct: latest && previous ? changePct(latest.value, previous.value) : null,
+    partial:
+      lastRange && partialPersons.length
+        ? {
+            rangeLabel: rangeToSentence(lastRange),
+            persons: partialPersons,
+            boats: sameRange(boats),
+            changePct: pLast && pPrev ? changePct(pLast.value, pPrev.value) : null,
+          }
+        : null,
+  };
+}
+
+function buildSenegalese(snapshot: MigrationsSnapshot): MigrationsSenegaleseYear[] {
+  const cilmi = snapshot.observations.filter((o) => o.indicateur === IND.senegalese);
+  const years = new Set<number>([
+    ...cilmi.map((o) => periodYear(o.periode)).filter((y): y is number => y !== null),
+    ...Object.keys(snapshot.frontex.mois).map(Number),
+  ]);
+  return [...years]
+    .sort((a, b) => b - a)
+    .map((year) => {
+      const months = snapshot.frontex.mois[String(year)];
+      const complete = months?.length === 12;
+      return {
+        year,
+        cilmi: toValue(cilmi.find((o) => periodYear(o.periode) === year)),
+        frontexTotal: complete ? sum(months!) : null,
+        frontexJanNov: complete ? sum(months!.slice(0, 11)) : null,
+        frontexDec: complete ? months![11]! : null,
+      };
+    });
+}
+
+function buildToll(observations: MigrationsObservation[]): MigrationsTollPeriod[] {
+  const rows = observations.filter((o) => o.indicateur === IND.toll);
+  const periods = [...new Set(rows.map((o) => o.periode))];
+  return periods
+    .map((periode) => ({
+      periode,
+      label: periodToSentence(periode),
+      year: periodYear(periode) ?? 0,
+      partial: isPartialYear(periode),
+      total: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.allRoutes)),
+      atlantic: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.atlantic)),
+    }))
+    .sort((a, b) => a.year - b.year);
+}
+
+/** Parts d'une répartition : classées par valeur, « non renseignée » toujours en dernier. */
+function toShares(rows: MigrationsObservation[], ranked: boolean): MigrationsShareItem[] {
+  const items = rows
+    .filter((o) => o.valeur !== null)
+    .map((obs) => ({
+      label: obs.segment,
+      value: obs.valeur as number,
+      unknown: UNKNOWN_RE.test(obs.segment),
+      obs,
+    }));
+  if (!ranked) return items;
+  return items.sort((a, b) => Number(a.unknown) - Number(b.unknown) || b.value - a.value);
+}
+
+function buildDepartures(observations: MigrationsObservation[]): MigrationsDeparturePeriod[] {
+  const persons = observations.filter((o) => o.indicateur === IND.departurePersons);
+  const boats = observations.filter((o) => o.indicateur === IND.departureBoats);
+  const nationalities = observations.filter((o) => o.indicateur === IND.nationality);
+  // Ordre du classeur = ordre chronologique des bulletins.
+  return [...new Set(persons.map((o) => o.periode))].map((periode) => ({
+    key: periodKey(periode),
+    periode,
+    persons: toValue(persons.find((o) => o.periode === periode)),
+    boats: toValue(boats.find((o) => o.periode === periode)),
+    nationalities: toShares(
+      nationalities.filter((o) => o.periode === periode),
+      true,
+    ),
+  }));
+}
+
+function buildSexAge(observations: MigrationsObservation[]): MigrationsSexAgePeriod[] {
+  const rows = observations.filter((o) => o.indicateur === IND.sexAge);
+  return [...new Set(rows.map((o) => o.periode))].map((periode) => ({
+    periode,
+    segments: toShares(
+      rows.filter((o) => o.periode === periode),
+      false,
+    ),
+  }));
+}
+
+export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsModel {
+  const { observations } = snapshot;
+  const arrested = observations.find((o) => o.indicateur === IND.arrested);
+  const seized = observations.find((o) => o.indicateur === IND.seizedBoats);
+  const embarkation = observations.find((o) => o.indicateur === IND.embarkation);
+
+  const usedIds = new Set<string>([
+    ...observations.map((o) => o.idSource),
+    snapshot.frontex.idSource,
+  ]);
+
+  return {
+    dateConsolidation: snapshot.dateConsolidation,
+    arrivals: buildArrivals(observations),
+    senegalese: buildSenegalese(snapshot),
+    toll: buildToll(observations),
+    departures: buildDepartures(observations),
+    sexAge: buildSexAge(observations),
+    operations: {
+      year: arrested?.periode ?? seized?.periode ?? '',
+      arrested: toValue(arrested),
+      boats: toValue(seized),
+    },
+    embarkation: embarkation
+      ? { countries: embarkation.segment.split(',').map((c) => c.trim()), obs: embarkation }
+      : null,
+    sources: snapshot.sources.filter((s) => usedIds.has(s.id)),
+  };
+}
+
+// ─── Lignes de tableau & export CSV ──────────────────────────────────────────
+
+export function observationToRow(obs: MigrationsObservation): MigrationsDataRow {
+  return {
+    indicateur: obs.indicateur,
+    segment: obs.segment,
+    periode: obs.periode,
+    valeur: obs.valeur,
+    unite: obs.unite,
+    perimetre: obs.perimetre,
+    idSource: obs.idSource,
+    repere: obs.repere,
+    statut: obs.auditLibelle,
+  };
+}
+
+const MONTH_NAMES = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/** Lignes mensuelles Frontex d'une année (détections de ressortissants sénégalais). */
+export function frontexRows(snapshot: MigrationsSnapshot, year: number): MigrationsDataRow[] {
+  const { frontex } = snapshot;
+  return (frontex.mois[String(year)] ?? []).map((valeur, i) => ({
+    indicateur: 'Détections de franchissements irréguliers',
+    segment: 'Nationalité sénégalaise',
+    periode: `${MONTH_NAMES[i]} ${year}`,
+    valeur,
+    unite: frontex.unite,
+    perimetre: 'Route ouest-africaine, voie maritime',
+    idSource: frontex.idSource,
+    repere: frontex.repere,
+    statut: 'Extrait du fichier public de l’éditeur',
+  }));
+}
+
+const CSV_COLUMNS = [
+  'indicateur',
+  'segment',
+  'periode',
+  'valeur',
+  'unite',
+  'perimetre',
+  'organisme',
+  'publication',
+  'repere',
+  'statut',
+  'url_source',
+  'date_consolidation',
+] as const;
+
+const csvCell = (value: string | number | null) => {
+  if (value === null) return '';
+  const text = String(value);
+  return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+/**
+ * CSV des lignes affichées (séparateur « ; », lisible par un tableur français),
+ * avec les seules métadonnées publiques. Les nombres restent bruts ; une donnée
+ * absente est une cellule vide, jamais un zéro.
+ */
+export function toCsv(
+  rows: MigrationsDataRow[],
+  sources: MigrationsSource[],
+  dateConsolidation: string,
+): string {
+  const byId = new Map(sources.map((s) => [s.id, s]));
+  const lines = rows.map((row) => {
+    const source = byId.get(row.idSource);
+    return [
+      row.indicateur,
+      row.segment,
+      row.periode,
+      row.valeur,
+      row.unite,
+      row.perimetre,
+      source?.organisme ?? '',
+      source?.publication ?? '',
+      row.repere,
+      row.statut,
+      source?.url ?? '',
+      dateConsolidation,
+    ]
+      .map(csvCell)
+      .join(';');
+  });
+  return [CSV_COLUMNS.join(';'), ...lines].join('\r\n');
+}
+
+// ─── Validation de l'instantané ──────────────────────────────────────────────
+
+const PRIVATE_URL_RE = /drive\.google\.com|docs\.google\.com/i;
+const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.]+/;
+
+/**
+ * Contrôle un instantané avant publication. Retourne la liste des anomalies
+ * (vide = publiable). Utilisée par le script d'import et par les tests.
+ */
+export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.dateConsolidation)) {
+    errors.push(`Date de consolidation invalide : « ${snapshot.dateConsolidation} »`);
+  }
+
+  for (const source of snapshot.sources) {
+    if (ids.has(source.id)) errors.push(`ID source en double : ${source.id}`);
+    ids.add(source.id);
+    if (!/^https:\/\//.test(source.url)) errors.push(`${source.id} : lien d’origine absent`);
+    for (const url of [source.url, source.urlDocument]) {
+      if (url && PRIVATE_URL_RE.test(url)) errors.push(`${source.id} : lien de travail interne`);
+    }
+  }
+
+  const texts = JSON.stringify(snapshot);
+  if (PRIVATE_URL_RE.test(texts)) errors.push('Un lien Drive ou Docs figure dans l’instantané');
+  if (EMAIL_RE.test(texts)) errors.push('Une adresse e-mail figure dans l’instantané');
+
+  snapshot.observations.forEach((obs, i) => {
+    const where = `Observation ${i + 1} (${obs.indicateur} · ${obs.segment} · ${obs.periode})`;
+    if (!ids.has(obs.idSource)) errors.push(`${where} : source inconnue « ${obs.idSource} »`);
+    if (obs.valeur === null) {
+      if (obs.unite !== null) errors.push(`${where} : unité sans valeur`);
+      return;
+    }
+    if (typeof obs.valeur !== 'number' || !Number.isFinite(obs.valeur)) {
+      errors.push(`${where} : la valeur n’est pas un nombre`);
+      return;
+    }
+    if (obs.valeur < 0) errors.push(`${where} : valeur négative`);
+    if (!obs.unite) errors.push(`${where} : unité absente`);
+    if (obs.unite === '%' && obs.valeur > 100) errors.push(`${where} : pourcentage hors 0–100`);
+  });
+
+  // Une répartition en % doit totaliser 100 (part « non renseignée » comprise).
+  const distributions = new Map<string, number>();
+  for (const obs of snapshot.observations) {
+    if (obs.unite !== '%' || obs.valeur === null) continue;
+    const key = `${obs.indicateur} · ${obs.periode}`;
+    distributions.set(key, (distributions.get(key) ?? 0) + obs.valeur);
+  }
+  for (const [key, total] of distributions) {
+    if (total !== 100) errors.push(`Répartition « ${key} » : total ${total} % au lieu de 100 %`);
+  }
+
+  // La route atlantique est incluse dans le total des routes.
+  for (const period of buildToll(snapshot.observations)) {
+    if (period.total && period.atlantic && period.atlantic.value > period.total.value) {
+      errors.push(`Bilan humain ${period.periode} : route atlantique supérieure au total`);
+    }
+  }
+
+  for (const [year, months] of Object.entries(snapshot.frontex.mois)) {
+    if (months.length !== 12) errors.push(`Frontex ${year} : ${months.length} mois au lieu de 12`);
+    if (months.some((m) => typeof m !== 'number' || m < 0)) {
+      errors.push(`Frontex ${year} : valeur mensuelle invalide`);
+    }
+  }
+  if (!ids.has(snapshot.frontex.idSource)) errors.push('Complément Frontex : source inconnue');
+
+  return errors;
+}
