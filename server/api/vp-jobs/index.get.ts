@@ -54,25 +54,40 @@ export default defineCachedEventHandler(
         }),
       )) as VpJobListItem[];
 
-      const jobs = Array.isArray(rows) ? rows : [];
+      // État effectif : une offre `open` à date limite dépassée devient `closed`.
+      const jobs = (Array.isArray(rows) ? rows : []).map(withEffectiveJobState);
 
       return {
-        open: jobs.filter((job) => job.job_status === 'open'),
+        // Ouverts : échéance la plus proche d'abord.
+        open: sortJobsByDeadline(
+          jobs.filter((job) => job.job_status === 'open'),
+          'asc',
+        ),
         // `closed` (expirée) et `filled` (pourvue) : états distincts à l'affichage,
-        // même section. Tout état inconnu ajouté au CMS atterrit ici plutôt que
-        // d'être silencieusement masqué.
-        expired: jobs.filter((job) => job.job_status !== 'open'),
+        // même section, clôture la plus récente d'abord. Tout état inconnu ajouté
+        // au CMS atterrit ici plutôt que d'être silencieusement masqué.
+        expired: sortJobsByDeadline(
+          jobs.filter((job) => job.job_status !== 'open'),
+          'desc',
+        ),
         total: jobs.length,
       };
     } catch (error) {
-      // Dégradation propre : une panne CMS rend une page « aucune offre », pas un 500.
+      // Panne CMS → 503 (jamais une liste vide en 200 : elle serait mise en cache
+      // et afficherait « aucun poste ouvert » à tort). La page dégrade proprement
+      // via `<AppErrorState>` ; Nitro ressert l'entrée périmée s'il en a une.
       reportServerError(error, 'api/vp-jobs/index');
-      return { open: [], expired: [], total: 0 };
+      // Message générique (SEC-9) : jamais `error.message` dans la réponse HTTP.
+      throw createError({
+        statusCode: 503,
+        statusMessage: 'Erreur lors de la récupération des offres',
+      });
     }
   },
   {
-    maxAge: getCacheMaxAge(CacheDuration.MEDIUM, 0), // prod : 1 h · dev : pas de cache
-    name: 'vp-jobs-list',
+    // Court : une offre publiée, corrigée ou clôturée doit apparaître vite.
+    maxAge: getCacheMaxAge(CacheDuration.SHORT, 0), // prod : 5 min · dev : pas de cache
+    name: 'vp-jobs-list-v2',
     getKey: () => 'vp-jobs-list',
   },
 );

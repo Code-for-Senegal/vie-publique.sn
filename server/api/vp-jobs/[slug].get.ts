@@ -78,11 +78,12 @@ export default defineCachedEventHandler(
       throw createError({ statusCode: 404, statusMessage: 'Offre non trouvée' });
     }
 
-    return { job };
+    // Même règle que la liste : date limite dépassée ⇒ offre présentée comme clôturée.
+    return { job: withEffectiveJobState(job) };
   },
   {
-    maxAge: getCacheMaxAge(CacheDuration.MEDIUM, 0), // prod : 1 h · dev : pas de cache
-    name: 'vp-job-detail',
+    maxAge: getCacheMaxAge(CacheDuration.SHORT, 0), // prod : 5 min · dev : pas de cache
+    name: 'vp-job-detail-v2',
     getKey: (event) => `vp-job-detail-${getRouterParam(event, 'slug')}`,
   },
 );
