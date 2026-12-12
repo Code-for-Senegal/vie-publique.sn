@@ -769,7 +769,9 @@ export default defineNuxtConfig({
     // La recherche interne est noindex (règle SEO §10 CLAUDE.md) → hors sitemap
     // Le banc d'essai chat est interne : noindex + hors sitemap, mais PAS de
     // Disallow robots.txt (fichier public → publierait l'inventaire des POC).
-    exclude: ['/recherche', '/chat', '/chat/**'],
+    // L'Observatoire des migrations est en maquette (données simulées) : noindex posé
+    // par son layout + hors sitemap, même logique que le chat (pas de Disallow).
+    exclude: ['/recherche', '/chat', '/chat/**', '/migrations', '/migrations/**'],
   },
 
   // Robots.txt
