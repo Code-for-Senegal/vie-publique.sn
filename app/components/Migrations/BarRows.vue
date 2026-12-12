@@ -59,7 +59,7 @@ const ratio = (value: number) => Math.min(value / scale.value, 1);
 }
 
 .obs-plot.has-track {
-  background: #f3f5f4;
+  background: var(--obs-surface-2);
   border-radius: 0 3px 3px 0;
 }
 

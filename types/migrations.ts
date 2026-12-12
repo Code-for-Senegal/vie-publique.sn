@@ -61,8 +61,41 @@ export interface MigrationsFrontexComplement {
   unite: string;
   /** Repère dans le fichier d'origine (onglet + ligne). */
   repere: string;
-  /** Détections mensuelles, de janvier à décembre, par année. */
+  /**
+   * Détections mensuelles par année, de janvier à décembre, LIMITÉES AUX MOIS
+   * PUBLIÉS : la dernière année peut compter moins de 12 valeurs. Un zéro est une
+   * valeur publiée ; un mois absent n'est pas un zéro.
+   */
   mois: Record<string, number[]>;
+  /** Dernier mois publié (AAAA-MM). */
+  dernierMois: string;
+}
+
+/** Un lieu de départ transcrit de la carte d'un bulletin OIM. */
+export interface MigrationsPlace {
+  /** Toponyme tel que transcrit de la carte. */
+  lieu: string;
+  /** Nom affiché. */
+  nom: string;
+  pirogues: number;
+  personnes: number;
+  /** `suspendu` : toponyme non identifié avec certitude → tableau seulement, pas de repère. */
+  placement: 'place' | 'suspendu';
+  note: string | null;
+}
+
+export interface MigrationsPlacesPeriod {
+  idSource: string;
+  periode: string;
+  lieux: MigrationsPlace[];
+}
+
+export interface MigrationsPlacesMaps {
+  /** Repère dans les bulletins (ex. « Carte 1, page 1 de chaque bulletin »). */
+  repere: string;
+  /** Attribution des positions géographiques. */
+  attribution: string;
+  periodes: MigrationsPlacesPeriod[];
 }
 
 export interface MigrationsSigle {
@@ -76,6 +109,8 @@ export interface MigrationsSnapshot {
   sources: MigrationsSource[];
   observations: MigrationsObservation[];
   frontex: MigrationsFrontexComplement;
+  /** Ventilation géographique des départs signalés (elle détaille les totaux, sans s'y ajouter). */
+  cartesOIM: MigrationsPlacesMaps;
   sigles: MigrationsSigle[];
 }
 
@@ -131,6 +166,8 @@ export interface MigrationsTollPeriod {
   partial: boolean;
   total: MigrationsValue | null;
   atlantic: MigrationsValue | null;
+  /** Autres routes vers l'Espagne = total − route atlantique (calculé, jamais publié tel quel). */
+  others: number | null;
 }
 
 export interface MigrationsShareItem {
@@ -145,9 +182,30 @@ export interface MigrationsDeparturePeriod {
   /** Clé stable pour les filtres et l'URL (ex. `avril-mai-2026`). */
   key: string;
   periode: string;
-  persons: MigrationsValue | null;
-  boats: MigrationsValue | null;
+  idSource: string;
+  persons: number | null;
+  boats: number | null;
+  /**
+   * `true` : le bulletin ne publie pas de total dans l'instantané ; les valeurs
+   * sont la somme des lieux de sa carte.
+   */
+  totalsFromMap: boolean;
+  /** Lignes d'origine des totaux (tableau, CSV, source). */
+  rows: MigrationsDataRow[];
+  /** Vide si aucune ventilation cohérente n'est publiée pour la période. */
   nationalities: MigrationsShareItem[];
+  /** Hommes / femmes / enfants de la même période, si publiés. */
+  sexAge: MigrationsShareItem[];
+  places: MigrationsPlace[];
+}
+
+export interface MigrationsFrontexYear {
+  year: number;
+  /** 12 cases : valeur publiée (zéro compris) ou `null` si le mois n'est pas publié. */
+  months: (number | null)[];
+  total: number;
+  /** Les 12 mois sont publiés. */
+  complete: boolean;
 }
 
 export interface MigrationsSexAgePeriod {
@@ -166,6 +224,13 @@ export interface MigrationsModel {
   operations: { year: string; arrested: MigrationsValue | null; boats: MigrationsValue | null };
   /** Pays d'embarquement cités (ligne qualitative de la carte). */
   embarkation: { countries: string[]; obs: MigrationsObservation } | null;
+  frontex: {
+    years: MigrationsFrontexYear[];
+    /** Plus forte valeur mensuelle de la série (échelle commune). */
+    max: number;
+    /** Dernier mois publié, en clair (« octobre 2026 »). */
+    lastMonthLabel: string;
+  };
   /** Sources effectivement utilisées par la page. */
   sources: MigrationsSource[];
 }
@@ -198,4 +263,79 @@ export interface MigrationsRelatedItem {
 export interface MigrationsRelatedContent {
   articles: MigrationsRelatedItem[];
   documents: MigrationsRelatedItem[];
+}
+
+// ─── Contenus éditoriaux : événements et portraits (V2) ──────────────────────
+// Seuls les champs PUBLICS figurent ici. Les données de travail (contacts des
+// familles, preuves d'accord, notes) n'ont pas de type : elles ne doivent jamais
+// entrer dans le dépôt ni dans un fichier servi au navigateur.
+
+/** Ce que désigne le lieu rattaché à un événement. */
+export type MigrationsPlaceNature = 'depart' | 'dernieres-nouvelles' | 'incident';
+
+export type MigrationsFigureStatus = 'confirme' | 'provisoire' | 'inconnu';
+
+export interface MigrationsEventFigure {
+  libelle: string;
+  /** `null` = inconnu. Jamais déduit par soustraction. */
+  valeur: number | null;
+  statut: MigrationsFigureStatus;
+}
+
+export interface MigrationsEventSource {
+  titre: string;
+  media: string;
+  url: string;
+  date: string | null;
+}
+
+/** Révision d'un bilan : l'ancien chiffre reste visible, daté et sourcé. */
+export interface MigrationsEventRevision {
+  date: string;
+  libelle: string;
+  valeur: number | null;
+  source: string;
+}
+
+export interface MigrationsEvent {
+  id: string;
+  titre: string;
+  resume: string;
+  /** Date du fait (AAAA-MM-JJ). */
+  dateFait: string;
+  dateMaj: string;
+  lieu: {
+    nom: string;
+    nature: MigrationsPlaceNature;
+    /** Clé d'un lieu PLACÉ de lieux.json ; absent = pas de position publique fiable. */
+    cle: string | null;
+  };
+  chiffres: MigrationsEventFigure[];
+  revisions: MigrationsEventRevision[];
+  /** Articles qui couvrent l'événement (un événement ≠ un article). */
+  sources: MigrationsEventSource[];
+  photo: { src: string; credit: string; alt: string } | null;
+  /** Lien interne vers un récit publié, s'il existe. */
+  recit: string | null;
+  aLaUne: boolean;
+}
+
+export type MigrationsPortraitStatus = 'disparu' | 'decede';
+
+export interface MigrationsPortrait {
+  id: string;
+  /** Nom d'affichage autorisé par la famille. */
+  nomPublic: string;
+  /** Une disparition n'est pas un décès : le statut est toujours explicite. */
+  statut: MigrationsPortraitStatus;
+  /** Date ou année des dernières nouvelles, telle que validée (« 2024 », « mars 2025 »). */
+  dernieresNouvelles: string;
+  annee: number | null;
+  /** Localité générale, seulement si validée. */
+  localite: string | null;
+  recit: string;
+  photo: { src: string; credit: string } | null;
+  sourcePublique: { titre: string; url: string } | null;
+  miseAJour: string;
+  evenementId: string | null;
 }

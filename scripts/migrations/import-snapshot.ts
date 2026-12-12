@@ -5,7 +5,8 @@
  *   npm run migrations:check    # contrôle l'instantané public existant
  *
  * Entrées (versionnées) :
- *   scripts/migrations/source/annexe-v1.json  export brut du classeur de référence
+ *   scripts/migrations/source/annexe-v2.json  export brut du classeur de référence
+ *   scripts/migrations/source/lieux.json      placement vérifié des toponymes des cartes OIM
  *   scripts/migrations/source/editorial.json  compléments publics (langue, période, sigles)
  * Sortie :
  *   app/assets/data/migrations/snapshot.json  seul fichier lu par le site
@@ -27,7 +28,8 @@ import type {
 } from '../../types/migrations.ts';
 
 const path = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
-const SOURCE = path('./source/annexe-v1.json');
+const SOURCE = path('./source/annexe-v2.json');
+const LIEUX = path('./source/lieux.json');
 const EDITORIAL = path('./source/editorial.json');
 const OUTPUT = path('../../app/assets/data/migrations/snapshot.json');
 
@@ -81,6 +83,31 @@ function build(): MigrationsSnapshot {
     };
   });
 
+  // Cartes OIM : chaque toponyme transcrit doit avoir une décision de placement.
+  const lieux = readJson(LIEUX);
+  const cartesOIM = {
+    repere: raw.cartesOIM.repere as string,
+    attribution: lieux.attribution as string,
+    periodes: (raw.cartesOIM.periodes as [string, string, [string, number, number][]][]).map(
+      ([idSource, periode, rows]) => ({
+        idSource,
+        periode,
+        lieux: rows.map(([lieu, pirogues, personnes]) => {
+          const known = lieux.lieux[lieu];
+          if (!known) throw new Error(`lieux.json : toponyme « ${lieu} » sans décision de placement`);
+          return {
+            lieu,
+            nom: known.nom as string,
+            pirogues,
+            personnes,
+            placement: known.placement as 'place' | 'suspendu',
+            note: (known.note as string | null) ?? null,
+          };
+        }),
+      }),
+    ),
+  };
+
   const fx = raw.complementFrontex;
   return {
     dateConsolidation: raw.dateConsolidation,
@@ -93,9 +120,11 @@ function build(): MigrationsSnapshot {
       frontiere: fx.frontiere,
       nationalite: fx.nationalite,
       unite: fx.unite,
-      repere: `onglet Detections_of_IBC, ligne ${fx.ligne}`,
-      mois: fx.moisJanvierADecembre,
+      repere: `onglet ${fx.onglet}, ligne ${fx.ligne}`,
+      mois: fx.moisParAnnee,
+      dernierMois: fx.dernierMois,
     },
+    cartesOIM,
     sigles: editorial.sigles,
   };
 }

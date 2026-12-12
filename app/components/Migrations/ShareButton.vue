@@ -56,12 +56,12 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <button
     type="button"
-    class="obs-accent flex shrink-0 items-center gap-1.5 text-xs font-medium"
+    class="obs-accent inline-flex shrink-0 items-center gap-1.5 font-medium"
     @click="share"
   >
     <UIcon
       :name="copied ? 'i-heroicons-check-20-solid' : 'i-heroicons-link-20-solid'"
-      class="h-4 w-4"
+      class="h-3.5 w-3.5"
     />
     <span aria-live="polite">{{ copied ? 'Lien copié' : 'Partager' }}</span>
   </button>

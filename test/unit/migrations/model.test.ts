@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import eventsJson from '../../../app/assets/data/migrations/evenements.json';
+import mapJson from '../../../app/assets/data/migrations/map.json';
+import portraitsJson from '../../../app/assets/data/migrations/portraits.json';
 import snapshotJson from '../../../app/assets/data/migrations/snapshot.json';
 import {
   buildMigrationsModel,
@@ -8,10 +13,13 @@ import {
   observationToRow,
   periodKey,
   periodToSentence,
+  placeRows,
   toCsv,
   validateMigrationsSnapshot,
 } from '../../../shared/migrations';
+import { parseCsv, toPublicEvents, toPublicPortraits } from '../../../shared/migrations-editorial';
 import type { MigrationsSnapshot } from '../../../types/migrations';
+import { demoEventRows, demoPortraitRows, PRIVATE_MARKER } from '../../fixtures/migrations/demo';
 
 const snapshot = snapshotJson as MigrationsSnapshot;
 const model = buildMigrationsModel(snapshot);
@@ -114,7 +122,9 @@ describe('bilan humain', () => {
 
 describe('départs et profils', () => {
   it('classe les nationalités, « non renseignée » en dernier, sans inventer de zéro', () => {
-    const [fm, am] = model.departures;
+    const [dj, fm, am] = model.departures;
+    // Déc. 2025–janv. 2026 : aucune ventilation publiée → liste vide, jamais reprise d'une autre période.
+    expect(dj!.nationalities).toEqual([]);
     expect(fm!.nationalities.map((n) => [n.label, n.value])).toEqual([
       ['Sénégalaise', 60],
       ['Gambienne', 9],
@@ -129,10 +139,11 @@ describe('départs et profils', () => {
     expect(am!.nationalities.at(-1)!.unknown).toBe(true);
   });
 
-  it('lit les départs signalés des deux périodes', () => {
-    expect(model.departures.map((d) => [d.key, d.persons?.value, d.boats?.value])).toEqual([
-      ['fevr-mars-2026', 336, 2],
-      ['avril-mai-2026', 1295, 8],
+  it('lit les départs signalés des trois périodes, dans l’ordre chronologique', () => {
+    expect(model.departures.map((d) => [d.key, d.persons, d.boats, d.totalsFromMap])).toEqual([
+      ['dec-2025-janv-2026', 712, 5, true],
+      ['fevr-mars-2026', 336, 2, false],
+      ['avril-mai-2026', 1295, 8, false],
     ]);
   });
 
@@ -197,5 +208,231 @@ describe('export CSV', () => {
     const rows = frontexRows(snapshot, 2025);
     expect(rows).toHaveLength(12);
     expect(rows[11]!.valeur).toBe(428);
+  });
+});
+
+describe('cartes OIM : lieux de départ', () => {
+  const sums = snapshot.cartesOIM.periodes.map((p) => ({
+    periode: p.periode,
+    pirogues: p.lieux.reduce((a, l) => a + l.pirogues, 0),
+    personnes: p.lieux.reduce((a, l) => a + l.personnes, 0),
+  }));
+
+  it('retrouve les trois sommes géographiques', () => {
+    expect(sums).toEqual([
+      { periode: 'Déc. 2025–janv. 2026', pirogues: 5, personnes: 712 },
+      { periode: 'Févr.–mars 2026', pirogues: 2, personnes: 336 },
+      { periode: 'Avril–mai 2026', pirogues: 8, personnes: 1295 },
+    ]);
+  });
+
+  it('refuse une carte dont la somme s’écarte du total publié', () => {
+    const bad = clone();
+    bad.cartesOIM.periodes[2]!.lieux[0]!.personnes += 1;
+    expect(validateMigrationsSnapshot(bad).join(' ')).toMatch(
+      /somme des lieux 1296 ≠ total publié 1295/,
+    );
+  });
+
+  it('ne place que les lieux dont la position est attestée', () => {
+    const places = snapshot.cartesOIM.periodes.flatMap((p) => p.lieux);
+    const placed = Object.keys(mapJson.senegal.places);
+    for (const place of places) {
+      // Placé ⇔ présent dans le fond de carte ; suspendu ⇒ aucune coordonnée nulle part.
+      expect(placed.includes(place.lieu)).toBe(place.placement === 'place');
+    }
+    expect(places.filter((p) => p.placement === 'suspendu').map((p) => p.lieu)).toEqual([
+      'Thiallane',
+      'Bakouss',
+      'Niafourang',
+    ]);
+  });
+
+  it('place Diamniadio dans les îles du Saloum, pas près de Dakar', () => {
+    const { places } = mapJson.senegal;
+    const saloum = places['Diamniadio (îles du Saloum)']!;
+    // Au sud de Joal et à l'est de Dakar sur la carte (y croît vers le sud).
+    expect(saloum.y).toBeGreaterThan(places['Joal Fadiouth']!.y);
+    expect(saloum.x - places.Dakar!.x).toBeGreaterThan(80);
+  });
+
+  it('exporte les lieux non placés dans le tableau, avec leur statut', () => {
+    const rows = placeRows(snapshot.cartesOIM.periodes[2]!, snapshot.cartesOIM.repere);
+    expect(rows).toHaveLength(8);
+    expect(rows.find((r) => r.segment === 'Bakouss')!.statut).toMatch(/non placé/);
+  });
+});
+
+describe('Frontex : série mensuelle par nationalité', () => {
+  it('garde les années complètes à 12 mois et arrête 2026 à octobre', () => {
+    const y2026 = model.frontex.years.at(-1)!;
+    expect(y2026.year).toBe(2026);
+    expect(y2026.complete).toBe(false);
+    expect(y2026.months.slice(10)).toEqual([null, null]);
+    // Octobre 2026 vaut zéro : une valeur publiée, pas une donnée absente.
+    expect(y2026.months[9]).toBe(0);
+    expect(model.frontex.lastMonthLabel).toBe('octobre 2026');
+    expect(model.frontex.years.filter((y) => !y.complete)).toHaveLength(1);
+    expect(model.frontex.years[0]!.year).toBe(2009);
+  });
+
+  it('n’exporte aucune ligne au-delà du dernier mois publié', () => {
+    expect(frontexRows(snapshot, 2026)).toHaveLength(10);
+  });
+
+  it('retrouve les totaux annuels de contrôle', () => {
+    const total = (year: number) => model.frontex.years.find((y) => y.year === year)!.total;
+    expect([total(2023), total(2024), total(2025)]).toEqual([17993, 12877, 5346]);
+  });
+
+  it('refuse une année passée incomplète ou un mois après le dernier publié', () => {
+    const bad = clone();
+    bad.frontex.mois['2024'] = bad.frontex.mois['2024']!.slice(0, 11);
+    bad.frontex.mois['2026']!.push(12);
+    const errors = validateMigrationsSnapshot(bad).join(' ');
+    expect(errors).toMatch(/Frontex 2024 : 11 mois au lieu de 12/);
+    expect(errors).toMatch(/Frontex 2026 : 11 mois au lieu de 10/);
+  });
+
+  it('ne rapproche CILMI et Frontex que pour les années où le CILMI publie un chiffre', () => {
+    expect(model.senegalese.map((y) => y.year)).toEqual([2025, 2024]);
+  });
+});
+
+describe('bilan humain : autres routes par différence', () => {
+  it('calcule total − route atlantique, sans jamais dépasser le total', () => {
+    expect(model.toll.map((t) => [t.year, t.partial, t.others])).toEqual([
+      [2023, false, 611],
+      [2024, false, 700],
+      [2025, false, 1184],
+      [2026, true, 682],
+    ]);
+  });
+});
+
+describe('sources', () => {
+  it('rattache chaque donnée affichée à une source connue, avec un lien public', () => {
+    const ids = new Set(snapshot.sources.map((s) => s.id));
+    const used = [
+      ...snapshot.observations.map((o) => o.idSource),
+      ...snapshot.cartesOIM.periodes.map((p) => p.idSource),
+      snapshot.frontex.idSource,
+    ];
+    for (const id of used) expect(ids.has(id)).toBe(true);
+    for (const source of model.sources) expect(source.url).toMatch(/^https:\/\//);
+  });
+});
+
+describe('portraits : seuls les champs publics validés sortent', () => {
+  const portraits = toPublicPortraits(demoPortraitRows);
+
+  it('écarte les fiches non validées, suspendues ou de mineurs', () => {
+    expect(portraits.map((p) => p.id)).toEqual([
+      'fiche-technique-1',
+      'fiche-technique-2',
+      'fiche-technique-3',
+      'fiche-technique-4',
+      'fiche-technique-5',
+    ]);
+  });
+
+  it('ne laisse passer aucune donnée de travail', () => {
+    expect(JSON.stringify(portraits)).not.toContain(PRIVATE_MARKER);
+    expect(Object.keys(portraits[0]!).sort()).toEqual(
+      [
+        'annee',
+        'dernieresNouvelles',
+        'evenementId',
+        'id',
+        'localite',
+        'miseAJour',
+        'nomPublic',
+        'photo',
+        'recit',
+        'sourcePublique',
+        'statut',
+      ].sort(),
+    );
+  });
+
+  it('retire une fiche dès qu’elle est suspendue', () => {
+    const rows = demoPortraitRows.map((r) =>
+      r.id === 'fiche-technique-2' ? { ...r, suspendu: 'oui' } : r,
+    );
+    expect(toPublicPortraits(rows).map((p) => p.id)).not.toContain('fiche-technique-2');
+  });
+
+  it('exige accord, statut explicite et crédit photo', () => {
+    const base = demoPortraitRows[0]!;
+    expect(toPublicPortraits([{ ...base, accord_diffusion: 'non' }])).toEqual([]);
+    expect(toPublicPortraits([{ ...base, mineur: '' }])).toEqual([]);
+    expect(toPublicPortraits([{ ...base, statut: 'victime' }])).toEqual([]);
+    const [withPhoto] = toPublicPortraits([{ ...base, photo: 'a.jpg', photo_credit: '' }]);
+    expect(withPhoto!.photo).toBeNull();
+    const [bad] = toPublicPortraits([
+      { ...base, source_titre: 'x', source_url: 'https://drive.google.com/x' },
+    ]);
+    expect(bad!.sourcePublique).toBeNull();
+  });
+
+  it('lit le modèle CSV : vide, il ne publie rien ; rempli, il ignore les colonnes en trop', () => {
+    const template = readFileSync(
+      resolve(process.cwd(), 'scripts/migrations/source/modele-portraits.csv'),
+      'utf8',
+    );
+    expect(toPublicPortraits(parseCsv(template))).toEqual([]);
+    const header = template.split('\n')[0]!;
+    const line =
+      'p1;publie;oui;non;non;"Nom ; public";disparu;2024;;"Récit sur\ndeux lignes";;;;;2026-12-01;';
+    const [row] = toPublicPortraits(parseCsv(`${header};telephone\n${line};${PRIVATE_MARKER}\n`));
+    expect(row!.nomPublic).toBe('Nom ; public');
+    expect(row!.recit).toBe('Récit sur\ndeux lignes');
+    expect(JSON.stringify(row)).not.toContain(PRIVATE_MARKER);
+  });
+
+  it('ne publie aucune fiche réelle tant qu’aucun lot n’est importé', () => {
+    expect(portraitsJson.portraits).toEqual([]);
+    expect(eventsJson.evenements).toEqual([]);
+  });
+});
+
+describe('événements', () => {
+  const placed = Object.keys(mapJson.senegal.places);
+  const events = toPublicEvents(demoEventRows, placed);
+
+  it('ne publie que les événements validés, du plus récent au plus ancien', () => {
+    expect(events.map((e) => e.id)).toEqual([
+      'evenement-technique-1',
+      'evenement-technique-2',
+      'evenement-technique-3',
+    ]);
+    expect(JSON.stringify(events)).not.toContain(PRIVATE_MARKER);
+  });
+
+  it('ne place pas un événement dont le lieu n’est pas attesté', () => {
+    expect(events[2]!.lieu.cle).toBeNull();
+    expect(events[0]!.lieu).toEqual({
+      nom: 'Joal-Fadiouth',
+      nature: 'depart',
+      cle: 'Joal Fadiouth',
+    });
+  });
+
+  it('garde un chiffre inconnu comme inconnu, et les révisions du bilan', () => {
+    expect(events[0]!.chiffres.map((c) => [c.valeur, c.statut])).toEqual([
+      [100, 'provisoire'],
+      [40, 'confirme'],
+      [null, 'inconnu'],
+    ]);
+    expect(events[0]!.revisions).toHaveLength(1);
+    expect(events[0]!.sources).toHaveLength(2);
+  });
+
+  it('refuse un événement sans source publique ou sans nature de lieu', () => {
+    const base = demoEventRows[0]!;
+    expect(toPublicEvents([{ ...base, sources: [] }], placed)).toEqual([]);
+    expect(toPublicEvents([{ ...base, lieu: { nom: 'Dakar', nature: 'ville' } }], placed)).toEqual(
+      [],
+    );
   });
 });

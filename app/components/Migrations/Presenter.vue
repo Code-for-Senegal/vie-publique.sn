@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { useMigrationsPresenting } from '~/config/migrations';
+
+/**
+ * Mode présentation : UNE figure à la fois, en plein écran, avec Précédent /
+ * Suivant (boutons, flèches du clavier) et sortie par Échap.
+ *
+ * Aucune copie : la figure présentée est celle de la page, simplement mise au
+ * premier plan par CSS (`.is-presented`) — ses filtres, son tableau et ses
+ * exports restent actifs. En sortant, la page continue reprend là où se trouve
+ * la figure. La page normale n'est jamais modifiée par ce mode.
+ */
+const presenting = useMigrationsPresenting();
+
+const figures = ref<HTMLElement[]>([]);
+const index = ref(0);
+const bar = ref<HTMLElement | null>(null);
+
+const collect = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-obs-figure]')].filter(
+    // Une figure masquée (bloc replié, vue non affichée) n'est pas présentée.
+    (el) => el.offsetParent !== null,
+  );
+
+const show = (next: number) => {
+  figures.value[index.value]?.classList.remove('is-presented');
+  index.value = (next + figures.value.length) % figures.value.length;
+  const el = figures.value[index.value];
+  el?.classList.add('is-presented');
+  el?.scrollTo?.({ top: 0 });
+};
+
+const onKey = (event: KeyboardEvent) => {
+  // Les flèches gardent leur rôle dans un champ ou dans un graphique focalisé.
+  const target = event.target as HTMLElement | null;
+  const inChart = target?.closest?.('svg, input, select, textarea');
+  if (event.key === 'Escape') presenting.value = false;
+  else if (inChart) return;
+  else if (event.key === 'ArrowRight' || event.key === 'PageDown') show(index.value + 1);
+  else if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(index.value - 1);
+  else return;
+  event.preventDefault();
+};
+
+watch(presenting, async (on) => {
+  if (!import.meta.client) return;
+  if (on) {
+    figures.value = collect();
+    if (!figures.value.length) {
+      presenting.value = false;
+      return;
+    }
+    // On démarre sur la figure la plus proche de la lecture en cours.
+    const near = figures.value.findIndex((el) => el.getBoundingClientRect().bottom > 80);
+    index.value = Math.max(0, near);
+    document.documentElement.classList.add('obs-presenting');
+    figures.value[index.value]!.classList.add('is-presented');
+    window.addEventListener('keydown', onKey);
+    await nextTick();
+    bar.value?.querySelector<HTMLElement>('button')?.focus();
+  } else {
+    const el = figures.value[index.value];
+    el?.classList.remove('is-presented');
+    document.documentElement.classList.remove('obs-presenting');
+    window.removeEventListener('keydown', onKey);
+    // Retour à la page continue, à l'endroit de la figure quittée.
+    el?.scrollIntoView({ block: 'center' });
+    figures.value = [];
+  }
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  presenting.value = false;
+  document.documentElement.classList.remove('obs-presenting');
+  window.removeEventListener('keydown', onKey);
+});
+</script>
+
+<template>
+  <div
+    v-if="presenting"
+    ref="bar"
+    class="obs-presenter obs-dark"
+    role="toolbar"
+    aria-label="Mode présentation"
+  >
+    <p class="obs-t2 obs-num mr-auto text-sm" aria-live="polite">
+      <span class="obs-t1 font-semibold">Mode présentation</span>
+      · figure {{ index + 1 }} sur {{ figures.length }}
+    </p>
+    <button type="button" class="obs-presenter-button" @click="show(index - 1)">
+      <UIcon name="i-heroicons-arrow-left-20-solid" class="h-4 w-4" /> Précédent
+    </button>
+    <button type="button" class="obs-presenter-button" @click="show(index + 1)">
+      Suivant <UIcon name="i-heroicons-arrow-right-20-solid" class="h-4 w-4" />
+    </button>
+    <button type="button" class="obs-presenter-button is-quit" @click="presenting = false">
+      Quitter <span class="obs-t3">(Échap)</span>
+    </button>
+  </div>
+</template>
+
+<!-- Non « scoped » : ces règles ciblent la page entière le temps de la présentation. -->
+<style>
+html.obs-presenting,
+html.obs-presenting body {
+  overflow: hidden;
+}
+
+/* Tout s'efface… */
+html.obs-presenting .obs-root {
+  visibility: hidden;
+}
+
+/* …sauf la figure présentée, portée au premier plan, */
+html.obs-presenting .is-presented {
+  position: fixed;
+  inset: 0 0 3.5rem;
+  z-index: 100;
+  visibility: visible;
+  overflow-y: auto;
+  padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1.25rem, 8vw, 9rem);
+  background: var(--obs-surface);
+}
+
+html.obs-presenting .is-presented .obs-figure-title {
+  font-size: clamp(1.375rem, 2.4vw, 2rem);
+}
+
+/* …et la barre de commande. */
+html.obs-presenting .obs-presenter {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 101;
+  display: flex;
+  height: 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+  visibility: visible;
+  border-top: 1px solid var(--obs-rule);
+}
+
+.theme-migrations .obs-presenter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 999px;
+  color: var(--obs-ink);
+  font-size: 0.875rem;
+}
+
+.theme-migrations .obs-presenter-button:hover {
+  border-color: var(--obs-accent);
+}
+
+.theme-migrations .obs-presenter-button.is-quit {
+  margin-left: 0.75rem;
+}
+</style>

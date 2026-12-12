@@ -70,6 +70,34 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 - ⚠️ Dans un layout, garder le `<div>` qui entoure `<AppHeader>` : c'est lui qui empêche
   l'en-tête `sticky` de recouvrir les barres collantes des pages.
 
+### Observatoire des migrations (`/migrations`) — LIRE AVANT D'Y TOUCHER
+
+> **Doc de référence, à lire en entier avant toute modification de la section :**
+> `docs/modules/migrations/observatoire-migrations.md` (état, fichiers, mise à jour des données,
+> règles de lecture, décisions prises, reste à faire). **La tenir à jour dans le même commit**
+> que tout changement de règle, de structure ou de périmètre.
+
+Règles qui ne se devinent pas dans le code :
+
+- **Une seule page longue**, ancres publiques stables (`app/config/migrations.ts`) : pas de
+  sous-pages, pas d'onglets qui remplacent la page, pas de défilement capturé.
+- **Données = instantané local** `app/assets/data/migrations/snapshot.json`, produit par
+  `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
+  dans la page, jamais de lien Drive ni de note interne dans le rendu ou les exports.
+- **Ne jamais mélanger les sources** : pas de taux de mortalité, pas d'addition ni de moyenne
+  CILMI / Frontex, année complète ≠ cumul partiel, zéro ≠ donnée absente, pas d'effectif
+  recalculé depuis un pourcentage.
+- **Thème** : identité **bleu océan + blanc** (V2), forcée en clair. Couleurs en variables CSS
+  `--obs-*` dans `app/layouts/migrations.vue` ; un bloc sombre = classe `obs-dark` (mêmes
+  variables, autres valeurs). Gris réservé aux données inconnues. Les règles dark mode du site
+  ne s'appliquent PAS à cette section.
+- **Portraits et événements** : uniquement des contenus validés, à travers les adaptateurs en
+  liste blanche de `shared/migrations-editorial.ts`. Jamais de collecte sur les réseaux, jamais
+  de contact familial, de preuve d'accord ni de fiche de mineur dans le dépôt ou le HTML.
+- **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`) ;
+  un toponyme incertain reste « suspendu » (tableau seulement).
+- **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée.
+
 ### Environment Configuration
 
 Required environment variables (see .env.example):

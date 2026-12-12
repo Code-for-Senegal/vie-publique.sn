@@ -126,7 +126,7 @@
       "organisme": "Frontex",
       "groupe": "Frontex",
       "publication": "Migratory Map · détections mensuelles",
-      "periode": "Détections mensuelles 2024 et 2025 · édition du 2 décembre 2026",
+      "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026",
       "langue": "anglais",
       "url": "https://www.frontex.europa.eu/what-we-do/monitoring-and-risk-analysis/migratory-map/",
       "urlDocument": "https://www.frontex.europa.eu/assets/Migratory_routes/2026/Monthly_detections_of_IBC_20261202.xlsx"
@@ -673,6 +673,216 @@
     "unite": "détections",
     "repere": "onglet Detections_of_IBC, ligne 742",
     "mois": {
+      "2009": [
+        20,
+        66,
+        57,
+        0,
+        0,
+        13,
+        15,
+        0,
+        15,
+        0,
+        0,
+        0
+      ],
+      "2010": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2011": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "2012": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        9,
+        0,
+        6,
+        0
+      ],
+      "2013": [
+        0,
+        0,
+        5,
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2014": [
+        0,
+        0,
+        0,
+        7,
+        0,
+        6,
+        0,
+        5,
+        0,
+        0,
+        8,
+        0
+      ],
+      "2015": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        16,
+        0,
+        1,
+        1
+      ],
+      "2016": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2017": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        89,
+        136,
+        0
+      ],
+      "2018": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        92,
+        0,
+        0,
+        0,
+        35,
+        0,
+        0
+      ],
+      "2019": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      "2020": [
+        14,
+        10,
+        0,
+        0,
+        222,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2021": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2022": [
+        415,
+        0,
+        0,
+        0,
+        222,
+        0,
+        0,
+        0,
+        0,
+        107,
+        153,
+        0
+      ],
+      "2023": [
+        146,
+        205,
+        21,
+        124,
+        257,
+        960,
+        1258,
+        1424,
+        2176,
+        9075,
+        1672,
+        675
+      ],
       "2024": [
         1233,
         987,
@@ -700,8 +910,125 @@
         502,
         1397,
         428
+      ],
+      "2026": [
+        276,
+        60,
+        59,
+        236,
+        216,
+        150,
+        294,
+        15,
+        655,
+        0
       ]
-    }
+    },
+    "dernierMois": "2026-10"
+  },
+  "cartesOIM": {
+    "repere": "Carte 1, page 1 de chaque bulletin",
+    "attribution": "Positions des localités : © contributeurs OpenStreetMap (ODbL), consulté le 12/12/2026",
+    "periodes": [
+      {
+        "idSource": "OIM-DJ",
+        "periode": "Déc. 2025–janv. 2026",
+        "lieux": [
+          {
+            "lieu": "Dakar",
+            "nom": "Dakar",
+            "pirogues": 1,
+            "personnes": 90,
+            "placement": "place",
+            "note": null
+          },
+          {
+            "lieu": "Joal Fadiouth",
+            "nom": "Joal-Fadiouth",
+            "pirogues": 1,
+            "personnes": 144,
+            "placement": "place",
+            "note": null
+          },
+          {
+            "lieu": "Diamniadio (îles du Saloum)",
+            "nom": "Diamniadio (îles du Saloum)",
+            "pirogues": 1,
+            "personnes": 200,
+            "placement": "place",
+            "note": "Village du delta du Saloum, distinct de la commune de Diamniadio près de Dakar. Position à confirmer localement."
+          },
+          {
+            "lieu": "Thiallane",
+            "nom": "Thiallane",
+            "pirogues": 1,
+            "personnes": 148,
+            "placement": "suspendu",
+            "note": "Graphie à confirmer : aucune localité de ce nom n’a été identifiée avec certitude."
+          },
+          {
+            "lieu": "Foundiougne",
+            "nom": "Foundiougne",
+            "pirogues": 1,
+            "personnes": 130,
+            "placement": "place",
+            "note": null
+          }
+        ]
+      },
+      {
+        "idSource": "OIM-FM",
+        "periode": "Févr.–mars 2026",
+        "lieux": [
+          {
+            "lieu": "Foundiougne",
+            "nom": "Foundiougne",
+            "pirogues": 2,
+            "personnes": 336,
+            "placement": "place",
+            "note": null
+          }
+        ]
+      },
+      {
+        "idSource": "OIM-AM",
+        "periode": "Avril–mai 2026",
+        "lieux": [
+          {
+            "lieu": "Joal",
+            "nom": "Joal-Fadiouth",
+            "pirogues": 1,
+            "personnes": 150,
+            "placement": "place",
+            "note": "Libellé « Joal » sur la carte du bulletin ; repère de la commune de Joal-Fadiouth."
+          },
+          {
+            "lieu": "Bakouss",
+            "nom": "Bakouss",
+            "pirogues": 2,
+            "personnes": 300,
+            "placement": "suspendu",
+            "note": "Aucune localité de ce nom n’a été identifiée."
+          },
+          {
+            "lieu": "Bossinkang",
+            "nom": "Bossinkang",
+            "pirogues": 3,
+            "personnes": 480,
+            "placement": "place",
+            "note": null
+          },
+          {
+            "lieu": "Niafourang",
+            "nom": "Niafourang",
+            "pirogues": 2,
+            "personnes": 365,
+            "placement": "suspendu",
+            "note": "Graphie à confirmer avant placement."
+          }
+        ]
+      }
+    ]
   },
   "sigles": [
     {

@@ -1,0 +1,4 @@
+{
+  "_lisezMoi": "Événements validés (chronologie et carte). Chaque entrée suit le schéma décrit dans docs/modules/migrations/schema-directus-propose.md et passe par toPublicEvents() : sans `validation: \"publie\"`, sans date, sans lieu qualifié ou sans source publique, un événement n’est pas affiché.",
+  "evenements": []
+}

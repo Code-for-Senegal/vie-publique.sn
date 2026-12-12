@@ -1,0 +1,4 @@
+{
+  "_lisezMoi": "Portraits publiés (« Les visages du drame »). Fichier produit par `npm run migrations:portraits -- <lot.csv>` : ne pas le remplir à la main. Il ne contient que des champs publics validés.",
+  "portraits": []
+}

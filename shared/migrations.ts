@@ -6,8 +6,10 @@ import type {
   MigrationsAuditStatus,
   MigrationsDataRow,
   MigrationsDeparturePeriod,
+  MigrationsFrontexYear,
   MigrationsModel,
   MigrationsObservation,
+  MigrationsPlacesPeriod,
   MigrationsSenegaleseYear,
   MigrationsSexAgePeriod,
   MigrationsShareItem,
@@ -38,6 +40,21 @@ export const SEG = {
   allRoutes: 'Toutes routes',
   atlantic: 'Route atlantique',
 } as const;
+
+export const MONTH_NAMES = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
 
 const UNKNOWN_RE = /^non renseign/i;
 
@@ -195,24 +212,35 @@ function buildArrivals(observations: MigrationsObservation[]): MigrationsArrival
 }
 
 function buildSenegalese(snapshot: MigrationsSnapshot): MigrationsSenegaleseYear[] {
+  // On ne rapproche que les années pour lesquelles les DEUX mesures existent côté CILMI.
   const cilmi = snapshot.observations.filter((o) => o.indicateur === IND.senegalese);
-  const years = new Set<number>([
-    ...cilmi.map((o) => periodYear(o.periode)).filter((y): y is number => y !== null),
-    ...Object.keys(snapshot.frontex.mois).map(Number),
-  ]);
-  return [...years]
-    .sort((a, b) => b - a)
-    .map((year) => {
+  return cilmi
+    .map((obs) => ({ obs, year: periodYear(obs.periode) }))
+    .filter((c): c is { obs: MigrationsObservation; year: number } => c.year !== null)
+    .sort((a, b) => b.year - a.year)
+    .map(({ obs, year }) => {
       const months = snapshot.frontex.mois[String(year)];
       const complete = months?.length === 12;
       return {
         year,
-        cilmi: toValue(cilmi.find((o) => periodYear(o.periode) === year)),
+        cilmi: toValue(obs),
         frontexTotal: complete ? sum(months!) : null,
         frontexJanNov: complete ? sum(months!.slice(0, 11)) : null,
         frontexDec: complete ? months![11]! : null,
       };
     });
+}
+
+/** Série mensuelle Frontex : 12 cases par année, `null` pour un mois non publié. */
+export function buildFrontexYears(snapshot: MigrationsSnapshot): MigrationsFrontexYear[] {
+  return Object.entries(snapshot.frontex.mois)
+    .map(([year, published]) => ({
+      year: Number(year),
+      months: Array.from({ length: 12 }, (_, i) => (i < published.length ? published[i]! : null)),
+      total: sum(published),
+      complete: published.length === 12,
+    }))
+    .sort((a, b) => a.year - b.year);
 }
 
 function buildToll(observations: MigrationsObservation[]): MigrationsTollPeriod[] {
@@ -226,6 +254,10 @@ function buildToll(observations: MigrationsObservation[]): MigrationsTollPeriod[
       partial: isPartialYear(periode),
       total: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.allRoutes)),
       atlantic: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.atlantic)),
+    }))
+    .map((p) => ({
+      ...p,
+      others: p.total && p.atlantic ? p.total.value - p.atlantic.value : null,
     }))
     .sort((a, b) => a.year - b.year);
 }
@@ -244,21 +276,73 @@ function toShares(rows: MigrationsObservation[], ranked: boolean): MigrationsSha
   return items.sort((a, b) => Number(a.unknown) - Number(b.unknown) || b.value - a.value);
 }
 
-function buildDepartures(observations: MigrationsObservation[]): MigrationsDeparturePeriod[] {
+/** Lignes de tableau des lieux d'une carte OIM (personnes puis embarcations, par lieu). */
+export function placeRows(period: MigrationsPlacesPeriod, repere: string): MigrationsDataRow[] {
+  return period.lieux.flatMap((place) =>
+    (
+      [
+        ['Personnes estimées, par lieu de départ signalé', place.personnes, 'personnes'],
+        ['Embarcations, par lieu de départ signalé', place.pirogues, 'embarcations'],
+      ] as const
+    ).map(([indicateur, valeur, unite]) => ({
+      indicateur,
+      segment: place.nom,
+      periode: period.periode,
+      valeur,
+      unite,
+      perimetre: 'Littoral sénégalais suivi',
+      idSource: period.idSource,
+      repere,
+      statut:
+        place.placement === 'place'
+          ? 'Transcrit de la carte du bulletin'
+          : 'Transcrit de la carte du bulletin · toponyme à confirmer, non placé',
+    })),
+  );
+}
+
+function buildDepartures(snapshot: MigrationsSnapshot): MigrationsDeparturePeriod[] {
+  const { observations, cartesOIM } = snapshot;
   const persons = observations.filter((o) => o.indicateur === IND.departurePersons);
   const boats = observations.filter((o) => o.indicateur === IND.departureBoats);
   const nationalities = observations.filter((o) => o.indicateur === IND.nationality);
-  // Ordre du classeur = ordre chronologique des bulletins.
-  return [...new Set(persons.map((o) => o.periode))].map((periode) => ({
-    key: periodKey(periode),
-    periode,
-    persons: toValue(persons.find((o) => o.periode === periode)),
-    boats: toValue(boats.find((o) => o.periode === periode)),
-    nationalities: toShares(
-      nationalities.filter((o) => o.periode === periode),
-      true,
-    ),
-  }));
+  const sexAge = observations.filter((o) => o.indicateur === IND.sexAge);
+
+  // Ordre des bulletins = ordre chronologique. Une période connue seulement par
+  // un total (sans carte) est ajoutée à la suite.
+  const periodes = [
+    ...new Set([...cartesOIM.periodes.map((p) => p.periode), ...persons.map((o) => o.periode)]),
+  ];
+
+  return periodes.map((periode) => {
+    const map = cartesOIM.periodes.find((p) => p.periode === periode);
+    const p = persons.find((o) => o.periode === periode);
+    const b = boats.find((o) => o.periode === periode);
+    const observed = Boolean(p || b);
+    const places = map?.lieux ?? [];
+    return {
+      key: periodKey(periode),
+      periode,
+      idSource: p?.idSource ?? b?.idSource ?? map?.idSource ?? '',
+      persons: p?.valeur ?? (places.length ? sum(places.map((l) => l.personnes)) : null),
+      boats: b?.valeur ?? (places.length ? sum(places.map((l) => l.pirogues)) : null),
+      totalsFromMap: !observed && places.length > 0,
+      rows: observed
+        ? [p, b].filter((o): o is MigrationsObservation => Boolean(o)).map(observationToRow)
+        : map
+          ? placeRows(map, cartesOIM.repere)
+          : [],
+      nationalities: toShares(
+        nationalities.filter((o) => o.periode === periode),
+        true,
+      ),
+      sexAge: toShares(
+        sexAge.filter((o) => o.periode === periode),
+        false,
+      ),
+      places,
+    };
+  });
 }
 
 function buildSexAge(observations: MigrationsObservation[]): MigrationsSexAgePeriod[] {
@@ -280,6 +364,7 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
 
   const usedIds = new Set<string>([
     ...observations.map((o) => o.idSource),
+    ...snapshot.cartesOIM.periodes.map((p) => p.idSource),
     snapshot.frontex.idSource,
   ]);
 
@@ -288,7 +373,7 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
     arrivals: buildArrivals(observations),
     senegalese: buildSenegalese(snapshot),
     toll: buildToll(observations),
-    departures: buildDepartures(observations),
+    departures: buildDepartures(snapshot),
     sexAge: buildSexAge(observations),
     operations: {
       year: arrested?.periode ?? seized?.periode ?? '',
@@ -298,6 +383,15 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
     embarkation: embarkation
       ? { countries: embarkation.segment.split(',').map((c) => c.trim()), obs: embarkation }
       : null,
+    frontex: (() => {
+      const years = buildFrontexYears(snapshot);
+      const [y, m] = snapshot.frontex.dernierMois.split('-').map(Number);
+      return {
+        years,
+        max: Math.max(...years.flatMap((fy) => fy.months.map((v) => v ?? 0)), 1),
+        lastMonthLabel: `${MONTH_NAMES[(m ?? 1) - 1]} ${y}`,
+      };
+    })(),
     sources: snapshot.sources.filter((s) => usedIds.has(s.id)),
   };
 }
@@ -318,26 +412,11 @@ export function observationToRow(obs: MigrationsObservation): MigrationsDataRow 
   };
 }
 
-const MONTH_NAMES = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
-
-/** Lignes mensuelles Frontex d'une année (détections de ressortissants sénégalais). */
+/** Lignes mensuelles Frontex d'une année : mois PUBLIÉS seulement (un mois absent n'est pas une ligne). */
 export function frontexRows(snapshot: MigrationsSnapshot, year: number): MigrationsDataRow[] {
   const { frontex } = snapshot;
   return (frontex.mois[String(year)] ?? []).map((valeur, i) => ({
-    indicateur: 'Détections de franchissements irréguliers',
+    indicateur: 'Détections de franchissements irréguliers (non dédoublonnées)',
     segment: 'Nationalité sénégalaise',
     periode: `${MONTH_NAMES[i]} ${year}`,
     valeur,
@@ -467,13 +546,44 @@ export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string
     }
   }
 
+  // Frontex : années passées complètes, dernière année arrêtée au dernier mois publié.
+  const [lastYear, lastMonth] = snapshot.frontex.dernierMois.split('-').map(Number);
   for (const [year, months] of Object.entries(snapshot.frontex.mois)) {
-    if (months.length !== 12) errors.push(`Frontex ${year} : ${months.length} mois au lieu de 12`);
-    if (months.some((m) => typeof m !== 'number' || m < 0)) {
+    const expected = Number(year) === lastYear ? lastMonth : 12;
+    if (Number(year) > (lastYear ?? 0))
+      errors.push(`Frontex ${year} : année après le dernier mois publié`);
+    if (months.length !== expected) {
+      errors.push(`Frontex ${year} : ${months.length} mois au lieu de ${expected}`);
+    }
+    if (months.some((m) => !Number.isInteger(m) || m < 0)) {
       errors.push(`Frontex ${year} : valeur mensuelle invalide`);
     }
   }
   if (!ids.has(snapshot.frontex.idSource)) errors.push('Complément Frontex : source inconnue');
+
+  // Cartes OIM : les lieux VENTILENT le total du bulletin, ils doivent le retrouver.
+  for (const period of snapshot.cartesOIM.periodes) {
+    if (!ids.has(period.idSource)) errors.push(`Carte ${period.periode} : source inconnue`);
+    const totals: [string, number][] = [
+      [IND.departurePersons, sum(period.lieux.map((l) => l.personnes))],
+      [IND.departureBoats, sum(period.lieux.map((l) => l.pirogues))],
+    ];
+    for (const [indicateur, total] of totals) {
+      const published = snapshot.observations.find(
+        (o) => o.indicateur === indicateur && o.periode === period.periode,
+      );
+      if (published && published.valeur !== total) {
+        errors.push(
+          `Carte ${period.periode} : somme des lieux ${total} ≠ total publié ${published.valeur} (${indicateur})`,
+        );
+      }
+    }
+    for (const place of period.lieux) {
+      if (place.personnes < 0 || place.pirogues < 0) {
+        errors.push(`Carte ${period.periode} : valeur négative pour ${place.lieu}`);
+      }
+    }
+  }
 
   return errors;
 }

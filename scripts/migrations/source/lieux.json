@@ -1,0 +1,15 @@
+{
+  "_lisezMoi": "Placement des toponymes transcrits des cartes OIM (carte 1, page 1 de chaque bulletin). Un lieu n'est placé sur la carte que si OpenStreetMap donne UNE correspondance sûre ; sinon il reste « suspendu » : il figure dans le tableau, pas sur la carte. Ne jamais saisir de coordonnées à la main sans référence. Pour lever une suspension : confirmer la localité sur place, renseigner osm/lat/lon, passer placement à « place », puis relancer build-map.mjs et migrations:import.",
+  "attribution": "Positions des localités : © contributeurs OpenStreetMap (ODbL), consulté le 12/12/2026",
+  "lieux": {
+    "Dakar": { "nom": "Dakar", "placement": "place", "lat": 14.6934, "lon": -17.4479, "osm": "relation 12982139", "note": null },
+    "Joal Fadiouth": { "nom": "Joal-Fadiouth", "placement": "place", "lat": 14.1583, "lon": -16.8355, "osm": "relation 13059661", "note": null },
+    "Joal": { "nom": "Joal-Fadiouth", "placement": "place", "lat": 14.1583, "lon": -16.8355, "osm": "relation 13059661", "note": "Libellé « Joal » sur la carte du bulletin ; repère de la commune de Joal-Fadiouth." },
+    "Foundiougne": { "nom": "Foundiougne", "placement": "place", "lat": 14.1264, "lon": -16.4675, "osm": "relation 12995360", "note": null },
+    "Diamniadio (îles du Saloum)": { "nom": "Diamniadio (îles du Saloum)", "placement": "place", "lat": 14.0672, "lon": -16.5737, "osm": "node 3329032905", "note": "Village du delta du Saloum, distinct de la commune de Diamniadio près de Dakar. Position à confirmer localement." },
+    "Bossinkang": { "nom": "Bossinkang", "placement": "place", "lat": 13.7247, "lon": -16.5755, "osm": "node 3329032815", "note": null },
+    "Thiallane": { "nom": "Thiallane", "placement": "suspendu", "lat": null, "lon": null, "osm": null, "note": "Graphie à confirmer : aucune localité de ce nom n’a été identifiée avec certitude." },
+    "Bakouss": { "nom": "Bakouss", "placement": "suspendu", "lat": null, "lon": null, "osm": null, "note": "Aucune localité de ce nom n’a été identifiée." },
+    "Niafourang": { "nom": "Niafourang", "placement": "suspendu", "lat": null, "lon": null, "osm": null, "note": "Graphie à confirmer avant placement." }
+  }
+}
