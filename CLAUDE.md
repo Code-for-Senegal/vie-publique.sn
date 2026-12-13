@@ -135,8 +135,11 @@ Règles qui ne se devinent pas dans le code :
   relever : un repère est un centre de localité. Aucun repère déplacé pour éviter un
   chevauchement ; pas de `<title>` dans le SVG (infobulle native) : `aria-label` + `<desc>`.
 - **Hommes / femmes / enfants** : jamais d'effectif par catégorie calculé depuis un pourcentage ;
-  une silhouette de la grille = un point de pourcentage, pas une personne. Anneau et grille
-  (`?hfe=grille`) coexistent **en attente d'arbitrage** : supprimer la forme écartée ensuite.
+  forme retenue = l'anneau (`ShareDonut.vue`) ; la grille de silhouettes et `?hfe` sont supprimées.
+- **Carte des départs** : s'ouvre sur le **cumul des bulletins**, sauf période demandée (bouton
+  de la section 04, lien partagé `periode=` / `cumul=`) ; cadrage initial resserré (`home`,
+  ≤ ×1,6) et zoom automatique sur les repères qui se chevauchent (`clearScale`) — jamais de
+  coordonnée modifiée. `d3-zoom` / `d3-selection` sont déclarés dans `package.json`.
 - **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`),
   chacun avec un niveau de confiance : `elevee` = repère plein, `moyenne` = repère en pointillé
   « localisation probable », `faible` = non placé (« suspendu », classement seulement). Repère =

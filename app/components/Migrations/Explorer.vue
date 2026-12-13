@@ -77,14 +77,17 @@ const mapRef = ref<{
   centerOn: (id: string, minScale?: number) => void;
 } | null>(null);
 const zoomScale = ref(1);
+/** La carte est à son cadrage initial (resserré sur les repères présents). */
+const atHome = ref(true);
 /** Repère survolé ou atteint au clavier : position de l'infobulle dans la fenêtre. */
 const tip = ref<MapAnchor | null>(null);
 const onHover = (id: string | null, anchor: MapAnchor | null) => {
   hovered.value = id;
   tip.value = anchor;
 };
-const onZoom = (scale: number) => {
+const onZoom = (scale: number, home: boolean) => {
   zoomScale.value = scale;
+  atHome.value = home;
   tip.value = null;
 };
 /** Téléphone : la carte OU sa liste (classement, événements, pays). */
@@ -94,7 +97,8 @@ const sheetOpen = ref(false);
 
 /** Téléphone : la fiche inférieure ne doit pas recouvrir le repère qu'on vient de toucher. */
 const keepMarkerVisible = async (id: string) => {
-  await nextTick();
+  // Après l'éventuel zoom automatique sur un amas (animation de 320 ms).
+  await new Promise((resolve) => setTimeout(resolve, 380));
   const sheet = shell.value?.querySelector('.obs-detail.is-sheet');
   const hit = shell.value?.querySelector(`[data-hit="${CSS.escape(id)}"]`);
   if (!sheet || !hit || getComputedStyle(sheet).position !== 'fixed') return;
@@ -138,7 +142,7 @@ const setView = (id: MigrationsMapView) => {
 // Changement de vue venu d'ailleurs (lien de la section 04, carte d'ouverture) : idem.
 watch(view, () => {
   mapRef.value?.resetView();
-  zoomScale.value = 1;
+  atHome.value = true;
 });
 const reset = () => {
   selected.value = '';
@@ -567,6 +571,7 @@ const figure = computed(() => {
       id="fig-carte"
       method="lieux"
       class="obs-explorer-figure mt-6 sm:mt-8"
+      :compact-title="view === 'departs'"
       :title="figure.title"
       :periode="figure.periode"
       :unite="figure.unite"
@@ -667,7 +672,7 @@ const figure = computed(() => {
               <button
                 type="button"
                 aria-label="Revenir à la vue d’ensemble"
-                :disabled="zoomScale <= 1"
+                :disabled="atHome"
                 @click="mapRef?.resetView()"
               >
                 <UIcon name="i-heroicons-arrows-pointing-in-20-solid" class="h-5 w-5" />
@@ -729,7 +734,7 @@ const figure = computed(() => {
             <button
               type="button"
               class="obs-accent obs-touch ml-auto font-medium disabled:opacity-40"
-              :disabled="!selected && zoomScale <= 1"
+              :disabled="!selected && atHome"
               @click="reset"
             >
               Réinitialiser
@@ -1463,6 +1468,26 @@ const figure = computed(() => {
   font-size: 0.9375rem;
 }
 
+/* Téléphone : les trois valeurs sur une ligne, le libellé sous le chiffre. */
+@media (max-width: 639px) {
+  .obs-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .obs-summary > div {
+    display: block;
+    padding-block: 0;
+  }
+
+  .obs-summary dt {
+    margin-top: 0.15rem;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+}
+
 .obs-precision summary,
 .obs-map-credits summary {
   cursor: pointer;
@@ -1611,6 +1636,9 @@ const figure = computed(() => {
   /* Une marge décalerait la figure, qui occupe alors toute la fenêtre. */
   margin: 0;
   zoom: 1;
+
+  /* La barre de présentation n'est pas agrandie : le retrait bas se rapporte à elle. */
+  bottom: calc(3.5rem / var(--obs-present-zoom, 1));
 }
 
 @media (min-width: 1600px) and (min-height: 850px) {
@@ -1631,6 +1659,20 @@ const figure = computed(() => {
 
 :global(html.obs-presenting .is-presented .obs-explorer-map) {
   max-height: calc((100dvh - 3.5rem) / var(--obs-present-zoom, 1) - 19rem);
+}
+
+/* Le classement cumulé compte plus de lignes que la carte n'est haute : c'est lui qui
+   défile, pas la figure projetée. */
+@media (min-width: 1024px) {
+  :global(html.obs-presenting .is-presented .obs-explorer-panel) {
+    max-height: calc((100dvh - 3.5rem) / var(--obs-present-zoom, 1) - 12.5rem);
+    overflow-y: auto;
+    padding-right: 0.5rem;
+  }
+
+  :global(html.obs-presenting .is-presented .obs-place-button) {
+    padding-block: 0.4rem;
+  }
 }
 
 .obs-chip.is-tool {

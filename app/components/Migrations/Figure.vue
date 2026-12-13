@@ -37,6 +37,11 @@ interface Props {
   shareQuery?: Record<string, string>;
   /** Question de la méthodologie à laquelle renvoyer (page Ressources, `#methode-<id>`). */
   method?: MigrationsMethodId;
+  /**
+   * Téléphone : le titre n'est pas affiché (des filtres voisins disent déjà la même
+   * chose). Il continue de nommer la figure et reste dans l'image exportée.
+   */
+  compactTitle?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -44,6 +49,7 @@ const props = withDefaults(defineProps<Props>(), {
   icon: undefined,
   shareQuery: () => ({}),
   method: 'collecte',
+  compactTitle: false,
 });
 
 const { snapshot } = useMigrationsData();
@@ -219,7 +225,7 @@ const exportPng = async () => {
     class="obs-figure min-w-0 scroll-mt-20"
     :class="{ 'is-exporting': exporting }"
   >
-    <figcaption class="mb-5">
+    <figcaption class="obs-figure-caption mb-5" :class="{ 'is-compact': compactTitle }">
       <!-- Titre de la figure : il la NOMME (aria-labelledby), sans entrer dans le plan des titres -->
       <p
         :id="`${id}-titre`"
@@ -439,6 +445,19 @@ const exportPng = async () => {
 </template>
 
 <style scoped>
+/* Titre masqué à l'écran sur téléphone (toujours lu, toujours exporté). */
+@media (max-width: 639px) {
+  .obs-figure:not(.is-exporting) .obs-figure-caption.is-compact {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .obs-figure-source {
   color: var(--obs-ink);
   text-decoration: underline;

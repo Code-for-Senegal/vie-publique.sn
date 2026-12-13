@@ -99,7 +99,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   select: [id: string];
   hover: [id: string | null, anchor: MapAnchor | null];
-  zoom: [scale: number];
+  /** Échelle courante, et si la carte est à son cadrage initial. */
+  zoom: [scale: number, atHome: boolean];
 }>();
 
 const map = mapJson as {
@@ -130,7 +131,51 @@ const size = computed(() => (props.view === 'route' ? map.route : map.senegal));
  */
 const MAX_ZOOM = { senegal: 6, route: 3 } as const;
 const svg = ref<SVGSVGElement | null>(null);
-const t = ref({ k: 1, x: 0, y: 0 });
+
+/**
+ * Cadrage initial : légèrement resserré sur les repères présents (jamais au-delà
+ * de `HOME_MAX`), en gardant la place des libellés. Calcul pur à partir des
+ * données : le serveur rend déjà ce cadrage, sans saut à l'hydratation. Les
+ * coordonnées ne changent pas — seule la fenêtre se déplace.
+ */
+const HOME_MAX = 1.6;
+const IDENTITY = { k: 1, x: 0, y: 0 };
+const home = computed(() => {
+  if (props.view === 'route' || props.passive) return IDENTITY;
+  const spots = props.points
+    .map((p) => ({ at: map.senegal.places[p.place ?? p.id], r: p.r }))
+    .filter((p) => p.at);
+  if (!spots.length) return IDENTITY;
+  const { width, height } = map.senegal;
+  const xs = spots.map((p) => p.at!.x);
+  const ys = spots.map((p) => p.at!.y);
+  const reach = Math.max(...spots.map((p) => p.r));
+  // Marges à l'écran : le plus grand cercle, plus un libellé de chaque côté.
+  const fit = (span: number, room: number) => (span > 0 ? room / span : HOME_MAX);
+  const k = Math.min(
+    HOME_MAX,
+    fit(Math.max(...xs) - Math.min(...xs), width - 2 * (reach + 95)),
+    fit(Math.max(...ys) - Math.min(...ys), height - 2 * (reach + 30)),
+  );
+  if (k < 1.12) return IDENTITY;
+  const clamp = (value: number, min: number) => Math.round(Math.min(0, Math.max(min, value)));
+  const scale = Math.round(k * 100) / 100;
+  return {
+    k: scale,
+    x: clamp(width / 2 - (scale * (Math.min(...xs) + Math.max(...xs))) / 2, width - scale * width),
+    y: clamp(
+      height / 2 - (scale * (Math.min(...ys) + Math.max(...ys))) / 2,
+      height - scale * height,
+    ),
+  };
+});
+const t = ref({ ...home.value });
+/** La carte suit son cadrage initial tant que l'utilisateur ne l'a pas déplacée. */
+let followHome = true;
+const isHome = () =>
+  Math.abs(t.value.k - home.value.k) < 0.01 &&
+  Math.abs(t.value.x - home.value.x) < 1 &&
+  Math.abs(t.value.y - home.value.y) < 1;
 const project = (x: number, y: number) => ({
   x: Math.round((x * t.value.k + t.value.x) * 10) / 10,
   y: Math.round((y * t.value.k + t.value.y) * 10) / 10,
@@ -154,12 +199,28 @@ const moveTo = (next: unknown) => {
 };
 const zoomBy = (factor: number) => {
   if (!d3) return;
+  followHome = false;
   const target = reducedMotion() ? d3.selection : d3.selection.transition().duration(220);
   target.call(d3.behavior.scaleBy, factor);
 };
-const resetView = () => d3 && moveTo(d3.identity);
-const panBy = (dx: number, dy: number) =>
-  d3 && d3.selection.call(d3.behavior.translateBy, dx / t.value.k, dy / t.value.k);
+const toTransform = (view: { k: number; x: number; y: number }) =>
+  d3!.identity.translate(view.x, view.y).scale(view.k);
+const resetView = () => {
+  followHome = true;
+  if (d3) moveTo(toTransform(home.value));
+  else t.value = { ...home.value };
+};
+// Autre période, autre vue : le cadrage suit les données, sauf si la carte a été déplacée.
+watch(home, (next) => {
+  if (!followHome) return;
+  if (d3) moveTo(toTransform(next));
+  else t.value = { ...next };
+});
+const panBy = (dx: number, dy: number) => {
+  if (!d3) return;
+  followHome = false;
+  d3.selection.call(d3.behavior.translateBy, dx / t.value.k, dy / t.value.k);
+};
 
 /** Coordonnées d'origine (non zoomées) d'un repère, quelle que soit la vue. */
 const baseOf = (id: string) => {
@@ -167,7 +228,33 @@ const baseOf = (id: string) => {
   const point = props.points.find((p) => p.id === id);
   return point ? (map.senegal.places[point.place ?? point.id] ?? null) : null;
 };
-/** Centre la carte sur un repère (choisi dans le classement), en zoomant si besoin. */
+/**
+ * Échelle à laquelle un repère se détache des cercles qui le recouvrent à l'échelle
+ * courante (`null` : il est déjà distinct). Les positions ne bougent pas : on
+ * rapproche seulement la vue, dans la limite de `MAX_ZOOM`.
+ */
+const clearScale = (id: string) => {
+  if (props.view === 'route') return null;
+  const me = props.points.find((p) => p.id === id);
+  const at = baseOf(id);
+  if (!me || !at) return null;
+  let needed = 0;
+  for (const other of props.points) {
+    const there = other.id === id ? null : map.senegal.places[other.place ?? other.id];
+    if (!there) continue;
+    const distance = Math.hypot(there.x - at.x, there.y - at.y);
+    const reach = me.r + other.r;
+    // Même localité (deux événements côte à côte) : rien à séparer.
+    if (distance < 0.5 || distance * t.value.k >= reach) continue;
+    // 1,15 : un léger jour entre les deux cercles, pas un simple contact.
+    needed = Math.max(needed, (reach * 1.15) / distance);
+  }
+  return needed ? Math.min(MAX_ZOOM[props.view], needed) : null;
+};
+/**
+ * Centre la carte sur un repère choisi dans le classement, en zoomant au moins à
+ * `minScale` — davantage s'il est recouvert par un voisin.
+ */
 const centerOn = (id: string, minScale = 2.4) => {
   const at = baseOf(id);
   if (!at) return;
@@ -175,7 +262,8 @@ const centerOn = (id: string, minScale = 2.4) => {
     pending = () => centerOn(id, minScale);
     return;
   }
-  const k = Math.min(MAX_ZOOM[props.view], Math.max(t.value.k, minScale));
+  followHome = false;
+  const k = Math.min(MAX_ZOOM[props.view], Math.max(t.value.k, minScale, clearScale(id) ?? 0));
   moveTo(
     d3.identity
       .translate(size.value.width / 2, size.value.height / 2)
@@ -238,13 +326,20 @@ onMounted(async () => {
       if (event.type === 'dblclick') return props.free;
       return !(event as MouseEvent).button;
     })
-    .on('zoom', (event: { transform: { k: number; x: number; y: number } }) => {
-      const { k, x, y } = event.transform;
-      t.value = { k, x, y };
-      emit('zoom', k);
-    });
+    .on(
+      'zoom',
+      (event: { transform: { k: number; x: number; y: number }; sourceEvent: unknown }) => {
+        const { k, x, y } = event.transform;
+        t.value = { k, x, y };
+        // Un geste de l'utilisateur (pas une animation) détache la carte de son cadrage.
+        if (event.sourceEvent) followHome = isHome();
+        emit('zoom', k, isHome());
+      },
+    );
   const selection = select(svg.value).call(behavior);
   d3 = { behavior, selection, identity: zoomIdentity };
+  // d3 reprend le cadrage rendu par le serveur.
+  selection.call(behavior.transform, toTransform(t.value));
   pending?.();
   pending = null;
 });
@@ -429,7 +524,11 @@ const triangle = (x: number, y: number, r: number) =>
   `M${x},${y - r}L${x + r * 0.95},${y + r * 0.8}L${x - r * 0.95},${y + r * 0.8}Z`;
 
 const pick = (id: string) => {
-  if (!props.passive) emit('select', id);
+  if (props.passive) return;
+  // Repère pris dans un amas : la vue se rapproche jusqu'à le détacher de ses voisins.
+  const closer = id === props.selected ? null : clearScale(id);
+  emit('select', id);
+  if (closer && closer > t.value.k + 0.05) centerOn(id, closer);
 };
 // Survol : souris uniquement (au toucher, c'est l'appui qui sélectionne). Le focus
 // clavier appelle `hover` sans événement.

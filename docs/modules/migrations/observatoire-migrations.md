@@ -73,7 +73,7 @@ alors toujours affichée sur la fiche, avec la légende et le crédit.
 | `#arrivees` | 02 Les arrivées aux Canaries | Années complètes (pleine largeur, titre calculé) ; cumul à date égale : personnes et embarcations côte à côte, évolutions calculées ; **« Les Sénégalais sur la route des Canaries »** : une figure `#fig-frontex-senegal` à trois vues (`serie=courbe\|chaleur\|tableau`) ; tableau unique CILMI / Frontex `#fig-ecarts-senegalais` |
 | `#bilan-humain` | 03 Le bilan humain des traversées | Trois niveaux : (1) bloc bleu océan = **dernier bilan documenté** (période et statut au-dessus du chiffre, photo `bilan-humain`) ; (2) `fig-bilan-humain` = colonnes des **bilans annuels** de la route des Canaries ; (3) `fig-bilan-humain-routes` = part de la route des Canaries, barres à 100 % par bilan, bilan provisoire à part |
 | `#profils` | 04 Qui part du Sénégal ? | Bloc sable (sélecteur de période, **trois indicateurs sur une ligne** : personnes, embarcations, part de Sénégalais avec drapeau, + photo `profils`) ; nationalités ; hommes/femmes/enfants en deux lectures (`profil=evolution`) ; départs par période ; opérations CILMI à part |
-| `#carte` | 05 La carte des départs et des événements | Une carte, trois vues dans cet ordre : **Départs au Sénégal** (par défaut ; par bulletin ou **cumul**) · Événements · Route atlantique (`vue=departs\|evenements\|route`). Zoom et déplacement, infobulles, classement synchronisé, fiche par localité, plein écran |
+| `#carte` | 05 La carte des départs et des événements | Une carte, trois vues dans cet ordre : **Départs au Sénégal** (par défaut, sur le **cumul** des bulletins ; ou bulletin par bulletin) · Événements · Route atlantique (`vue=departs\|evenements\|route`). Zoom et déplacement, infobulles, classement synchronisé, fiche par localité, plein écran |
 | `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`) — **bloc masqué s'il n'y en a aucun** ; chronologie illustrée (`Timeline.vue`) : cinq derniers événements, lien vers `/migrations/evenements` |
 | `#visages` | 07 Les visages du drame | **Quatre portraits au plus** (`PORTRAITS_ON_DASHBOARD`), lien « Voir tous les portraits → » ; état vide sobre tant qu'aucun lot n'est importé |
 | _(sans numéro)_ | « D'où viennent ces données ? » | Bloc de fin (`.obs-origin`) : organismes réellement utilisés, date de consolidation, bouton vers Ressources, lien « Télécharger les rapports » (`/migrations/ressources#documents`) |
@@ -355,21 +355,23 @@ extrapolation d'une année en cours, rouge / vert / flèches, pictogrammes. L'an
 - **Bloc d'ouverture** : trois indicateurs de la période choisie, sur une ligne dès 480 px
   (trois colonnes égales en dessous) — personnes (pictogramme groupe), embarcations
   (pictogramme pirogue), part de Sénégalais (drapeau). Le troisième n'apparaît que si le
-  bulletin publie les nationalités. Une seule mention de la source, à côté du lien vers la carte.
+  bulletin publie les nationalités. Les périodes tiennent sur **une ligne** à partir de
+  1 280 px (`.obs-shore-periods`). Sous le lien vers la carte, une seule mention de source au
+  format des figures : « Source : OIM · Avril–mai 2026 » (`departureSource`, lien vers la
+  publication).
+- **Pieds de figure alignés** : à partir de 1 280 px, deux figures d'une même ligne
+  (`.obs-figrow`) ont leur pied (source, actions) à la même hauteur. Rien ne change en dessous.
 - **`fig-hommes-femmes-enfants`**, deux lectures (`profileMode`, paramètre `profil`) :
   - **Répartition** (défaut) : la période choisie seulement, comme le graphique des
     nationalités — tableau et CSV ne portent alors que cette période ;
   - **Évolution** : toutes les périodes, barres empilées (`StackedBars.vue`).
-- **Deux formes de la répartition, en attente d'arbitrage** : `ShareDonut.vue` (anneau, total
-  de la période au centre, pourcentages en légende — affiché par défaut) et `ShareGrid.vue`
-  (grille de 100 silhouettes, `?hfe=grille`). **Une fois le choix fait : supprimer l'autre
-  composant, `profileVariant` et le paramètre `hfe`.**
+- **Forme de la répartition : l'anneau** (`ShareDonut.vue` : total de la période au centre,
+  pourcentages en légende). La grille de 100 silhouettes, livrée pour arbitrage, a été écartée
+  le 13/12/2026 : `ShareGrid.vue`, `profileVariant` et le paramètre `hfe` sont supprimés (un
+  ancien lien `?hfe=grille` affiche l'anneau).
 - Règles : couleurs par rang (`MIGRATIONS_SERIES_COLORS`, même couleur pour une catégorie dans
   les trois graphiques) ; pourcentages de la source, tels quels ; **aucun effectif par
-  catégorie** n'est calculé à partir d'un pourcentage arrondi ; une silhouette vaut un point de
-  pourcentage, jamais une personne (la mention est écrite sous la grille) ; même silhouette
-  pour toutes les catégories ; des pourcentages qui ne totalisent pas 100 laissent des cases
-  grises, rien n'est redistribué.
+  catégorie** n'est calculé à partir d'un pourcentage arrondi.
 
 ### Section 05 : carte interactive
 
@@ -381,7 +383,8 @@ déplacement, étiquettes décalées à la main, infobulle native du navigateur 
 **Ce qui a été ajouté, sans changer le rendu cartographique** (mêmes fonds, couleurs,
 frontières) :
 
-- **Zoom et déplacement** : `d3-zoom` (déjà présent par la dépendance `d3`), importé **à la
+- **Zoom et déplacement** : `d3-zoom` et `d3-selection`, **déclarés dans `package.json`**
+  (`^3.0.0`, les versions déjà installées par `d3` ; types en `devDependencies`), importés **à la
   demande** dans `Map.vue` (`onMounted`, carte non `passive`) — le rendu serveur reste la vue
   d'ensemble et la carte d'ouverture ne le charge pas. Seul le **fond** est mis à l'échelle
   (`.obs-map-base`, traits en `non-scaling-stroke`) ; repères, cercles et libellés sont
@@ -407,11 +410,32 @@ frontières) :
   l'infobulle native) : le nom accessible passe par `aria-label`, la description par `<desc>`.
 - **Synchronisation** : un clic dans le classement (ou une liste) sélectionne le repère,
   **centre la carte dessus** (zoom ×2,4 au moins) et l'entoure d'un anneau. Changer de période
-  ou d'indicateur garde le zoom ; changer de vue revient à la vue d'ensemble.
+  ou d'indicateur garde le zoom ; changer de vue revient au cadrage initial.
+- **Période par défaut de la carte des départs : le cumul des bulletins** (`mapCumul` dans
+  `index.vue`), à l'arrivée naturelle comme depuis le menu. Exceptions, toutes lues dans
+  l'URL ou au clic : le bouton de la section 04 ouvre **la période choisie** (`showDepartures`) ;
+  un lien partagé garde ses paramètres (`periode=…` ou `cumul=0|1`) ; une fiche d'événement
+  ouvre la vue Événements sur cet événement. Un choix fait dans la page n'est jamais écrasé.
+- **Cadrage initial** (`home` dans `Map.vue`) : la carte s'ouvre resserrée sur les repères
+  affichés, au plus ×1,6 (`HOME_MAX`), marges comprises pour les cercles et les libellés ; en
+  dessous de ×1,12 elle reste entière. Calcul pur, donc rendu serveur identique ; « vue
+  d'ensemble » et « Réinitialiser » y reviennent (boutons désactivés quand on y est déjà) ; on
+  peut toujours dézoomer jusqu'à la carte entière. Tant que l'utilisateur n'a pas bougé la
+  carte, le cadrage suit le changement de période.
+- **Zones denses** (`clearScale` dans `Map.vue`) : sélectionner un repère dont le cercle en
+  recouvre d'autres rapproche la carte **juste assez** pour les détacher, dans la limite de
+  `MAX_ZOOM` ; même calcul depuis le classement (avec le minimum ×2,4). Un repère isolé ne
+  déclenche aucun zoom. Les coordonnées ne sont jamais modifiées : seule l'échelle change.
+- **Surface des cercles proportionnelle à la valeur** : rayon = 30 × √(valeur / maximum)
+  (plancher de 4, jamais atteint avec les données actuelles) — contrôlé par le script de bout
+  en bout (r² / valeur constant).
 - **Téléphone et tablette (< 1 024 px)** : barre des vues compacte (« Départs / Événements /
   Route ») **collée sous l'en-tête le temps de la section** (`position: sticky` dans le bloc de
   la carte) ; période et indicateur en listes déroulantes sur une ligne (< 640 px) ; bascule
-  **Carte / Classement** (Liste, Pays selon la vue) ; au toucher d'un repère, **fiche
+  **Carte / Classement** (Liste, Pays selon la vue) ; titre intermédiaire de la figure masqué
+  à l'écran sur la vue des départs (< 640 px, `compactTitle` de `Figure.vue` : il répète les deux
+  listes ; il reste lu par les lecteurs d'écran et figure dans l'export PNG) ; synthèse en trois
+  colonnes sur une ligne ; au toucher d'un repère, **fiche
   inférieure rétractable** (`.obs-detail.is-sheet` : l'essentiel, « Détails » pour le reste,
   croix pour fermer sans toucher au zoom ni aux filtres). La fiche ne flotte que tant que la
   carte est à l'écran (`IntersectionObserver`).
@@ -423,7 +447,8 @@ frontières) :
 - **Plein écran (≥ 1 024 px)** : tout tient dans la fenêtre à 1 366 × 768 et 1 920 × 1 080 ;
   la carte prend la hauteur disponible, seul le panneau défile s'il est plus long (cumul).
 - **Mode présentation** : la figure de la carte est agrandie d'un cran de moins que les autres
-  (`--obs-present-zoom`) pour tenir sans défilement ; la vue repart de la vue d'ensemble.
+  (`--obs-present-zoom`) pour tenir sans défilement ; le classement, plus long en cumul, défile
+  dans son panneau ; la vue repart du cadrage initial.
 
 ### Conventions graphiques retenues
 
@@ -716,6 +741,9 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Zoom limité à ×6 (littoral) et ×3 (route) ; aucun repère déplacé pour éviter un chevauchement | Les positions sont des centres de localité à usage statistique : pas de précision artificielle |
 | 13/12/2026 | Panneaux de la carte : synthèse en trois valeurs, couverture dans « Précision des localisations », réserves dans « Méthode » | Alléger la lecture, surtout sur téléphone, sans retirer l'accès aux précisions |
 | 13/12/2026 | Hommes / femmes / enfants : « Répartition » (période choisie) par défaut, « Évolution » en second ; anneau et grille de silhouettes livrés tous deux pour arbitrage | Même lecture que le graphique des nationalités ; choix de forme laissé à la rédaction |
+| 13/12/2026 | Répartition hommes / femmes / enfants : **anneau retenu**, grille de silhouettes supprimée du code (`ShareGrid.vue`, `hfe`) ; captures de la grille conservées dans les livrables | Arbitrage de la rédaction |
+| 13/12/2026 | Carte des départs : cumul des bulletins par défaut, cadrage initial resserré (≤ ×1,6), zoom automatique sur les zones denses, bornes de zoom inchangées | Montrer d'emblée toutes les localités connues ; rendre lisibles les repères voisins du Saloum sans déplacer aucun point |
+| 13/12/2026 | `d3-zoom` et `d3-selection` déclarés explicitement (mêmes versions que celles apportées par `d3`) | Ne plus dépendre d'une dépendance transitive |
 | 13/12/2026 | « de Sénégalais » remplace « de ressortissants sénégalais » ; trois indicateurs sur une ligne | Demande de la rédaction |
 | 13/12/2026 | Arbitrages de finition : synthèse Frontex en variante B (la A et `?synthese=b` sont supprimés), graphique Frontex plus haut sur téléphone avec graduations entières, « Observatoire » toujours visible dans l'en-tête, six réseaux sociaux au pied de page, conventions graphiques formalisées | Retour de validation de la direction artistique |
 | 13/12/2026 | Finition visuelle : pictogrammes d'indicateurs, drapeaux des nationalités, synthèse Frontex sur fond marine (variante A), menu mobile à trois barres, pied de page allégé avec réseaux sociaux | Repères de lecture et hiérarchie, sans toucher aux données ni à l'architecture |
@@ -738,7 +766,56 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | `?fiche=<id>` redirige vers l'annuaire, plus vers la fiche | Le tableau de bord ne charge plus les fiches complètes |
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
+## Référence de performance (13/12/2026)
+
+Mesures prises sur le **build de production** (`nuxt build`, PWA désactivée, preset
+`node-server`) de la page `/migrations`, à comparer aux prochaines évolutions. « Avant » = le
+dépôt juste avant la carte interactive (`4572236a`).
+
+| Mesure | Avant | Référence actuelle |
+| --- | --- | --- |
+| HTML rendu par le serveur | 353,0 ko | 353,6 ko |
+| JavaScript initial (fichiers référencés par le HTML) | 20 fichiers, 774 ko (268 ko gzip) | 20 fichiers, 790 ko (273 ko gzip) |
+| JavaScript chargé ensuite à la demande | 27 fichiers, 198 ko (71 ko gzip) | 32 fichiers, 246 ko (88 ko gzip) |
+| dont `d3-zoom` | — | 1 fichier, 9,6 ko (3,5 ko gzip), jamais dans le JS initial |
+| Erreurs ou avertissements d'hydratation | aucun | aucun |
+| `nuxi typecheck` (site entier) | 116 erreurs, aucune dans la section | 116 erreurs, identiques |
+
+**Comment refaire la mesure** : construire le site, le servir (`node .output/server/index.mjs`),
+relever les `/_nuxt/*.js` cités dans le HTML de `/migrations` (JS initial) puis, dans un
+navigateur, ceux demandés après le chargement (à la demande) ; tailles lues dans
+`.output/public/_nuxt/`, gzip par défaut. Les tailles sont celles des fichiers, sans cache.
+**Seuils d'alerte** retenus : JS initial au-delà de 300 ko gzip, ou `d3-zoom` (ou toute autre
+bibliothèque de carte) retrouvé dans un fichier référencé par le HTML.
+
+Les 116 erreurs TypeScript sont antérieures à la section et hors de son périmètre
+(`useEtatOrganisation.ts`, pages élections, `nuxt.config.ts`, `quiz-text.ts`,
+`firebase-admin.ts`…) : elles relèvent d'un chantier séparé. Le repère utile ici est qu'**aucune
+ne doit apparaître dans `app/components/Migrations/`, `app/pages/migrations/` ni
+`shared/migrations-*`**.
+
 ## Contrôles exécutés (13/12/2026) et limites
+
+**Arbitrages des sections 04 et 05 (13/12/2026, nuit)** — tests unitaires de la section : 112
+réussis ; ESLint et Prettier sur les fichiers touchés. **Typecheck et build exécutés dans une
+copie isolée de l'arbre de travail** (hors dépôt, `node_modules` partagés), sans arrêter le
+serveur de développement du poste, et comparés à une copie de référence prise avant la carte
+interactive (`4572236a`) : `nuxi typecheck` rend **116 erreurs dans les deux cas, listes
+identiques, aucune dans la section** (erreurs anciennes du site : `useEtatOrganisation.ts`,
+`quiz-text.ts`, `firebase-admin.ts`…) ; `nuxt build` réussi. Sur le **build de production**
+servi à part : rendu serveur de la carte avec son cadrage initial, aucune erreur ni
+avertissement d'hydratation dans la console, `noindex` et un seul `<h1>` ; `d3-zoom` dans un
+fichier chargé à la demande (9,6 ko, 3,5 ko compressé), absent du JavaScript initial ;
+JavaScript initial de `/migrations` : 790 ko (273 ko compressés) contre 774 ko (268 ko) avant
+la carte interactive ; à la demande : 246 ko (88 ko) contre 198 ko (71 ko). Script de bout en
+bout (hors dépôt) : **142/142 sur le build de production** comme sur le serveur de
+développement — période par défaut (cumul), bouton de la section 04, liens partagés
+(`periode`, `cumul=0|1`, `lieu`), choix conservé, cadrage initial et retour, zoom automatique
+(zone dense, classement, repère isolé inchangé), surface des cercles proportionnelle, pastilles
+**ou** listes déroulantes de 320 à 1 920 px (dix largeurs), titre masqué et synthèse sur une
+ligne au téléphone, exports CSV et PNG, plein écran et mode présentation sans défilement.
+Recherche de contenu privé dans `.output` (dossier privé, prévisualisation privée, Drive,
+Sheets) : rien. **Non exécutés** : gestes sur un téléphone physique ; projection réelle.
 
 **Passe « sections 04 et 05 » (13/12/2026, soir)** — tests unitaires de la section : 112
 réussis ; ESLint et Prettier sur les fichiers touchés ; contrôles dans Chrome piloté par

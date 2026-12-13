@@ -256,6 +256,10 @@ const nationalityBars = computed<BarRow[]>(() =>
     flag: n.unknown ? null : countryCodeOf(n.label),
   })),
 );
+/** Source du bulletin de la période choisie (mention sous les indicateurs). */
+const departureSource = computed(
+  () => snapshot.sources.find((s) => s.id === departure.value?.idSource) ?? null,
+);
 /** Part des ressortissants sénégalais, si le bulletin de la période la publie. */
 const senegaleseShare = computed(
   () => departure.value?.nationalities.find((n) => /sénégal/i.test(n.label))?.value ?? null,
@@ -267,11 +271,6 @@ const senegaleseShare = computed(
 const profileMode = ref<'repartition' | 'evolution'>(
   queryValue('profil') === 'evolution' ? 'evolution' : 'repartition',
 );
-/**
- * Deux formes de la vue « Répartition », à arbitrer : anneau (défaut) ou grille de
- * 100 silhouettes (`?hfe=grille`). À retirer une fois le choix fait.
- */
-const profileVariant = queryValue('hfe') === 'grille' ? 'grille' : 'anneau';
 const sexAgeCurrent = computed(
   () => sexAge.find((p) => p.periode === departure.value?.periode) ?? null,
 );
@@ -299,7 +298,17 @@ const mapIndicator = ref<'personnes' | 'pirogues'>(
   queryValue('indicateur') === 'pirogues' ? 'pirogues' : 'personnes',
 );
 const mapSelected = ref(queryValue('lieu') ?? '');
-const mapCumul = ref(queryValue('cumul') === '1');
+/**
+ * Arrivée naturelle (défilement, menu) : le cumul des bulletins compatibles, qui
+ * montre tous les territoires documentés. Un lien qui porte une période
+ * (`periode=…`, lien partagé ou bouton de la section 04) ouvre cette période.
+ */
+const mapCumul = ref(
+  queryValue('cumul') === '1' ||
+    (queryValue('cumul') === null &&
+      queryValue('periode') === null &&
+      model.placesCumul.periodes.length > 1),
+);
 
 /** « Voir les départs au Sénégal » / « Voir sur la carte » : l'ancre fait défiler, on règle la vue. */
 const showDepartures = () => {
@@ -930,7 +939,7 @@ useHead({
                 <!-- Sélecteur local : ne recharge rien, ne déplace pas la page -->
                 <div
                   v-if="departures.length > 1"
-                  class="flex flex-wrap items-center gap-2"
+                  class="obs-shore-periods"
                   role="group"
                   aria-label="Période des départs signalés"
                 >
@@ -962,11 +971,25 @@ useHead({
                     <dt class="obs-keys-label"><MigrationsFlag code="SN" />de Sénégalais</dt>
                   </div>
                 </dl>
-                <p class="obs-t2 mt-6 text-[15px] leading-relaxed">
-                  Départs signalés à l’<MigrationsSigle s="OIM" />.
+                <p class="mt-6 text-[15px]">
                   <a href="#carte" class="obs-link" @click="showDepartures">
                     Voir ces départs sur la carte <span aria-hidden="true">→</span>
                   </a>
+                </p>
+                <p v-if="departureSource" class="obs-t3 mt-5 text-[13px] leading-snug">
+                  Source :
+                  <a
+                    :href="departureSource.url"
+                    target="_blank"
+                    rel="noopener"
+                    class="obs-shore-source"
+                  >
+                    {{ departureSource.groupe
+                    }}<span class="sr-only">
+                      — {{ departureSource.publication }} (nouvel onglet)</span
+                    >
+                  </a>
+                  · {{ expandMonths(departure.periode) }}
                 </p>
               </div>
               <MigrationsPhoto
@@ -978,7 +1001,7 @@ useHead({
               />
             </div>
 
-            <div class="mt-14 grid gap-x-14 gap-y-14 xl:grid-cols-2">
+            <div class="obs-figrow mt-14 grid gap-x-14 gap-y-14 xl:grid-cols-2">
               <!-- Nationalités -->
               <MigrationsFigure
                 v-if="nationalityBars.length"
@@ -1019,7 +1042,6 @@ useHead({
                 :share-query="{
                   periode: periodKeySelected,
                   profil: profileMode === 'evolution' ? 'evolution' : '',
-                  hfe: profileVariant === 'grille' ? 'grille' : '',
                 }"
               >
                 <div
@@ -1050,18 +1072,12 @@ useHead({
                   :periods="sexAge.map((p) => ({ ...p, periode: shortStatPeriod(p.periode) }))"
                   :current="shortStatPeriod(departure.periode)"
                 />
-                <template v-else-if="sexAgeCurrent">
-                  <MigrationsShareGrid
-                    v-if="profileVariant === 'grille'"
-                    :segments="sexAgeCurrent.segments"
-                  />
-                  <MigrationsShareDonut
-                    v-else
-                    :segments="sexAgeCurrent.segments"
-                    :total="departure.persons"
-                    total-label="personnes estimées"
-                  />
-                </template>
+                <MigrationsShareDonut
+                  v-else-if="sexAgeCurrent"
+                  :segments="sexAgeCurrent.segments"
+                  :total="departure.persons"
+                  total-label="personnes estimées"
+                />
                 <p v-else class="obs-empty">
                   Le bulletin de {{ expandMonths(departure.periode).toLowerCase() }} ne publie pas
                   cette répartition.
@@ -1681,6 +1697,53 @@ useHead({
   color: var(--obs-ink-2);
   font-size: 0.875rem;
   line-height: 1.35;
+}
+
+/* Périodes du bloc d'ouverture : sur une ligne dès que la colonne le permet. */
+.theme-migrations .obs-shore-periods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .theme-migrations .obs-shore-periods {
+    gap: 0.3rem;
+  }
+
+  .theme-migrations .obs-shore-periods .obs-chip.is-small {
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
+}
+
+.theme-migrations .obs-shore-source {
+  color: var(--obs-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--obs-rule);
+  text-underline-offset: 3px;
+}
+
+.theme-migrations .obs-shore-source:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Deux figures côte à côte : leurs pieds (source, actions) s'alignent en bas de ligne. */
+@media (min-width: 1280px) {
+  .theme-migrations .obs-figrow > .obs-figure {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .theme-migrations .obs-figrow > .obs-figure > :nth-last-child(2) {
+    margin-bottom: 1.25rem;
+  }
+
+  .theme-migrations .obs-figrow > .obs-figure > .obs-figure-foot {
+    margin-top: auto;
+  }
 }
 
 /* Trois indicateurs sur une ligne : colonnes égales au téléphone, à la suite dès que
