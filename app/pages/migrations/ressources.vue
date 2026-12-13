@@ -499,7 +499,7 @@ useHead({
                   consolidé, que le site lit tel quel.
                 </p>
                 <p>
-                  Aucune donnée n’est collectée automatiquement, et aucune ne vient des réseaux
+                  Aucun chiffre n’est collecté automatiquement, et aucun ne vient des réseaux
                   sociaux.
                 </p>
                 <p><a href="#documents" class="obs-link">Voir les documents utilisés</a></p>
@@ -535,8 +535,13 @@ useHead({
                 </p>
                 <p>
                   Les événements de la chronologie sont publiés avec leurs sources ; chaque chiffre
-                  y est dit confirmé, provisoire ou inconnu. Les portraits ne sont publiés qu’avec
-                  l’accord de la famille, après vérification de la situation de la personne.
+                  y est dit confirmé, provisoire ou inconnu.
+                </p>
+                <p>
+                  Les portraits ne sont publiés qu’avec l’accord de la famille. Ils reprennent des
+                  signalements rendus publics, avec un lien vers la publication d’origine. Quand la
+                  situation actuelle de la personne n’a pas été vérifiée, la fiche ne l’affirme pas
+                  : elle indique seulement le mois du signalement.
                 </p>
                 <p>Aucune relecture extérieure indépendante n’est en place à ce jour.</p>
               </div>

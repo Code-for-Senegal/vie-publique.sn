@@ -44,8 +44,10 @@ Six routes, **toutes** dans le layout `migrations` (même en-tête, même pied d
   étiquette « Brouillon ». En production, la fiche répond 404 et n'apparaît ni dans la
   chronologie, ni sur la carte.
 
-**Au 13/12/2026, les sept événements sont en `brouillon`** : la chronologie publique est vide
-tant que la rédaction ne les a pas passés en `publie` (puis `npm run migrations:evenements`).
+**Depuis le 13/12/2026, les sept événements sont en `publie`** (décision de la rédaction) :
+chronologie et fiches sont dans le build public. Quatre portent une photo du lieu, signalée
+« Photo d’illustration » sur la fiche **et** sur l'aperçu de la chronologie. Un nouvel
+événement entre en `brouillon`, puis passe en `publie` (`npm run migrations:evenements`).
 La fiche (`evenements/[slug].vue`) ne rend jamais une rubrique vide : récit, évolution du
 bilan, photos, vidéos (YouTube chargé au clic seulement), portraits liés (lien **établi** par
 `evenement_id` dans le lot de portraits, jamais déduit), articles du site (ils gardent leur
@@ -488,6 +490,7 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | `/migrations/actualites` non créée ; « Actualités » mène à `#actualites` | Brief V2.2 : route prévue pour une itération ultérieure |
 | 13/12/2026 | **V2.3** : textes explicatifs réduits, précisions déplacées vers la méthodologie ; filets fins à la place des séparateurs épais | Brief V2.3 : comprendre sur le tableau de bord, vérifier sur Ressources |
 | 13/12/2026 | Les sept événements repassent en `brouillon` ; brouillons visibles en développement seulement | Brief V2.3 : respecter le statut éditorial ; rien n'est publié sans validation |
+| 13/12/2026 | Les sept événements passent en `publie` ; mention « Photo d’illustration » ajoutée aux aperçus de la chronologie | Validation de la rédaction ; une photo du lieu ne doit jamais passer pour une photo du fait |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
 | 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données mais n'a pas pu être recontrôlé ; une année partielle ne se compare pas à une année entière |
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |

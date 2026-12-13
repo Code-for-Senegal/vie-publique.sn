@@ -123,15 +123,21 @@ const brief = (event: MigrationsEvent) =>
             </span>
           </p>
           <NuxtLink :to="eventLink(event.slug)" class="obs-tl-card group">
-            <span v-if="event.photo" class="obs-tl-thumb">
-              <img
-                :src="event.photo.src"
-                :alt="event.photo.illustration ? '' : event.photo.alt"
-                loading="lazy"
-                decoding="async"
-                width="480"
-                height="320"
-              />
+            <span v-if="event.photo" class="block min-w-0">
+              <span class="obs-tl-thumb">
+                <img
+                  :src="event.photo.src"
+                  :alt="event.photo.illustration ? '' : event.photo.alt"
+                  loading="lazy"
+                  decoding="async"
+                  width="480"
+                  height="320"
+                />
+              </span>
+              <!-- Une photo du lieu, et non du fait, le dit toujours -->
+              <span v-if="event.photo.illustration" class="obs-t3 mt-1 block text-[11px]">
+                Photo d’illustration
+              </span>
             </span>
             <span class="min-w-0">
               <span
