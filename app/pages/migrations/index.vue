@@ -2,10 +2,12 @@
 import { formatNumber } from '#shared/format';
 import { expandMonths, frontexRows, observationToRow } from '#shared/migrations';
 import {
+  MIGRATIONS_LEGACY_ANCHORS,
   MIGRATIONS_MAP_VIEWS,
+  MIGRATIONS_PATHS,
   MIGRATIONS_SECTIONS,
   type MigrationsMapView,
-  useMigrationsActiveSection,
+  useMigrationsPresenting,
 } from '~/config/migrations';
 import photosJson from '~/assets/data/migrations/photos.json';
 import type { BarRow } from '~/components/Migrations/BarRows.vue';
@@ -13,9 +15,16 @@ import type {
   MigrationsDataRow,
   MigrationsPhoto,
   MigrationsRelatedContent,
+  MigrationsRelatedItem,
   MigrationsValue,
 } from '~~/types/migrations';
 
+/**
+ * Tableau de bord de l'Observatoire des migrations : sept sections en défilement
+ * continu, centrées sur les données. La bibliothèque documentaire, le catalogue
+ * des sources, la méthodologie et le glossaire vivent sur `/migrations/ressources` ;
+ * l'annuaire des portraits sur `/migrations/visages`.
+ */
 // Layout propre à l'Observatoire ; page forcée en clair, même si le système est sombre.
 definePageMeta({ layout: 'migrations', colorMode: 'light' });
 
@@ -51,7 +60,8 @@ const consolidation = formatDate(`${model.dateConsolidation}T00:00:00Z`);
 // ─── Contenus éditoriaux : événements et portraits ───────────────────────────
 
 // Validés (fichiers versionnés) ou, en développement avec `?demo=1`, fictifs.
-const { events, portraits, attribution, demo } = await useMigrationsEditorial();
+// Portraits : une sélection de huit au plus — l'annuaire a sa propre page.
+const { events, portraits, demo } = await useMigrationsEditorial();
 
 /** Photographies éditoriales validées, par emplacement (`null` = rien n'est rendu). */
 const photos = photosJson.emplacements as Record<string, MigrationsPhoto | null>;
@@ -194,145 +204,51 @@ const openRoutePlace = (id: string) => {
 // ─── 06 · Actualités et chronologie ──────────────────────────────────────────
 
 // Directus en lecture seule. Un échec ne casse rien : le bloc est simplement omis.
-const { data: related, error: relatedError } = await useAsyncData<MigrationsRelatedContent | null>(
-  'migrations-ressources',
-  () => $fetch<MigrationsRelatedContent>('/api/migrations/ressources'),
-  { default: () => null },
+// Seuls les articles voyagent dans la page : les documents liés sont sur Ressources.
+const { data: articles, error: relatedError } = await useAsyncData<MigrationsRelatedItem[]>(
+  'migrations-articles',
+  () => $fetch<MigrationsRelatedContent>('/api/migrations/ressources').then((r) => r.articles),
+  { default: () => [] },
 );
 /** Trois articles illustrés en tête de rubrique ; les suivants en brèves. */
-const leadArticles = computed(() => related.value?.articles.slice(0, 3) ?? []);
-const briefArticles = computed(() => related.value?.articles.slice(3) ?? []);
+const leadArticles = computed(() => articles.value.slice(0, 3));
+const briefArticles = computed(() => articles.value.slice(3, 9));
 const chronoPlace = ref(queryValue('localite') ?? '');
 const chronoYear = ref(queryValue('annee-chrono') ?? '');
 
 // ─── 07 · Les visages du drame ───────────────────────────────────────────────
 
-const portraitSearch = ref('');
-const portraitYear = ref(queryValue('annee-visages') ?? '');
-// Ancien lien partagé `?fiche=<id>` (V2) : la fiche a désormais sa propre adresse.
-const legacyPortrait = portraits.find((p) => p.id === queryValue('fiche'));
-if (legacyPortrait) {
-  await navigateTo(useMigrationsPortraitLink()(legacyPortrait.slug), { redirectCode: 301 });
+// Ancien lien partagé `?fiche=<id>` (V2) : les portraits ont désormais leur page.
+if (queryValue('fiche')) {
+  await navigateTo(MIGRATIONS_PATHS.faces, { redirectCode: 301 });
 }
 
-// ─── 08 · Dossiers et documents — filtres LOCAUX année / organisme ───────────
+// ─── Section active, anciennes ancres, mode présentation ─────────────────────
 
-const reports = model.sources.filter((s) => s.urlDocument);
-/** Années couvertes par une publication : de la première à la dernière année citée. */
-const yearsOf = (text: string | null): string[] => {
-  const cited = ((text ?? '').match(/\b20\d{2}\b/g) ?? []).map(Number);
-  if (!cited.length) return [];
-  const first = Math.min(...cited);
-  return Array.from({ length: Math.max(...cited) - first + 1 }, (_, i) => String(first + i));
-};
-const yearSpan = (text: string | null) => {
-  const years = yearsOf(text);
-  return years.length > 1 ? `${years[0]}–${years.at(-1)}` : (years[0] ?? '');
-};
-// Le filtre ne propose que les années récentes ; une série longue reste trouvable par chacune.
-const reportYears = [...new Set(reports.flatMap((s) => yearsOf(s.periode)))]
-  .sort()
-  .reverse()
-  .slice(0, 4);
-const reportGroups = [...new Set(reports.map((s) => s.groupe))];
-const initialYear = queryValue('annee');
-const reportYear = ref(reportYears.includes(initialYear ?? '') ? initialYear! : '');
+const presenting = useMigrationsPresenting();
 
-// ─── 09 · Sources — filtre LOCAL par organisme (partagé avec les rapports) ───
-
-const groups = [...new Set(model.sources.map((s) => s.groupe))];
-const initialGroup = queryValue('organisme');
-const groupSelected = ref(groups.includes(initialGroup ?? '') ? initialGroup! : '');
-const sourcesShown = computed(() =>
-  groupSelected.value
-    ? model.sources.filter((s) => s.groupe === groupSelected.value)
-    : model.sources,
+useMigrationsSectionSpy(
+  MIGRATIONS_SECTIONS.map((s) => s.id),
+  // `/migrations#sources`, `#documents`, `#methodologie`, `#glossaire` (et l'ancien
+  // `#ressources`) : ces contenus sont désormais sur la page Ressources.
+  (id) => {
+    const target = MIGRATIONS_LEGACY_ANCHORS[id];
+    if (target) {
+      navigateTo({ path: MIGRATIONS_PATHS.resources, hash: `#${target}` }, { replace: true });
+    }
+  },
 );
-const reportCategories = [
-  ...new Set(reports.map((s) => s.categorie).filter((c): c is string => !!c)),
-];
-const reportCategory = ref('');
-const reportsShown = computed(() =>
-  reports.filter(
-    (s) =>
-      (!groupSelected.value || s.groupe === groupSelected.value) &&
-      (!reportYear.value || yearsOf(s.periode).includes(reportYear.value)) &&
-      (!reportCategory.value || s.categorie === reportCategory.value),
-  ),
-);
-/** Sigle court d'un organisme, pour la couverture typographique d'un rapport. */
-const coverOf = (group: string) =>
-  ({
-    'Ministère espagnol de l’Intérieur': 'Intérieur · Espagne',
-    'Caminando Fronteras': 'Caminando Fronteras',
-  })[group] ?? group;
-
-// ─── Section active (sommaire, en-tête) ──────────────────────────────────────
-
-const active = useMigrationsActiveSection();
 
 onMounted(() => {
-  const ids = MIGRATIONS_SECTIONS.map((s) => s.id);
-  // Section demandée par une ancre : elle reste active tant qu'on ne défile pas
-  // ailleurs — même si elle est trop courte pour atteindre le haut de la fenêtre.
-  let pinned: string | null = null;
-  let frame = 0;
-
-  /**
-   * Section active = la DERNIÈRE dont le haut a passé le repère de lecture
-   * (juste sous l'en-tête collant). C'est exactement la position où une ancre
-   * amène son titre : le fragment de l'URL et la rubrique allumée concordent.
-   * Lecture seule : aucune écriture dans l'URL ni dans l'historique.
-   */
-  const compute = () => {
-    frame = 0;
-    const line = 56 + 40;
-    let current = ids[0]!;
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el && el.getBoundingClientRect().top <= line) current = id;
-    }
-    if (pinned && pinned !== current) {
-      const rect = document.getElementById(pinned)?.getBoundingClientRect();
-      const atBottom =
-        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
-      // Fin de page : la section demandée est visible mais ne peut pas monter plus haut.
-      if (rect && atBottom && rect.top < window.innerHeight * 0.7 && rect.top > 0) current = pinned;
-      else pinned = null;
-    }
-    active.value = current;
-  };
-  const onScroll = () => {
-    if (!frame) frame = requestAnimationFrame(compute);
-  };
-  /** Ancre suivie (clic, lien partagé, retour arrière) : on s'aligne sur le fragment. */
-  const onHash = () => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
-    const section = document.getElementById(id)?.closest('.obs-section, .obs-hero');
-    pinned = section && ids.includes(section.id) ? section.id : null;
-    onScroll();
-  };
-
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
-  window.addEventListener('hashchange', onHash);
-  window.addEventListener('popstate', onHash);
-  onHash();
-
-  onBeforeUnmount(() => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('resize', onScroll);
-    window.removeEventListener('hashchange', onHash);
-    window.removeEventListener('popstate', onHash);
-  });
+  // « Mode présentation » demandé depuis une autre page de l'Observatoire.
+  if (queryValue('presentation') === '1') nextTick(() => (presenting.value = true));
 });
 
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
-const seoTitle = 'Observatoire des migrations | Sénégal et Afrique de l’Ouest – Vie Publique';
+const seoTitle = 'Migrations au Sénégal – Chiffres et statistiques | Observatoire des migrations';
 const seoDescription =
-  'Explorez les arrivées aux Canaries, les départs signalés au Sénégal et le bilan humain de la route atlantique. Consultez les données et leurs sources.';
+  'Arrivées aux Canaries, départs signalés au Sénégal, bilan humain de la route atlantique : les chiffres, leurs sources et leurs limites, mis à jour par Vie Publique Sénégal.';
 
 // Capturé en setup : `@nuxtjs/seo` ne déduit pas seul l'og:url de cette route.
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
@@ -342,7 +258,7 @@ const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-pub
 
 useSeoMeta({
   title: seoTitle,
-  ogUrl: `${siteUrl}/migrations`,
+  ogUrl: `${siteUrl}${MIGRATIONS_PATHS.dashboard}`,
   description: seoDescription,
   ogTitle: seoTitle,
   ogDescription: seoDescription,
@@ -352,7 +268,10 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 // Titre exact demandé : il porte déjà la marque, on neutralise le suffixe global.
-useHead({ titleTemplate: '%s' });
+useHead({
+  titleTemplate: '%s',
+  link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.dashboard}` }],
+});
 </script>
 
 <template>
@@ -540,7 +459,7 @@ useHead({ titleTemplate: '%s' });
     <!-- ══ Après l'ouverture : sommaire latéral collant + sections ══ -->
     <div class="obs-wrap lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-14">
       <aside class="hidden pt-16 lg:block">
-        <MigrationsSommaire />
+        <MigrationsSommaire :sections="MIGRATIONS_SECTIONS" />
       </aside>
 
       <div class="min-w-0 pb-16">
@@ -556,6 +475,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="arrivals.years.length"
               id="fig-arrivees-annuelles"
+              method="evolutions"
               :title="arrivalsTitle"
               subtitle="Personnes arrivées par la mer aux îles Canaries, années complètes"
               :periode="`${arrivals.years[0]!.year}–${arrivals.latest!.year}`"
@@ -584,6 +504,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="arrivals.partial"
               id="fig-arrivees-a-date"
+              method="evolutions"
               :title="partialTitle"
               subtitle="Comparaison à date égale : deux unités, deux échelles."
               :periode="`janv.–nov. ${arrivals.partial.persons.map((p) => p.year).join(' et ')}`"
@@ -624,6 +545,7 @@ useHead({ titleTemplate: '%s' });
               <MigrationsFigure
                 v-if="frontexLatest"
                 id="fig-frontex-courbe"
+                method="ecarts"
                 :title="`Détections mensuelles de ressortissants sénégalais, ${frontexLineYears.map((y) => y.year).join(', ')}`"
                 :subtitle="`La courbe ${frontexLatest.year} s’arrête à ${frontex.lastMonthLabel}, dernier mois publié ; ses valeurs sont révisables.`"
                 :periode="`janv. ${frontexLineYears[0]!.year} – ${frontex.lastMonthLabel}`"
@@ -643,6 +565,7 @@ useHead({ titleTemplate: '%s' });
 
               <MigrationsFigure
                 id="fig-frontex-matrice"
+                method="donnees-manquantes"
                 title="La saisonnalité, mois par mois"
                 :subtitle="
                   showHistory
@@ -740,6 +663,7 @@ useHead({ titleTemplate: '%s' });
 
             <MigrationsFigure
               id="fig-ecarts-senegalais"
+              method="ecarts"
               class="mt-6"
               title="Les deux mesures ne s’additionnent pas et ne se moyennent pas"
               subtitle="Le HCR reprend les données de Frontex pour les nationalités : ce n’est pas une confirmation indépendante."
@@ -797,6 +721,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="tollAnnual.length"
               id="fig-bilan-humain"
+              method="bilan-humain"
               title="La route atlantique concentre l’essentiel des victimes documentées"
               subtitle="Chaque barre part de zéro : route atlantique, puis autres routes vers l’Espagne, total au bout. Les périodes n’ont pas toutes la même durée."
               :periode="`${tollAnnual[0]!.year}–${tollAnnual.at(-1)!.year}`"
@@ -821,6 +746,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="tollPartial.length"
               id="fig-bilan-humain-partiel"
+              method="bilan-humain"
               :title="`À part : ${tollPartial.map((t) => t.label).join(', ')}`"
               subtitle="Cinq mois seulement : à ne pas comparer aux bilans ci-dessus. Même échelle."
               :periode="tollPartial.map((t) => t.periode).join(' ; ')"
@@ -884,6 +810,7 @@ useHead({ titleTemplate: '%s' });
             <!-- Personnes et embarcations -->
             <MigrationsFigure
               id="fig-departs-signales"
+              method="arrivees-departs"
               :title="`${formatNumber(departure.persons ?? 0)} personnes à bord de ${formatNumber(departure.boats ?? 0)} embarcations signalées en ${expandMonths(departure.periode).toLowerCase()}`"
               subtitle="Période choisie en foncé, les autres en clair"
               :periode="expandMonths(departure.periode)"
@@ -930,6 +857,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="nationalityBars.length"
               id="fig-nationalites"
+              method="nationalite"
               :title="`Nationalité des personnes observées au départ, ${expandMonths(departure.periode).toLowerCase()}`"
               subtitle="Part des personnes observées, de 0 à 100 %. « Non renseignée » en gris, en dernier."
               :periode="expandMonths(departure.periode)"
@@ -962,6 +890,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="sexAge.length"
               id="fig-hommes-femmes-enfants"
+              method="donnees-manquantes"
               title="Hommes, femmes et enfants parmi les personnes observées"
               subtitle="Chaque barre totalise 100 %. Les valeurs sont écrites sous la barre."
               :periode="
@@ -990,6 +919,7 @@ useHead({ titleTemplate: '%s' });
             <MigrationsFigure
               v-if="operations.arrested || operations.boats"
               id="fig-operations"
+              method="arrivees-departs"
               :title="`À part : opérations recensées par le CILMI en ${operations.year}`"
               subtitle="Ces opérations des autorités sénégalaises ne s’ajoutent pas aux départs signalés."
               :periode="operations.year"
@@ -1043,7 +973,7 @@ useHead({ titleTemplate: '%s' });
               v-model:selected="mapSelected"
               v-model:cumul="mapCumul"
               :events="events"
-              :portraits="portraits"
+              :portraits="portraits.linked"
             />
           </div>
         </MigrationsSection>
@@ -1128,7 +1058,7 @@ useHead({ titleTemplate: '%s' });
               v-model:year="chronoYear"
               class="mt-6"
               :events="events"
-              :portraits="portraits"
+              :portraits="portraits.linked"
               @locate="locateEvent"
             />
             <div v-else class="obs-emptybox mt-4">
@@ -1143,463 +1073,81 @@ useHead({ titleTemplate: '%s' });
           </div>
         </MigrationsSection>
 
-        <!-- ══ 07 · Les visages du drame ══ -->
+        <!-- ══ 07 · Les visages du drame : une sélection, l'annuaire a sa page ══ -->
         <MigrationsSection
           id="visages"
           numero="07"
           kicker="Portraits"
           title="Les visages du drame"
           lead="Des familles recherchent un proche dont elles sont sans nouvelles. Ces portraits retracent leur histoire et les dernières informations vérifiées."
-          :share-query="{ 'annee-visages': portraitYear }"
         >
-          <MigrationsPortraits
-            v-model:search="portraitSearch"
-            v-model:year="portraitYear"
-            :portraits="portraits"
-          />
+          <template v-if="portraits.selection.length">
+            <MigrationsPortraitGrid :portraits="portraits.selection" />
+            <p class="mt-10">
+              <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta is-primary">
+                Découvrir tous les portraits <span aria-hidden="true">&nbsp;→</span>
+              </MigrationsNavLink>
+            </p>
+          </template>
+          <!-- État vide : dit ce qui sera publié, sans rien simuler -->
+          <div v-else class="obs-portrait-empty">
+            <p class="obs-serif obs-t1 text-2xl leading-snug sm:text-[28px]">
+              Les premiers portraits sont en cours de vérification.
+            </p>
+            <p class="obs-t2 mt-4 max-w-xl text-[15px] leading-relaxed">
+              Chaque portrait est publié avec l’accord de la famille, après vérification de la
+              situation actuelle de la personne. Aucun n’est mis en ligne automatiquement.
+            </p>
+            <p class="mt-5 text-[15px]">
+              <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
+                En savoir plus sur cette rubrique
+              </MigrationsNavLink>
+            </p>
+          </div>
           <p class="obs-t3 mt-10 max-w-2xl text-[13px] leading-relaxed">
             <!-- Mention du journaliste partenaire : affichée seulement après son accord -->
-            <template v-if="attribution">
+            <template v-if="portraits.attribution">
               Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par
               le journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
             </template>
-            Cette galerie n’est ni un bilan, ni une liste complète : elle ne s’ajoute à aucun
-            décompte de cette page. Pour toute demande concernant un portrait :
-            <NuxtLink to="/contact" class="obs-link">demander une correction ou un retrait</NuxtLink
-            >.
+            Ces portraits ne sont ni un bilan, ni une liste complète : ils ne s’ajoutent à aucun
+            décompte de cette page.
           </p>
-        </MigrationsSection>
-
-        <!-- ══ 08 · Dossiers et documents ══ -->
-        <MigrationsSection
-          id="ressources"
-          numero="08"
-          kicker="Documents"
-          title="Dossiers et documents"
-          lead="Pour comprendre les chiffres, puis remonter aux publications d’origine."
-          :share-query="{ annee: reportYear, organisme: groupSelected }"
-        >
-          <!-- Dossiers : rédigés à partir des données de la page -->
-          <h3 class="obs-block-title">Dossiers</h3>
-          <div class="obs-rule mt-4 max-w-3xl border-t">
-            <details class="obs-rule obs-dossier border-b">
-              <summary>Arriver aux Canaries et partir du Sénégal, quelle différence ?</summary>
-              <div class="obs-dossier-body">
-                <p v-if="arrivals.latest">
-                  Les deux chiffres ne comptent pas les mêmes personnes. Les arrivées sont
-                  enregistrées à terre par le ministère espagnol de l’Intérieur :
-                  {{ formatNumber(arrivals.latest.value) }} personnes en {{ arrivals.latest.year }},
-                  toutes nationalités et tous pays de départ confondus.
-                </p>
-                <p
-                  v-if="
-                    lastDeparture && lastDeparture.persons !== null && lastDeparture.boats !== null
-                  "
-                >
-                  Les départs, eux, sont des signalements. Les points focaux de l’OIM sur le
-                  littoral sénégalais ont signalé
-                  {{ formatNumber(lastDeparture.persons) }} personnes à bord de
-                  {{ formatNumber(lastDeparture.boats) }} embarcations en
-                  {{ expandMonths(lastDeparture.periode).toLowerCase() }}. Cette observation est
-                  partielle : elle ne donne pas le total des départs.
-                </p>
-                <p v-if="lastDeparture?.nationalities.length">
-                  Une embarcation partie du Sénégal ne transporte pas que des Sénégalais. Sur la
-                  même période, la répartition observée au départ était :
-                  {{
-                    lastDeparture.nationalities
-                      .map((n) => `${n.label.toLowerCase()} ${n.value} %`)
-                      .join(', ')
-                  }}.
-                  <template v-if="embarkation">
-                    À l’inverse, le Sénégal n’est qu’un des pays d’embarquement cités par l’OIM sur
-                    cette route : {{ embarkation.countries.join(', ') }}.
-                  </template>
-                </p>
-                <p>
-                  C’est pourquoi l’Observatoire ne soustrait jamais les départs des arrivées, et ne
-                  déduit pas le nombre de Sénégalais arrivés du nombre de départs signalés.
-                </p>
-                <p>
-                  <a href="#arrivees" class="obs-link">Voir les arrivées</a> ·
-                  <a href="#profils" class="obs-link">Voir les départs observés</a>
-                </p>
-              </div>
-            </details>
-
-            <details class="obs-rule obs-dossier border-b">
-              <summary>Comment les disparitions sont-elles documentées ?</summary>
-              <div class="obs-dossier-body">
-                <p>
-                  Aucune statistique officielle ne compte les personnes qui ne sont jamais arrivées.
-                  Le bilan présenté ici vient de Caminando Fronteras, un collectif qui recense les
-                  personnes mortes ou disparues sur les routes vers l’Espagne, notamment à partir
-                  des alertes reçues et des familles.
-                </p>
-                <p v-if="latestToll?.atlantic && latestToll.total">
-                  Pour la période allant {{ latestToll.label }}, le collectif documente
-                  {{ formatNumber(latestToll.atlantic.value) }} victimes sur la route atlantique
-                  vers les Canaries, sur {{ formatNumber(latestToll.total.value) }} pour l’ensemble
-                  des routes vers l’Espagne.
-                </p>
-                <p>
-                  Ses publications réunissent décès et disparitions, et ne couvrent pas toutes la
-                  même durée : les bilans ne se comparent donc pas terme à terme.
-                </p>
-                <p><a href="#bilan-humain" class="obs-link">Voir le bilan humain</a></p>
-              </div>
-            </details>
-          </div>
-
-          <!-- Récits de terrain -->
-          <h3 class="obs-block-title mt-12">Récits de terrain</h3>
-          <p class="obs-t2 mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Aucun récit de terrain n’est encore publié dans l’Observatoire. Ils apparaîtront ici,
-            séparés des articles et des rapports.
-          </p>
-
-          <!-- Documents publics de Vie-Publique.sn (Directus) : omis s'ils sont indisponibles -->
-          <template v-if="related?.documents.length">
-            <h3 class="obs-block-title mt-12">Documents publics sur Vie-Publique.sn</h3>
-            <ul class="obs-rule mt-4 max-w-3xl border-t">
-              <li v-for="item in related.documents" :key="item.id" class="obs-rule border-b">
-                <NuxtLink :to="item.to" class="group block py-3.5">
-                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
-                    {{ item.title }}
-                  </span>
-                  <span class="obs-t3 mt-0.5 block text-xs">
-                    {{ item.kind
-                    }}<template v-if="item.date"> · {{ formatDate(item.date) }}</template>
-                  </span>
-                </NuxtLink>
-              </li>
-            </ul>
-          </template>
-
-          <!-- Rapports : publications officielles d'origine, filtrables -->
-          <h3 class="obs-block-title mt-12">Rapports et publications d’origine</h3>
-          <div class="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3">
-            <div
-              class="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Filtrer par année"
-            >
-              <span class="obs-t3 mr-1 text-sm">Année</span>
-              <button
-                type="button"
-                class="obs-chip is-small"
-                :class="{ 'is-on': !reportYear }"
-                :aria-pressed="!reportYear"
-                @click="reportYear = ''"
-              >
-                Toutes
-              </button>
-              <button
-                v-for="y in reportYears"
-                :key="y"
-                type="button"
-                class="obs-chip is-small"
-                :class="{ 'is-on': reportYear === y }"
-                :aria-pressed="reportYear === y"
-                @click="reportYear = y"
-              >
-                {{ y }}
-              </button>
-            </div>
-            <div
-              class="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Filtrer les rapports par organisme"
-            >
-              <span class="obs-t3 mr-1 text-sm">Organisme</span>
-              <button
-                type="button"
-                class="obs-chip is-small"
-                :class="{ 'is-on': !groupSelected }"
-                :aria-pressed="!groupSelected"
-                @click="groupSelected = ''"
-              >
-                Tous
-              </button>
-              <button
-                v-for="group in reportGroups"
-                :key="group"
-                type="button"
-                class="obs-chip is-small"
-                :class="{ 'is-on': group === groupSelected }"
-                :aria-pressed="group === groupSelected"
-                @click="groupSelected = group"
-              >
-                {{ group }}
-              </button>
-            </div>
-          </div>
-          <div
-            v-if="reportCategories.length > 1"
-            class="mt-3 flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Filtrer les rapports par catégorie"
-          >
-            <span class="obs-t3 mr-1 text-sm">Catégorie</span>
-            <button
-              type="button"
-              class="obs-chip is-small"
-              :class="{ 'is-on': !reportCategory }"
-              :aria-pressed="!reportCategory"
-              @click="reportCategory = ''"
-            >
-              Toutes
-            </button>
-            <button
-              v-for="category in reportCategories"
-              :key="category"
-              type="button"
-              class="obs-chip is-small"
-              :class="{ 'is-on': category === reportCategory }"
-              :aria-pressed="category === reportCategory"
-              @click="reportCategory = category"
-            >
-              {{ category }}
-            </button>
-          </div>
-          <p class="sr-only" aria-live="polite">
-            {{ reportsShown.length }} rapport{{ reportsShown.length > 1 ? 's' : '' }} affiché{{
-              reportsShown.length > 1 ? 's' : ''
-            }}
-          </p>
-
-          <ul v-if="reportsShown.length" class="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-            <li v-for="source in reportsShown" :key="source.id" class="flex items-start gap-4">
-              <!-- Couverture réelle si le document a été récupéré ; sinon cartouche typographique -->
-              <img
-                v-if="source.couverture"
-                :src="source.couverture"
-                :alt="`Couverture : ${source.publication}, ${source.organisme}`"
-                loading="lazy"
-                decoding="async"
-                width="88"
-                height="118"
-                class="obs-cover-img"
-              />
-              <span v-else class="obs-cover" aria-hidden="true">
-                <span class="obs-cover-org">{{ coverOf(source.groupe) }}</span>
-                <span class="obs-cover-year obs-num">{{ yearSpan(source.periode) }}</span>
-              </span>
-              <div class="min-w-0">
-                <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
-                  {{ source.organisme }}
-                </p>
-                <p class="obs-t1 mt-1 text-[15px] font-medium leading-snug">
-                  {{ source.publication }}
-                </p>
-                <p class="obs-t2 mt-1 text-sm">
-                  <template v-if="source.nature">{{ source.nature }}</template>
-                  <template v-if="source.categorie">
-                    <span class="obs-t3"> · {{ source.categorie }}</span>
-                  </template>
-                </p>
-                <p v-if="source.periode || source.langue" class="obs-t3 mt-0.5 text-xs">
-                  {{
-                    [source.periode, source.langue ? `en ${source.langue}` : null]
-                      .filter(Boolean)
-                      .join(' · ')
-                  }}
-                </p>
-                <p class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                  <!-- « Consulter » seulement pour un document que nous avons effectivement ouvert -->
-                  <a
-                    v-if="source.recupere"
-                    :href="source.urlDocument!"
-                    target="_blank"
-                    rel="noopener"
-                    class="obs-doc-button"
-                  >
-                    {{
-                      /\.pdf($|\?)/i.test(source.urlDocument!) ? 'Consulter le PDF' : 'Consulter'
-                    }}
-                    <span class="sr-only">
-                      : {{ source.publication }}, {{ source.organisme }} (nouvel onglet)
-                    </span>
-                  </a>
-                  <a :href="source.url" target="_blank" rel="noopener" class="obs-link">
-                    Page d’origine<span class="sr-only">
-                      : {{ source.publication }}, {{ source.organisme }} (nouvel onglet)</span
-                    >
-                  </a>
-                </p>
-                <p v-if="!source.recupere" class="obs-t3 mt-1.5 text-xs leading-relaxed">
-                  Document consulté sur le site de l’éditeur ; aucune copie n’a pu être contrôlée
-                  par nos soins.
-                </p>
-              </div>
-            </li>
-          </ul>
-          <p v-else class="obs-t2 mt-6 text-[15px]">
-            Aucun rapport ne correspond à ces filtres.
-            <button
-              type="button"
-              class="obs-link"
-              @click="
-                reportYear = '';
-                groupSelected = '';
-                reportCategory = '';
-              "
-            >
-              Tout afficher
-            </button>
-          </p>
-          <p class="obs-t3 mt-8 max-w-2xl text-xs leading-relaxed">
-            Les documents restent hébergés par leurs éditeurs : le bouton ouvre le fichier
-            d’origine, que le navigateur permet d’enregistrer. Les couvertures reproduisent la
-            première page des publications, © leurs éditeurs.
-          </p>
-        </MigrationsSection>
-
-        <!-- ══ 09 · Sources et méthode ══ -->
-        <MigrationsSection
-          id="sources"
-          numero="09"
-          kicker="Sources et méthode"
-          title="D’où viennent les chiffres"
-          :lead="`Chaque chiffre vient d’une publication identifiée. Données consolidées le ${consolidation}.`"
-          :share-query="{ organisme: groupSelected }"
-        >
-          <ul class="obs-reserves max-w-3xl">
-            <li>
-              <strong
-                >Arrivées, départs et victimes ne se rapportent pas les uns aux autres :</strong
-              >
-              trois sources, trois périmètres. Aucun taux, aucune addition.
-            </li>
-            <li>
-              <strong>Une année complète ne se compare pas à un cumul partiel.</strong> Les chiffres
-              de l’année en cours sont provisoires.
-            </li>
-            <li>
-              <strong>Un zéro n’est pas une donnée absente.</strong> Ce qui n’est pas publié est
-              signalé comme tel, jamais estimé.
-            </li>
-          </ul>
-
-          <details class="obs-rule obs-dossier mt-8 max-w-3xl border-y">
-            <summary>La méthode, série par série</summary>
-            <dl class="obs-method pb-4">
-              <div>
-                <dt>Arrivées</dt>
-                <dd>Bilans du ministère espagnol de l’Intérieur, en années civiles.</dd>
-              </div>
-              <div>
-                <dt>Départs et profils</dt>
-                <dd>
-                  Observations des points focaux de l’OIM (outil <MigrationsSigle s="DAMT" />) ;
-                  départs empêchés exclus.
-                </dd>
-              </div>
-              <div>
-                <dt>Bilan humain</dt>
-                <dd>
-                  Recensement de Caminando Fronteras, distinct des statistiques officielles ; décès
-                  et disparitions réunis.
-                </dd>
-              </div>
-              <div>
-                <dt>Ressortissants sénégalais</dt>
-                <dd>
-                  CILMI (personnes) et Frontex (détections, non dédoublonnées), présentés côte à
-                  côte.
-                </dd>
-              </div>
-              <div>
-                <dt>Opérations au Sénégal</dt>
-                <dd>Compteurs du site du CILMI ; rapport complet non encore obtenu.</dd>
-              </div>
-              <div>
-                <dt>Lieux de départ</dt>
-                <dd>
-                  Cartes des bulletins de l’OIM ; un lieu n’est placé que si sa position est
-                  attestée.
-                </dd>
-              </div>
-            </dl>
-          </details>
-
-          <h3 class="obs-block-title mt-12">Répertoire des sources</h3>
-          <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrer par organisme">
-            <button
-              type="button"
-              class="obs-chip is-small"
-              :class="{ 'is-on': !groupSelected }"
-              :aria-pressed="!groupSelected"
-              @click="groupSelected = ''"
-            >
-              Tous
-            </button>
-            <button
-              v-for="group in groups"
-              :key="group"
-              type="button"
-              class="obs-chip is-small"
-              :class="{ 'is-on': group === groupSelected }"
-              :aria-pressed="group === groupSelected"
-              @click="groupSelected = group"
-            >
-              {{ group }}
-            </button>
-          </div>
-          <p id="sources-compte" class="obs-t3 mt-3 text-sm" aria-live="polite">
-            {{ sourcesShown.length }} source{{ sourcesShown.length > 1 ? 's' : '' }} affichée{{
-              sourcesShown.length > 1 ? 's' : ''
-            }}
-          </p>
-
-          <ul class="obs-rule mt-3 max-w-3xl border-t">
-            <li
-              v-for="source in sourcesShown"
-              :key="source.id"
-              class="obs-rule flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b py-3"
-            >
-              <p class="min-w-0">
-                <span class="obs-t1 text-[15px] font-medium">{{ source.publication }}</span>
-                <span class="obs-t3 block text-sm">
-                  {{ source.organisme
-                  }}<template v-if="source.periode"> · {{ source.periode }}</template>
-                </span>
-              </p>
-              <p class="flex shrink-0 gap-x-4 text-sm">
-                <a :href="source.url" target="_blank" rel="noopener" class="obs-link">
-                  Page d’origine<span class="sr-only">
-                    — {{ source.publication }} (nouvel onglet)</span
-                  >
-                </a>
-                <a
-                  v-if="source.urlDocument"
-                  :href="source.urlDocument"
-                  target="_blank"
-                  rel="noopener"
-                  class="obs-link"
-                >
-                  Document<span class="sr-only"> — {{ source.publication }} (nouvel onglet)</span>
-                </a>
-              </p>
-            </li>
-          </ul>
-
-          <details class="obs-rule obs-dossier mt-8 max-w-3xl border-y">
-            <summary>Sigles</summary>
-            <dl class="pb-4">
-              <div
-                v-for="sigle in snapshot.sigles"
-                :key="sigle.sigle"
-                class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 py-1.5 text-sm"
-              >
-                <dt class="obs-t1 font-semibold">{{ sigle.sigle }}</dt>
-                <dd class="obs-t2">{{ sigle.definition }}</dd>
-              </div>
-            </dl>
-          </details>
         </MigrationsSection>
       </div>
     </div>
+
+    <!-- ══ Fin de page : d'où viennent ces données ? (sans numéro, hors sommaire) ══ -->
+    <aside class="obs-origin" aria-labelledby="origine-titre">
+      <div class="obs-wrap obs-origin-inner">
+        <div class="min-w-0">
+          <h2 id="origine-titre" class="obs-serif obs-t1 text-[26px] leading-tight sm:text-[30px]">
+            D’où viennent ces données ?
+          </h2>
+          <p class="obs-t2 mt-4 max-w-2xl text-[15px] leading-relaxed sm:text-base">
+            L’Observatoire croise les données du ministère espagnol de l’Intérieur, du Comité
+            interministériel de lutte contre la migration irrégulière (<MigrationsSigle
+              s="CILMI"
+            />, Sénégal), de l’Organisation internationale pour les migrations (<MigrationsSigle
+              s="OIM"
+            />), de <MigrationsSigle s="Frontex" /> et du collectif Caminando Fronteras.
+          </p>
+          <p class="obs-t2 mt-3 max-w-2xl text-[15px] leading-relaxed sm:text-base">
+            Les méthodes de recensement et les périodes couvertes varient selon les organismes.
+            Certaines données restent partielles.
+          </p>
+          <p class="obs-t3 mt-3 text-[13px]">Données consolidées le {{ consolidation }}.</p>
+        </div>
+        <p class="obs-origin-actions">
+          <MigrationsNavLink :path="MIGRATIONS_PATHS.resources" class="obs-cta is-primary">
+            Consulter les sources et la méthodologie <span aria-hidden="true">&nbsp;→</span>
+          </MigrationsNavLink>
+          <MigrationsNavLink :path="MIGRATIONS_PATHS.resources" hash="documents" class="obs-link">
+            Télécharger les rapports
+          </MigrationsNavLink>
+        </p>
+      </div>
+    </aside>
 
     <!-- Mode présentation : une figure à la fois (la page continue reste intacte) -->
     <MigrationsPresenter />
@@ -1741,31 +1289,6 @@ useHead({ titleTemplate: '%s' });
   }
 }
 
-.theme-migrations .obs-cta {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.7rem 1.15rem;
-  border: 1px solid var(--obs-ink-3);
-  border-radius: 999px;
-  color: var(--obs-ink);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.theme-migrations .obs-cta:hover {
-  border-color: var(--obs-ink);
-}
-
-.theme-migrations .obs-cta.is-primary {
-  border-color: var(--obs-accent);
-  background: var(--obs-accent);
-  color: var(--obs-on-accent);
-}
-
-.theme-migrations .obs-cta.is-primary:hover {
-  background: #7be3d2;
-}
-
 /* Chiffres clés : sélecteur de période, puis trois indicateurs */
 .theme-migrations .obs-hero-period {
   display: flex;
@@ -1835,13 +1358,6 @@ useHead({ titleTemplate: '%s' });
 }
 
 /* ── Sections ── */
-.theme-migrations .obs-lead {
-  max-width: 42rem;
-  color: var(--obs-ink-2);
-  font-size: 1.0625rem;
-  line-height: 1.6;
-}
-
 .theme-migrations .obs-block {
   padding-top: 1.25rem;
   border-top: 2px solid var(--obs-ink);
@@ -1862,11 +1378,6 @@ useHead({ titleTemplate: '%s' });
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-.theme-migrations .obs-empty {
-  color: var(--obs-ink-3);
-  font-size: 0.9375rem;
 }
 
 /* Avertissement : filet + texte, lisible sans la couleur */
@@ -1916,113 +1427,44 @@ useHead({ titleTemplate: '%s' });
   border-bottom: 1px solid var(--obs-rule);
 }
 
-/* ── Documents ── */
-.theme-migrations .obs-cover {
-  display: flex;
-  width: 5.25rem;
-  height: 6.75rem;
-  flex-direction: column;
-  flex-shrink: 0;
-  justify-content: space-between;
-  padding: 0.5rem;
-  background: var(--obs-navy);
-  color: #fff;
+/* ── Les visages du drame : état vide ── */
+.theme-migrations .obs-portrait-empty {
+  max-width: 44rem;
+  padding: 2rem 0 0.5rem;
+  border-top: 2px solid var(--obs-ink);
 }
 
-.theme-migrations .obs-cover-img {
-  width: 5.5rem;
-  height: auto;
-  flex: none;
-  border: 1px solid var(--obs-rule);
-}
-
-.theme-migrations .obs-doc-button {
-  display: inline-flex;
-  min-height: 2.25rem;
-  align-items: center;
-  padding: 0.35rem 0.9rem;
-  border: 1px solid var(--obs-accent);
-  border-radius: 999px;
-  color: var(--obs-accent);
-  font-weight: 600;
-}
-
-.theme-migrations .obs-doc-button:hover {
-  background: var(--obs-accent);
-  color: var(--obs-on-accent);
-}
-
-.theme-migrations .obs-cover-org {
-  font-size: 0.625rem;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
-}
-
-.theme-migrations .obs-cover-year {
-  color: var(--obs-sand);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-
-.theme-migrations .obs-dossier summary {
-  padding: 1rem 0;
-  color: var(--obs-ink);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.theme-migrations .obs-dossier-body {
-  max-width: 42rem;
-  padding-bottom: 1.5rem;
-  color: var(--obs-ink-2);
-  line-height: 1.65;
-}
-
-.theme-migrations .obs-dossier-body p + p {
-  margin-top: 0.875rem;
-}
-
-/* ── Sources ── */
-.theme-migrations .obs-reserves > li {
-  padding: 0.7rem 0 0.7rem 1rem;
-  border-left: 2px solid var(--obs-accent);
-  color: var(--obs-ink-2);
-  font-size: 0.9375rem;
-  line-height: 1.55;
-}
-
-.theme-migrations .obs-reserves > li + li {
-  margin-top: 0.5rem;
-}
-
-.theme-migrations .obs-reserves strong {
-  color: var(--obs-ink);
-  font-weight: 600;
-}
-
-.theme-migrations .obs-method > div {
-  display: grid;
-  gap: 0.15rem 1.5rem;
-  padding: 0.6rem 0;
+/* ── Fin de page : d'où viennent ces données ? ── */
+.theme-migrations .obs-origin {
   border-top: 1px solid var(--obs-rule);
+  background: var(--obs-surface-2);
+}
+
+.theme-migrations .obs-origin-inner {
+  display: grid;
+  gap: 1.75rem;
+  padding-block: 2.75rem;
+}
+
+.theme-migrations .obs-origin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
   font-size: 0.9375rem;
-  line-height: 1.55;
 }
 
-.theme-migrations .obs-method dt {
-  color: var(--obs-ink);
-  font-weight: 600;
-}
+@media (min-width: 1024px) {
+  .theme-migrations .obs-origin-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 3rem;
+    padding-block: 3.5rem;
+  }
 
-.theme-migrations .obs-method dd {
-  color: var(--obs-ink-2);
-}
-
-@media (min-width: 640px) {
-  .theme-migrations .obs-method > div {
-    grid-template-columns: 12rem minmax(0, 1fr);
+  .theme-migrations .obs-origin-actions {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

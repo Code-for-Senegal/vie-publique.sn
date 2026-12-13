@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Sigle avec sa définition : au survol, au clic (ou au toucher) et au clavier.
- * La définition est aussi lue par les lecteurs d'écran. Glossaire complet en
- * section Sources.
+ * La définition est aussi lue par les lecteurs d'écran. Glossaire complet :
+ * /migrations/ressources#glossaire.
  */
 const props = defineProps<{ s: string }>();
 const { snapshot } = useMigrationsData();

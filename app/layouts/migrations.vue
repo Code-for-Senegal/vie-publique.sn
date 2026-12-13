@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import {
-  MIGRATIONS_MAIN_NAV,
+  MIGRATIONS_EXPLORE,
+  MIGRATIONS_INDEXABLE,
+  MIGRATIONS_PATHS,
+  MIGRATIONS_RESOURCE_SECTIONS,
   MIGRATIONS_SECTIONS,
   useMigrationsActiveSection,
   useMigrationsPresenting,
 } from '~/config/migrations';
 
 /**
- * Layout AUTONOME de l'Observatoire des migrations (`/migrations`).
+ * Layout AUTONOME de l'Observatoire des migrations (`/migrations/**`).
  *
  * N'hérite ni de l'en-tête, ni du pied de page, ni de la navigation mobile du
- * site. Une seule page longue : l'en-tête compact reste collé en haut et mène
- * aux sections de la page (ancres natives). Sur téléphone, il devient l'unique
- * barre : section en cours + « Sommaire ». Le sommaire latéral, lui, vit dans la
- * page (il ne commence qu'après l'ouverture pleine largeur).
+ * site. Trois pages générales partagent cet habillage : le tableau de bord
+ * (`/migrations`), « Sources et méthodologie » (`/migrations/ressources`) et
+ * l'annuaire des portraits (`/migrations/visages`, + une fiche par portrait).
+ *
+ * En-tête compact collé en haut : Tableau de bord · Explorer (menu des sections
+ * de données) · Actualités · Les visages du drame · Ressources · Mode
+ * présentation · Vie-Publique.sn. Chaque entrée fonctionne depuis toutes les
+ * pages : ancre native sur la page en cours, lien interne ailleurs
+ * (`MigrationsNavLink`). Sur téléphone, une seule barre : rubrique en cours +
+ * « Menu » (sommaire de la page, puis les autres pages).
  *
  * Thème : classe `theme-migrations` posée sur <html>. Identité bleu océan + blanc :
  * toutes les couleurs sont des variables CSS (bas de ce fichier). Un bloc sombre
@@ -22,17 +31,82 @@ import {
  * Doc : docs/modules/migrations/observatoire-migrations.md.
  */
 const route = useRoute();
-/** Sur une fiche (/migrations/visages/…), les ancres ramènent à la page principale. */
-const onIndex = computed(() => route.path.replace(/\/$/, '') === '/migrations');
-const anchor = (id: string) => (onIndex.value ? `#${id}` : `/migrations#${id}`);
+const path = computed(() => route.path.replace(/\/$/, ''));
+const onDashboard = computed(() => path.value === MIGRATIONS_PATHS.dashboard);
+const onResources = computed(() => path.value === MIGRATIONS_PATHS.resources);
+const onFaces = computed(() => path.value.startsWith(MIGRATIONS_PATHS.faces));
+/** Fiche nominative d'un portrait : jamais référencée. */
+const onSheet = computed(() => path.value.startsWith(`${MIGRATIONS_PATHS.faces}/`));
+
 const active = useMigrationsActiveSection();
 const presenting = useMigrationsPresenting();
-const activeId = computed(() => (onIndex.value ? active.value : 'visages'));
-const activeSection = computed(
-  () => MIGRATIONS_SECTIONS.find((s) => s.id === activeId.value) ?? MIGRATIONS_SECTIONS[0]!,
-);
 
-// ─── Sommaire mobile ───
+/** Sommaire de la page en cours (aucun sur l'annuaire et les fiches). */
+const pageSections = computed(() =>
+  onDashboard.value ? MIGRATIONS_SECTIONS : onResources.value ? MIGRATIONS_RESOURCE_SECTIONS : [],
+);
+/** Section du tableau de bord en cours de lecture ; `null` ailleurs. */
+const dashboardSection = computed(() => (onDashboard.value ? active.value : null));
+const exploreIds = MIGRATIONS_EXPLORE.map((entry) => entry.id);
+
+/** Entrées de l'en-tête et leur état. « Explorer » est un menu, traité à part. */
+const isActive = computed(() => ({
+  dashboard: dashboardSection.value === 'vue-ensemble',
+  explore: !!dashboardSection.value && exploreIds.includes(dashboardSection.value),
+  news: dashboardSection.value === 'actualites',
+  faces: dashboardSection.value === 'visages' || onFaces.value,
+  resources: onResources.value,
+}));
+
+/** Rubrique affichée dans la barre du téléphone. */
+const mobileTitle = computed(() => {
+  if (onFaces.value) return 'Les visages du drame';
+  return (
+    pageSections.value.find((s) => s.id === active.value)?.label ??
+    pageSections.value[0]?.label ??
+    'Observatoire des migrations'
+  );
+});
+
+/** Autres destinations, sous le sommaire du menu mobile. */
+const mobileEntries = computed(() => {
+  const { dashboard, faces, resources } = MIGRATIONS_PATHS;
+  if (onDashboard.value) {
+    return [
+      { label: 'Tous les portraits', path: faces, current: false },
+      { label: 'Sources et méthodologie', path: resources, current: false },
+    ];
+  }
+  return [
+    { label: 'Tableau de bord', path: dashboard, current: false },
+    ...MIGRATIONS_EXPLORE.map((e) => ({ label: e.label, path: dashboard, hash: e.id, sub: true })),
+    { label: 'Actualités et chronologie', path: dashboard, hash: 'actualites', current: false },
+    { label: 'Les visages du drame', path: faces, current: path.value === faces },
+    { label: 'Sources et méthodologie', path: resources, current: onResources.value },
+  ] as { label: string; path: string; hash?: string; sub?: boolean; current?: boolean }[];
+});
+
+// ─── Menu « Explorer » (ordinateur) ───
+// Bouton à bascule + liste de liens : Échap ferme et rend le focus au bouton ;
+// un clic ou un focus hors du menu le ferme.
+const exploreOpen = ref(false);
+const exploreRoot = ref<HTMLElement | null>(null);
+const exploreButton = ref<HTMLButtonElement | null>(null);
+const closeExplore = (restoreFocus = false) => {
+  exploreOpen.value = false;
+  if (restoreFocus) exploreButton.value?.focus();
+};
+const onExploreFocusOut = (event: FocusEvent) => {
+  const next = event.relatedTarget as Node | null;
+  if (next && !exploreRoot.value?.contains(next)) exploreOpen.value = false;
+};
+const onDocumentClick = (event: MouseEvent) => {
+  if (exploreOpen.value && !exploreRoot.value?.contains(event.target as Node)) closeExplore();
+};
+onMounted(() => document.addEventListener('click', onDocumentClick));
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
+
+// ─── Menu mobile ───
 const menuOpen = ref(false);
 const menuButton = ref<HTMLButtonElement | null>(null);
 
@@ -42,27 +116,45 @@ const closeMenu = (restoreFocus = false) => {
 };
 
 /**
- * Choix d'une rubrique : on ferme le menu et on laisse le navigateur suivre
- * l'ancre (défilement natif), puis on porte le focus sur le titre de la section
- * pour que la lecture au clavier ou au lecteur d'écran reprenne là.
+ * Choix d'une section de la page : on ferme le menu et on laisse le navigateur
+ * suivre l'ancre (défilement natif), puis on porte le focus sur le titre de la
+ * section pour que la lecture au clavier ou au lecteur d'écran reprenne là.
  */
 const onPick = (id: string) => {
   menuOpen.value = false;
-  if (!onIndex.value) return;
   requestAnimationFrame(() => {
     document.getElementById(`${id}-titre`)?.focus({ preventScroll: true });
   });
 };
 
+// Changement de page : tout menu ouvert se referme.
+watch(
+  () => route.fullPath,
+  () => {
+    menuOpen.value = false;
+    exploreOpen.value = false;
+  },
+);
+
 const currentYear = new Date().getFullYear();
 
 useHead({
   htmlAttrs: { class: 'theme-migrations' },
-  // ⚠️ Page en TEST : noindex posé ici pour qu'aucune page de la section ne puisse
-  // l'oublier, et section hors sitemap (`sitemap.exclude`, nuxt.config.ts). Pas de
-  // Disallow robots.txt : le crawler doit pouvoir lire ce noindex. À lever à la
-  // publication (liste dans la doc du module).
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+  // ⚠️ Section en TEST : `noindex` posé ici pour qu'aucune page ne puisse l'oublier,
+  // et section hors sitemap (`sitemap.exclude`, nuxt.config.ts). Pas de Disallow
+  // robots.txt : le crawler doit pouvoir lire ce noindex. Au lancement, passer
+  // `MIGRATIONS_INDEXABLE` à `true` : les pages générales deviennent indexables,
+  // les fiches nominatives restent en `noindex` (liste de contrôle dans la doc).
+  meta: computed(() =>
+    MIGRATIONS_INDEXABLE && !onSheet.value
+      ? []
+      : [
+          {
+            name: 'robots',
+            content: MIGRATIONS_INDEXABLE ? 'noindex, follow' : 'noindex, nofollow',
+          },
+        ],
+  ),
 });
 </script>
 
@@ -75,59 +167,139 @@ useHead({
       Aller au contenu
     </a>
 
-    <!-- En-tête compact, collé en haut : identité à gauche, sections, lien discret à droite -->
+    <!-- En-tête compact, collé en haut : identité à gauche, navigation, liens discrets à droite -->
     <header class="obs-header obs-dark sticky top-0 z-40">
       <div class="obs-wrap flex h-14 items-center gap-3 sm:gap-6">
-        <NuxtLink
-          to="/migrations"
-          class="obs-brand flex min-w-0 shrink-0 items-center gap-2.5 text-[15px]"
-          aria-label="Observatoire des migrations, accueil"
+        <MigrationsNavLink
+          :path="MIGRATIONS_PATHS.dashboard"
+          :hash="onDashboard ? 'vue-ensemble' : undefined"
+          class="obs-brand flex h-full min-w-0 shrink-0 items-center gap-2.5 text-[15px]"
+          aria-label="Observatoire des migrations, tableau de bord"
         >
           <MigrationsLogo />
           <span class="truncate max-[399px]:sr-only">
             <span class="font-semibold">Observatoire</span>
             <span class="hidden sm:inline lg:hidden xl:inline"> des migrations</span>
           </span>
-        </NuxtLink>
+        </MigrationsNavLink>
 
         <!-- Ordinateur : entrées principales -->
-        <nav aria-label="Sections principales" class="hidden min-w-0 flex-1 lg:block">
+        <nav aria-label="Navigation de l’Observatoire" class="hidden min-w-0 flex-1 lg:block">
           <ul class="flex items-center justify-center gap-1">
-            <li v-for="entry in MIGRATIONS_MAIN_NAV" :key="entry.to">
-              <a
-                :href="anchor(entry.to)"
+            <li>
+              <MigrationsNavLink
+                :path="MIGRATIONS_PATHS.dashboard"
+                :hash="onDashboard ? 'vue-ensemble' : undefined"
                 class="obs-mainlink"
-                :class="{ 'is-active': entry.sections.includes(activeId) }"
-                :aria-current="entry.sections.includes(activeId) ? 'location' : undefined"
+                :class="{ 'is-active': isActive.dashboard }"
+                :aria-current="isActive.dashboard ? 'location' : undefined"
               >
-                {{ entry.label }}
-              </a>
+                Tableau de bord
+              </MigrationsNavLink>
+            </li>
+            <li
+              ref="exploreRoot"
+              class="relative"
+              @focusout="onExploreFocusOut"
+              @keydown.esc="closeExplore(true)"
+            >
+              <button
+                ref="exploreButton"
+                type="button"
+                class="obs-mainlink flex items-center gap-1"
+                :class="{ 'is-active': isActive.explore }"
+                :aria-expanded="exploreOpen"
+                aria-controls="obs-menu-explorer"
+                @click="exploreOpen = !exploreOpen"
+              >
+                Explorer
+                <UIcon
+                  name="i-heroicons-chevron-down-20-solid"
+                  class="h-4 w-4"
+                  :class="{ 'rotate-180': exploreOpen }"
+                />
+              </button>
+              <ul v-show="exploreOpen" id="obs-menu-explorer" class="obs-submenu">
+                <li v-for="entry in MIGRATIONS_EXPLORE" :key="entry.id">
+                  <MigrationsNavLink
+                    :path="MIGRATIONS_PATHS.dashboard"
+                    :hash="entry.id"
+                    class="obs-submenu-link"
+                    :aria-current="dashboardSection === entry.id ? 'location' : undefined"
+                    @click="closeExplore()"
+                  >
+                    <span class="obs-t1 block text-sm font-medium">{{ entry.label }}</span>
+                    <span class="obs-t3 block text-xs">{{ entry.hint }}</span>
+                  </MigrationsNavLink>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <MigrationsNavLink
+                :path="MIGRATIONS_PATHS.dashboard"
+                hash="actualites"
+                class="obs-mainlink"
+                :class="{ 'is-active': isActive.news }"
+                :aria-current="isActive.news ? 'location' : undefined"
+              >
+                Actualités
+              </MigrationsNavLink>
+            </li>
+            <li>
+              <MigrationsNavLink
+                :path="MIGRATIONS_PATHS.faces"
+                class="obs-mainlink"
+                :class="{ 'is-active': isActive.faces }"
+                :aria-current="path === MIGRATIONS_PATHS.faces ? 'page' : undefined"
+              >
+                Les visages du drame
+              </MigrationsNavLink>
+            </li>
+            <li>
+              <MigrationsNavLink
+                :path="MIGRATIONS_PATHS.resources"
+                class="obs-mainlink"
+                :class="{ 'is-active': isActive.resources }"
+                :aria-current="isActive.resources ? 'page' : undefined"
+              >
+                Ressources
+              </MigrationsNavLink>
             </li>
           </ul>
         </nav>
 
         <div class="hidden shrink-0 items-center gap-5 lg:flex">
-          <button v-if="onIndex" type="button" class="obs-headlink" @click="presenting = true">
+          <button v-if="onDashboard" type="button" class="obs-headlink" @click="presenting = true">
             <UIcon name="i-heroicons-presentation-chart-bar" class="h-4 w-4" />
             Mode présentation
           </button>
+          <!-- Depuis une autre page : le tableau de bord s'ouvre en présentation -->
+          <NuxtLink
+            v-else
+            :to="{ path: MIGRATIONS_PATHS.dashboard, query: { presentation: '1' } }"
+            prefetch-on="interaction"
+            class="obs-headlink"
+          >
+            <UIcon name="i-heroicons-presentation-chart-bar" class="h-4 w-4" />
+            Mode présentation
+          </NuxtLink>
           <NuxtLink to="/" class="obs-headlink">Vie-Publique.sn</NuxtLink>
         </div>
 
-        <!-- Téléphone : section en cours + Sommaire -->
+        <!-- Téléphone : rubrique en cours + Menu -->
         <p class="obs-t2 min-w-0 flex-1 truncate text-sm lg:hidden" aria-live="off">
-          {{ activeSection.label }}
+          {{ mobileTitle }}
         </p>
         <button
           ref="menuButton"
           type="button"
-          class="obs-accent flex shrink-0 items-center gap-1 py-2 text-sm font-medium lg:hidden"
+          class="obs-accent flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium lg:hidden"
           :aria-expanded="menuOpen"
-          aria-controls="obs-sommaire-mobile"
+          aria-controls="obs-menu-mobile"
           @click="menuOpen = !menuOpen"
           @keydown.esc="closeMenu(true)"
         >
-          Sommaire
+          Menu
           <UIcon
             name="i-heroicons-chevron-down-20-solid"
             class="h-4 w-4"
@@ -138,31 +310,62 @@ useHead({
 
       <nav
         v-show="menuOpen"
-        id="obs-sommaire-mobile"
-        aria-label="Sommaire"
+        id="obs-menu-mobile"
+        aria-label="Menu de l’Observatoire"
         class="obs-mobilemenu absolute inset-x-0 top-full lg:hidden"
         @keydown.esc="closeMenu(true)"
       >
-        <ol class="obs-wrap py-2">
-          <li v-for="section in MIGRATIONS_SECTIONS" :key="section.id">
-            <a
-              :href="anchor(section.id)"
-              class="flex items-baseline gap-3 py-2.5 text-[15px]"
-              :class="section.id === activeId ? 'obs-t1 font-semibold' : 'obs-t2'"
-              :aria-current="section.id === activeId ? 'location' : undefined"
-              @click="onPick(section.id)"
-            >
-              <span class="obs-t3 w-5 text-xs tabular-nums">{{ section.numero }}</span>
-              {{ section.label }}
-            </a>
-          </li>
-          <li class="obs-rule mt-1 border-t pt-1">
-            <NuxtLink to="/" class="obs-t2 block py-2.5 text-sm">Vie-Publique.sn</NuxtLink>
-          </li>
-        </ol>
+        <div class="obs-wrap py-2">
+          <!-- Sommaire de la page en cours -->
+          <template v-if="pageSections.length">
+            <p class="obs-menu-heading">Sur cette page</p>
+            <ol>
+              <li v-for="section in pageSections" :key="section.id">
+                <a
+                  :href="`#${section.id}`"
+                  class="flex items-baseline gap-3 py-2.5 text-[15px]"
+                  :class="section.id === active ? 'obs-t1 font-semibold' : 'obs-t2'"
+                  :aria-current="section.id === active ? 'location' : undefined"
+                  @click="onPick(section.id)"
+                >
+                  <span class="obs-t3 w-5 text-xs tabular-nums">{{ section.numero }}</span>
+                  {{ section.label }}
+                </a>
+              </li>
+            </ol>
+          </template>
+
+          <!-- Autres pages de l'Observatoire -->
+          <p
+            class="obs-menu-heading"
+            :class="{ 'obs-rule mt-1 border-t pt-4': pageSections.length }"
+          >
+            {{ onDashboard ? 'Aller plus loin' : 'Observatoire' }}
+          </p>
+          <ul>
+            <li v-for="entry in mobileEntries" :key="entry.label">
+              <MigrationsNavLink
+                :path="entry.path"
+                :hash="entry.hash"
+                class="block py-2.5 text-[15px]"
+                :class="[
+                  entry.current ? 'obs-t1 font-semibold' : 'obs-t2',
+                  entry.sub ? 'pl-8' : '',
+                ]"
+                :aria-current="entry.current ? 'page' : undefined"
+                @click="closeMenu()"
+              >
+                {{ entry.label }}
+              </MigrationsNavLink>
+            </li>
+            <li class="obs-rule mt-1 border-t pt-1">
+              <NuxtLink to="/" class="obs-t2 block py-2.5 text-sm">Vie-Publique.sn</NuxtLink>
+            </li>
+          </ul>
+        </div>
       </nav>
     </header>
-    <!-- Ferme le sommaire mobile quand on touche la page -->
+    <!-- Ferme le menu mobile quand on touche la page -->
     <button
       v-if="menuOpen"
       type="button"
@@ -191,7 +394,21 @@ useHead({
           </span>
         </p>
         <ul class="flex flex-wrap gap-x-6 gap-y-2">
-          <li><a :href="anchor('sources')" class="obs-link">Sources et méthode</a></li>
+          <li>
+            <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-link">
+              Tableau de bord
+            </MigrationsNavLink>
+          </li>
+          <li>
+            <MigrationsNavLink :path="MIGRATIONS_PATHS.resources" class="obs-link">
+              Sources et méthodologie
+            </MigrationsNavLink>
+          </li>
+          <li>
+            <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
+              Les visages du drame
+            </MigrationsNavLink>
+          </li>
           <li><NuxtLink to="/a-propos/qui-sommes-nous" class="obs-link">À propos</NuxtLink></li>
           <li><NuxtLink to="/contact" class="obs-link">Contact</NuxtLink></li>
         </ul>
@@ -347,6 +564,52 @@ html.theme-migrations body,
   font-weight: 600;
 }
 
+.theme-migrations button.obs-mainlink {
+  cursor: pointer;
+}
+
+/* Menu « Explorer » */
+.theme-migrations .obs-submenu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  width: 21rem;
+  padding: 0.4rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--obs-rule);
+  border-radius: 8px;
+  background: var(--obs-surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+/* Le site (app.vue) impose aux libellés des menus (`nav ul li a span`) des capitales
+   initiales et sa propre police : l'Observatoire garde les siennes. */
+.theme-migrations nav ul li a span {
+  font-family: inherit;
+  text-transform: none;
+}
+
+.theme-migrations .obs-submenu-link {
+  display: block;
+  padding: 0.6rem 0.75rem;
+  border-radius: 5px;
+}
+
+.theme-migrations .obs-submenu-link:hover,
+.theme-migrations .obs-submenu-link[aria-current] {
+  background: var(--obs-petrol);
+}
+
+.theme-migrations .obs-menu-heading {
+  padding: 0.6rem 0 0.2rem;
+  color: var(--obs-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .theme-migrations .obs-headlink {
   display: inline-flex;
   align-items: center;
@@ -422,7 +685,7 @@ html.theme-migrations body,
   font-feature-settings: 'tnum';
 }
 
-/* ── Éléments partagés par la page et les fiches (/migrations/visages/…) ── */
+/* ── Éléments partagés par toutes les pages de la section ── */
 .theme-migrations .obs-tag {
   margin-left: 0.5rem;
   padding: 0.1rem 0.45rem;
@@ -478,6 +741,64 @@ html.theme-migrations body,
   font-weight: 600;
 }
 
+/* ── Blocs communs aux pages (tableau de bord, Ressources, annuaire) ── */
+.theme-migrations .obs-lead {
+  max-width: 42rem;
+  color: var(--obs-ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.theme-migrations .obs-empty {
+  color: var(--obs-ink-3);
+  font-size: 0.9375rem;
+}
+
+/* Bouton principal et bouton secondaire */
+.theme-migrations .obs-cta {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.7rem 1.15rem;
+  border: 1px solid var(--obs-ink-3);
+  border-radius: 999px;
+  color: var(--obs-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.theme-migrations .obs-cta:hover {
+  border-color: var(--obs-ink);
+}
+
+.theme-migrations .obs-cta.is-primary {
+  border-color: var(--obs-accent);
+  background: var(--obs-accent);
+  color: var(--obs-on-accent);
+}
+
+.theme-migrations .obs-cta.is-primary:hover {
+  filter: brightness(1.12);
+}
+
+/* Réserves de lecture : filet + texte */
+.theme-migrations .obs-reserves > li {
+  padding: 0.7rem 0 0.7rem 1rem;
+  border-left: 2px solid var(--obs-accent);
+  color: var(--obs-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.theme-migrations .obs-reserves > li + li {
+  margin-top: 0.5rem;
+}
+
+.theme-migrations .obs-reserves strong {
+  color: var(--obs-ink);
+  font-weight: 600;
+}
+
 /* Champs de recherche et listes déroulantes des filtres */
 .theme-migrations .obs-input {
   min-height: 2.5rem;
@@ -487,6 +808,38 @@ html.theme-migrations body,
   background: var(--obs-surface);
   color: var(--obs-ink);
   font-size: 0.9375rem;
+}
+
+/* Barre de filtres : sur téléphone, les listes se rangent deux par deux. */
+.theme-migrations .obs-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 0.75rem;
+}
+
+.theme-migrations .obs-filters > .is-wide {
+  grid-column: 1 / -1;
+}
+
+.theme-migrations .obs-filters :is(select, input) {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .theme-migrations .obs-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.5rem;
+  }
+
+  .theme-migrations .obs-filters :is(select, input) {
+    width: auto;
+  }
+
+  .theme-migrations .obs-filters input {
+    width: 18rem;
+  }
 }
 
 /* Écran tactile : chaque filtre offre une cible d'au moins 44 px de haut. */
@@ -500,6 +853,14 @@ html.theme-migrations body,
   .theme-migrations .obs-input {
     min-height: 2.75rem;
     font-size: 1rem;
+  }
+
+  /* Liens d'action isolés (fil d'Ariane, actions d'un document, retours). */
+  .theme-migrations .obs-touch,
+  .theme-migrations .obs-touch-group > :is(a, button) {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
   }
 }
 

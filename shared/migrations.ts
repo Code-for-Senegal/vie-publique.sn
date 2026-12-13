@@ -11,6 +11,7 @@ import type {
   MigrationsGeoConfidence,
   MigrationsHeadline,
   MigrationsHeadlineFigure,
+  MigrationsLibrary,
   MigrationsModel,
   MigrationsObservation,
   MigrationsPlace,
@@ -629,6 +630,16 @@ export function toCsv(
   return [CSV_COLUMNS.join(';'), ...lines].join('\r\n');
 }
 
+/** Identifiant d'ancre à partir d'un terme : minuscules, sans accent, tirets. */
+export function slugifyAnchor(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 // ─── Validation de l'instantané ──────────────────────────────────────────────
 
 const PRIVATE_URL_RE = /drive\.google\.com|docs\.google\.com/i;
@@ -742,5 +753,61 @@ export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string
     }
   }
 
+  return errors;
+}
+
+/**
+ * Contrôle la bibliothèque documentaire avant publication. `dashboardSource` est
+ * le code de la page principale : chaque graphique cité par un organisme doit y
+ * exister (une ancre renommée casserait le lien « voir le graphique »).
+ */
+export function validateMigrationsLibrary(
+  library: MigrationsLibrary,
+  snapshot: MigrationsSnapshot,
+  dashboardSource: string,
+): string[] {
+  const errors: string[] = [];
+  const texts = JSON.stringify(library);
+  if (PRIVATE_URL_RE.test(texts)) errors.push('Un lien Drive ou Docs figure dans la bibliothèque');
+  if (EMAIL_RE.test(texts)) errors.push('Une adresse e-mail figure dans la bibliothèque');
+
+  const sourceIds = snapshot.sources.map((s) => s.id);
+  const documentIds = library.documents.map((d) => d.id);
+  if (sourceIds.join() !== documentIds.join()) {
+    errors.push(
+      'Les documents de la bibliothèque ne correspondent pas aux sources de l’instantané',
+    );
+  }
+  for (const doc of library.documents) {
+    if (!/^\d{4}-\d{2}$/.test(doc.tri)) errors.push(`${doc.id} : clé de tri absente (AAAA-MM)`);
+    if (!doc.description) errors.push(`${doc.id} : description absente`);
+    if (!doc.annees.length) errors.push(`${doc.id} : années couvertes absentes`);
+    if (doc.couverture && !doc.recupere)
+      errors.push(`${doc.id} : couverture sans document récupéré`);
+  }
+
+  const groups = new Set(library.documents.map((d) => d.groupe));
+  for (const group of groups) {
+    if (!library.organismes.some((o) => o.groupe === group)) {
+      errors.push(`Organisme « ${group} » absent du catalogue`);
+    }
+  }
+  for (const org of library.organismes) {
+    if (!groups.has(org.groupe)) errors.push(`${org.id} : aucun document rattaché`);
+    if (!/^https:\/\//.test(org.site.url)) errors.push(`${org.id} : site officiel absent`);
+    for (const figure of org.figures) {
+      if (!dashboardSource.includes(`id="${figure.ancre}"`)) {
+        errors.push(`${org.id} : graphique « ${figure.ancre} » introuvable sur le tableau de bord`);
+      }
+    }
+  }
+
+  const terms = new Set(library.glossaire.map((g) => g.terme));
+  for (const sigle of snapshot.sigles) {
+    if (!terms.has(sigle.sigle)) errors.push(`Sigle « ${sigle.sigle} » absent du glossaire`);
+  }
+  if (new Set(library.glossaire.map((g) => g.id)).size !== library.glossaire.length) {
+    errors.push('Deux entrées du glossaire ont le même identifiant');
+  }
   return errors;
 }

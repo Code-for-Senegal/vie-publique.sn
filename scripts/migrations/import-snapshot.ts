@@ -7,9 +7,11 @@
  * Entrées (versionnées) :
  *   scripts/migrations/source/annexe-v2.json  export brut du classeur de référence
  *   scripts/migrations/source/lieux.json      placement vérifié des toponymes des cartes OIM
- *   scripts/migrations/source/editorial.json  compléments publics (langue, période, sigles)
- * Sortie :
- *   app/assets/data/migrations/snapshot.json  seul fichier lu par le site
+ *   scripts/migrations/source/editorial.json  compléments publics (période, sigles) et contenu
+ *                                             de la bibliothèque (documents, organismes, glossaire)
+ * Sorties :
+ *   app/assets/data/migrations/snapshot.json      chiffres + références des sources (tableau de bord)
+ *   app/assets/data/migrations/bibliotheque.json  bibliothèque documentaire (/migrations/ressources)
  *
  * Seuls les champs publics sont repris. Le site ne contacte jamais Google Sheets.
  * Exécuté par Node directement (≥ 23.6, types TypeScript retirés à la volée).
@@ -19,9 +21,13 @@ import { fileURLToPath } from 'node:url';
 import {
   AUDIT_LABELS,
   parseAuditStatus,
+  slugifyAnchor,
+  validateMigrationsLibrary,
   validateMigrationsSnapshot,
 } from '../../shared/migrations.ts';
 import type {
+  MigrationsLibrary,
+  MigrationsLibraryDocument,
   MigrationsObservation,
   MigrationsSnapshot,
   MigrationsSource,
@@ -33,6 +39,8 @@ const LIEUX = path('./source/lieux.json');
 const EDITORIAL = path('./source/editorial.json');
 const COVERS = path('../../public/migrations-media/couvertures/');
 const OUTPUT = path('../../app/assets/data/migrations/snapshot.json');
+const LIBRARY = path('../../app/assets/data/migrations/bibliotheque.json');
+const DASHBOARD = path('../../app/pages/migrations/index.vue');
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -56,15 +64,6 @@ function build(): MigrationsSnapshot {
       groupe: extra.groupe,
       publication: s.publication as string,
       periode: extra.periode ?? null,
-      langue: extra.langue ?? null,
-      categorie: extra.categorie ?? null,
-      nature: extra.nature ?? null,
-      recupere: extra.recupere === true,
-      // Couverture réelle : seulement pour un document effectivement récupéré.
-      couverture:
-        extra.recupere === true && existsSync(`${COVERS}${(s.id as string).toLowerCase()}.jpg`)
-          ? `/migrations-media/couvertures/${(s.id as string).toLowerCase()}.jpg`
-          : null,
       url,
       // Inutile de proposer deux fois le même lien.
       urlDocument: urlDocument && urlDocument !== url.split('#')[0] ? urlDocument : null,
@@ -143,6 +142,70 @@ function build(): MigrationsSnapshot {
   };
 }
 
+
+/**
+ * Bibliothèque documentaire : la référence de chaque source, complétée par ses
+ * champs documentaires, le catalogue des organismes et le glossaire. Les
+ * indicateurs sont DÉRIVÉS des observations : on ne déclare pas à la main ce
+ * qu'un document alimente.
+ */
+function buildLibrary(snapshot: MigrationsSnapshot): MigrationsLibrary {
+  const editorial = readJson(EDITORIAL);
+  const unique = (values: string[]) => [...new Set(values)];
+
+  const indicatorsOf = (id: string) =>
+    unique([
+      ...snapshot.observations.filter((o) => o.idSource === id).map((o) => o.indicateur),
+      ...(snapshot.frontex.idSource === id
+        ? [`Détections mensuelles · nationalité : ${snapshot.frontex.nationalite}`]
+        : []),
+      ...(snapshot.cartesOIM.periodes.some((p) => p.idSource === id)
+        ? ['Lieux de départ (carte du bulletin)']
+        : []),
+    ]);
+
+  const documents: MigrationsLibraryDocument[] = snapshot.sources.map((source) => {
+    const extra = editorial.sources[source.id];
+    const cover = `${source.id.toLowerCase()}.jpg`;
+    const years: number[] =
+      extra.annees ?? Object.keys(snapshot.frontex.mois).map(Number).filter(Number.isFinite);
+    return {
+      ...source,
+      langue: extra.langue ?? null,
+      categorie: extra.categorie ?? null,
+      nature: extra.nature ?? null,
+      description: extra.description ?? null,
+      limites: extra.limites ?? null,
+      publieLe: extra.publieLe ?? null,
+      tri: extra.tri,
+      annees: [...years].sort((a, b) => a - b),
+      indicateurs: indicatorsOf(source.id),
+      recupere: extra.recupere === true,
+      // Couverture réelle : seulement pour un document effectivement récupéré.
+      couverture:
+        extra.recupere === true && existsSync(COVERS + cover)
+          ? `/migrations-media/couvertures/${cover}`
+          : null,
+    };
+  });
+
+  return {
+    dateConsolidation: snapshot.dateConsolidation,
+    documents,
+    organismes: editorial.organismes.map((o: Record<string, unknown>) => {
+      const own = documents.filter((d) => d.groupe === o.groupe);
+      return {
+        ...o,
+        indicateurs: unique(own.flatMap((d) => d.indicateurs)),
+        documents: own.map((d) => d.id),
+      };
+    }),
+    glossaire: editorial.glossaire
+      .map((g: { terme: string }) => ({ id: slugifyAnchor(g.terme), ...g }))
+      .sort((a: { terme: string }, b: { terme: string }) => a.terme.localeCompare(b.terme, 'fr')),
+  };
+}
+
 const checkOnly = process.argv.includes('--check');
 const snapshot: MigrationsSnapshot = checkOnly ? readJson(OUTPUT) : build();
 const errors = validateMigrationsSnapshot(snapshot);
@@ -153,8 +216,24 @@ if (errors.length) {
   process.exit(1);
 }
 
-if (!checkOnly) writeFileSync(OUTPUT, `${JSON.stringify(snapshot, null, 2)}\n`);
+// Bibliothèque : produite du même geste, contrôlée de la même façon.
+const library: MigrationsLibrary = checkOnly ? readJson(LIBRARY) : buildLibrary(snapshot);
+const libraryErrors = validateMigrationsLibrary(library, snapshot, readFileSync(DASHBOARD, 'utf8'));
+if (libraryErrors.length) {
+  console.error(`✖ Bibliothèque refusée — ${libraryErrors.length} anomalie(s) :`);
+  for (const error of libraryErrors) console.error(`  - ${error}`);
+  process.exit(1);
+}
+
+if (!checkOnly) {
+  writeFileSync(OUTPUT, `${JSON.stringify(snapshot, null, 2)}\n`);
+  writeFileSync(LIBRARY, `${JSON.stringify(library, null, 2)}\n`);
+}
 console.log(
   `✔ Instantané ${checkOnly ? 'valide' : 'écrit'} — ${snapshot.observations.length} observations, ` +
     `${snapshot.sources.length} sources, consolidation du ${snapshot.dateConsolidation}.`,
+);
+console.log(
+  `✔ Bibliothèque ${checkOnly ? 'valide' : 'écrite'} — ${library.documents.length} documents, ` +
+    `${library.organismes.length} organismes, ${library.glossaire.length} entrées de glossaire.`,
 );

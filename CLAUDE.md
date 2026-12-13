@@ -79,9 +79,16 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 
 Règles qui ne se devinent pas dans le code :
 
-- **Une seule page longue**, ancres publiques stables (`app/config/migrations.ts`) : pas de
-  sous-pages (hors fiches de portrait), pas d'onglets qui remplacent la page, pas de
-  défilement capturé.
+- **Trois pages générales + les fiches**, toutes dans le layout `migrations` : `/migrations`
+  (tableau de bord, 7 sections au défilement continu, centré sur les données),
+  `/migrations/ressources` (bibliothèque, catalogue des sources, méthodologie, glossaire),
+  `/migrations/visages` (annuaire) et `/migrations/visages/<slug>`. Ancres publiques stables
+  (`app/config/migrations.ts`) ; pas d'onglets qui remplacent une page, pas de défilement
+  capturé. `/migrations/actualites` est prévue, **pas encore créée**.
+- **Chaque route ne charge que ses données** : `bibliotheque.json` = Ressources seulement ;
+  `portraits.json` (récits) = fiche seulement, par `import()` dans `useAsyncData` ; le tableau
+  de bord ne reçoit que 8 cartes de `portraits-index.json`. Liens entre pages via
+  `MigrationsNavLink` (`prefetch-on="interaction"`), sinon Nuxt précharge l'autre page.
 - **Données = instantané local** `app/assets/data/migrations/snapshot.json`, produit par
   `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
   dans la page, jamais de lien Drive ni de note interne dans le rendu ou les exports.
@@ -103,10 +110,11 @@ Règles qui ne se devinent pas dans le code :
   de résidence.
 - **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
   qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
-- **Fiches de portrait** : `/migrations/visages/<slug>` (seule sous-page admise). Les données
+- **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données
   de travail du journaliste partenaire ne sont jamais importées telles quelles : lot préparé
   **hors dépôt** (`migrations:portraits:preparer`), publié seulement après validation.
-- **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée.
+- **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée
+  (`MIGRATIONS_INDEXABLE` dans `app/config/migrations.ts`).
 
 ### Environment Configuration
 

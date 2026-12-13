@@ -14,6 +14,7 @@ import type {
   MigrationsFigureStatus,
   MigrationsPlaceNature,
   MigrationsPortrait,
+  MigrationsPortraitCard,
   MigrationsPortraitLink,
   MigrationsPortraitLinkType,
   MigrationsPortraitStatus,
@@ -146,6 +147,29 @@ export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
 }
 
 /** Colonnes PUBLIQUES du lot de portraits, dans l'ordre du modèle CSV. */
+/**
+ * Carte d'un portrait (galerie, annuaire, renvois) : liste blanche des champs
+ * courts. Le récit, la chronologie et les liens restent dans la fiche.
+ */
+export function toPortraitCard(portrait: MigrationsPortrait): MigrationsPortraitCard {
+  return {
+    id: portrait.id,
+    slug: portrait.slug,
+    nomPublic: portrait.nomPublic,
+    statut: portrait.statut,
+    age: portrait.age,
+    dernieresNouvelles: portrait.dernieresNouvelles,
+    annee: portrait.annee,
+    localite: portrait.localite,
+    departLieu: portrait.departLieu,
+    photo: portrait.photo,
+    evenementId: portrait.evenementId,
+  };
+}
+
+/** Nombre maximal de portraits présentés sur le tableau de bord. */
+export const PORTRAITS_ON_DASHBOARD = 8;
+
 export const PORTRAIT_COLUMNS = [
   'id',
   'validation',

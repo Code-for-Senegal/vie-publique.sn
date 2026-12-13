@@ -1,60 +1,110 @@
 # Observatoire des migrations (`/migrations`)
 
-> **État : V2.1 en test local** (conférence du 21 décembre 2026). La direction artistique de la
-> V2 (bleu océan + blanc) est validée et conservée. La V2.1 ajoute : ouverture avec sélecteur de
-> période et carte animée, explorateur de territoires complet (plein écran, cumul, classement,
-> fiche par localité, couverture), premiers **événements réels** vérifiés, chronologie
-> interactive, galerie de portraits et **fiches individuelles** (`/migrations/visages/<slug>`),
-> couvertures réelles de rapports, composant photo, mode présentation pour projecteur.
+> **État : V2.2 en test local** (conférence du 21 décembre 2026). La direction artistique de la
+> V2 (bleu océan + blanc) est validée et conservée. La V2.1 (commitée) a apporté l'ouverture à
+> sélecteur de période, l'explorateur de territoires, les premiers **événements réels**, la
+> chronologie, les **fiches de portrait**, le mode présentation. La **V2.2** restructure la
+> section : le tableau de bord est raccourci et recentré sur les données ; la documentation
+> (bibliothèque, catalogue des sources, méthodologie, glossaire) passe sur
+> `/migrations/ressources` ; l'annuaire complet des portraits sur `/migrations/visages`.
 > Données consolidées le 12/12/2026. Section en `noindex`, hors sitemap, sans entrée sur
-> l'accueil. **Rien n'est déployé ; la V2.1 n'est pas commitée** (consigne du brief).
-> Briefs d'origine (non versionnés) : V1, V2, puis V2.1 — chaque brief remplace les règles
-> visuelles du précédent, **jamais** ses règles de lecture des données.
+> l'accueil. **Rien n'est déployé.**
+> Briefs d'origine (non versionnés) : V1, V2, V2.1, V2.2 — chaque brief remplace les règles
+> visuelles et de structure du précédent, **jamais** ses règles de lecture des données.
 >
 > Docs liés : [pistes pour le futur site dédié et chantiers P2](./site-dedie-pistes.md) ·
 > [schéma Directus proposé (événements, portraits)](./schema-directus-propose.md).
 
-Une **page longue**, neuf sections ancrées, un seul défilement natif — plus une page par
-portrait publié (`/migrations/visages/<slug>`, même layout, même `noindex`) :
+## Pages
+
+Quatre routes, **toutes** dans le layout `migrations` (même en-tête, même pied de page) :
+
+| Route | Rôle | `<title>` |
+| --- | --- | --- |
+| `/migrations` | Tableau de bord : sept sections au défilement continu, centré sur les données | Migrations au Sénégal – Chiffres et statistiques \| Observatoire des migrations |
+| `/migrations/ressources` | « Sources et méthodologie » : bibliothèque, catalogue, méthodologie, glossaire | Migrations au Sénégal – Rapports, sources et méthodologie |
+| `/migrations/visages` | Annuaire des portraits publiés | Les visages du drame – Migrants disparus sur la route des Canaries |
+| `/migrations/visages/<slug>` | Fiche d'un portrait (404 si non publié) | nom public |
+
+`/migrations/actualites` est **prévue mais non créée** (décision du brief V2.2) : l'entrée
+« Actualités » de l'en-tête mène à la section `#actualites` du tableau de bord. `Chronology.vue`
+et la grille d'articles sont déjà des blocs réutilisables pour cette future page.
+
+**Tableau de bord** (`MIGRATIONS_SECTIONS`) :
 
 | Ancre | Section | Contenu |
 | --- | --- | --- |
-| `#vue-ensemble` | Ouverture | Bandeau bleu océan : symbole + nom, H1, deux actions, carte interactive (courbes **schématiques**, survol d'un pays, clic → carte détaillée), sélecteur `[2026 · Provisoire] [2025] [2024] [2023]`, trois indicateurs datés et sourcés, date d'actualisation |
-| `#arrivees` | Les arrivées aux Canaries | Années complètes ; cumul à date égale (2 unités, 2 échelles) ; **Focus Sénégal** (courbe + matrice Frontex) ; « Pourquoi les chiffres diffèrent-ils ? » |
-| `#bilan-humain` | Le bilan humain des traversées | Séquence bleu nuit (composition typographique) ; barres empilées route atlantique + autres routes ; période partielle à part |
-| `#profils` | Qui part du Sénégal ? | Sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
-| `#carte` | Explorer les territoires | Une carte, trois vues locales : Route atlantique · Départs au Sénégal (par bulletin ou **cumul**) · Événements. Plein écran, classement, fiche par localité, couverture géographique |
-| `#actualites` | Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`), brèves ; chronologie verticale dépliable, filtres année + localité |
-| `#visages` | Les visages du drame | Galerie (recherche, année, localité, situation, « Voir plus ») ; chaque portrait mène à sa fiche ; état vide tant qu'aucun lot validé n'est importé |
-| `#ressources` | Dossiers et documents | Dossiers, récits de terrain, documents VP, rapports d'origine (couverture réelle si récupérée ; filtres année, organisme, catégorie) |
-| `#sources` | Sources et méthode | Trois réserves essentielles, méthode dépliable, répertoire filtrable, sigles |
+| `#vue-ensemble` | 01 Vue d'ensemble | Bandeau bleu océan : symbole + nom, H1, deux actions, carte interactive (courbes **schématiques**), sélecteur `[2026 · Provisoire] [2025] [2024] [2023]`, trois indicateurs datés et sourcés |
+| `#arrivees` | 02 Les arrivées aux Canaries | Années complètes ; cumul à date égale ; **Focus Sénégal** (courbe + matrice Frontex) ; « Pourquoi les chiffres diffèrent-ils ? » |
+| `#bilan-humain` | 03 Le bilan humain des traversées | Séquence bleu nuit ; barres empilées route atlantique + autres routes ; période partielle à part |
+| `#profils` | 04 Qui part du Sénégal ? | Sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
+| `#carte` | 05 Explorer les territoires | Une carte, trois vues : Route atlantique · Départs au Sénégal (par bulletin ou **cumul**) · Événements. Plein écran, classement, fiche par localité |
+| `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`), brèves ; chronologie dépliable, filtres année + localité |
+| `#visages` | 07 Les visages du drame | **Huit portraits au plus** (`PORTRAITS_ON_DASHBOARD`), lien « Découvrir tous les portraits → » ; état vide sobre tant qu'aucun lot n'est importé |
+| _(sans numéro)_ | « D'où viennent ces données ? » | Bloc de fin (`.obs-origin`) : organismes réellement utilisés, date de consolidation, bouton vers Ressources, lien « Télécharger les rapports » (`/migrations/ressources#documents`) |
+
+**Ressources** (`MIGRATIONS_RESOURCE_SECTIONS`) :
+
+| Ancre | Section | Contenu |
+| --- | --- | --- |
+| `#documents` | 01 Bibliothèque documentaire | Recherche, filtres organisme / année / catégorie, tri par date de publication, compteur, réinitialisation. Carte `#doc-<ID>` : couverture réelle si récupérée, organisme, publication, période, description ; indicateurs, limites et langue dans un bloc dépliable. Bouton de fichier **seulement** si `recupere` et `urlDocument` |
+| `#sources` | 02 Catalogue des sources | Une entrée `#source-<id>` par organisme : nom complet, sigle, nature des données, périmètre, fréquence (« Non connue à ce jour. » si `null`), indicateurs repris, limites, site officiel, rapports liés, figures du tableau de bord |
+| `#methodologie` | 03 Méthodologie | Trois réserves essentielles + dix questions dépliables `#methode-<id>` (`MIGRATIONS_METHODS`) |
+| `#glossaire` | 04 Glossaire et sigles | 26 entrées `#glossaire-<id>`, ordre alphabétique, recherche |
 
 Les identifiants d'ancre sont des **URL publiques** (`app/config/migrations.ts`) : ne pas les
-renommer. Les sept ancres V1 sont conservées ; `actualites` et `visages` sont nouvelles. Chaque
-figure a aussi son ancre (`#fig-…`), utilisée par « Partager » et le mode présentation.
+renommer. Chaque figure a son ancre (`#fig-…`), utilisée par « Partager », le catalogue et le
+mode présentation. **Anciennes ancres** : `/migrations#ressources`, `#documents`, `#sources`,
+`#methodologie` et `#glossaire` sont redirigées (côté client, `replace`) vers la page
+Ressources (`MIGRATIONS_LEGACY_ANCHORS`) — un fragment n'atteint jamais le serveur, une 301
+est impossible.
 
-**Paramètres d'URL** (lus au setup, jamais écrits au clic ; produits par « Partager ») :
-`periode` (départs, partagé entre `#profils` et la carte), `organisme` (sources et rapports),
-`vue` (`route` \| `departs` \| `evenements`), `indicateur` (`pirogues`), `lieu` (lieu, pays ou
-événement sélectionné), `historique=1` (matrice Frontex complète), `annee` (rapports),
-`localite` et `annee-chrono` (chronologie), `annee-visages`, `chiffres` (période des chiffres
-clés de l'ouverture), `cumul=1` (vue cumulée des départs). L'ancien `fiche=<id>` (V2) redirige
-en 301 vers la fiche du portrait.
+**Paramètres d'URL** (lus au setup, jamais écrits au clic ; produits par « Partager ») —
+tableau de bord : `periode`, `vue` (`route` \| `departs` \| `evenements`), `indicateur`
+(`pirogues`), `lieu`, `historique=1`, `localite` et `annee-chrono` (chronologie), `chiffres`,
+`cumul=1`, `presentation=1` (ouvre le mode présentation : c'est ce que fait l'entrée de
+l'en-tête depuis une autre page). Ressources : `q`, `organisme`, `annee`, `categorie`, `tri`.
+Annuaire : `q`, `annee`, `localite`, `situation`. L'ancien `fiche=<id>` (V2) redirige en 301
+vers l'annuaire.
 `demo=1` : **serveur de développement uniquement**, voir « Aperçu local ».
+
+## Séparation des données par route
+
+Règle V2.2 : **chaque route ne charge que ce qu'elle affiche.** Un `import` statique dans une
+page ou un composant part dans le code de cette route ; un `import()` dynamique **dans**
+`useAsyncData` ne s'exécute qu'au rendu serveur et ne laisse dans le payload que le
+sous-ensemble renvoyé.
+
+| Fichier (`app/assets/data/migrations/`) | Contenu | Chargé par |
+| --- | --- | --- |
+| `snapshot.json` | Observations, sources **allégées** (organisme, période, liens), Frontex, cartes OIM | tableau de bord, Ressources (phrases de méthode calculées) |
+| `bibliotheque.json` | Documents détaillés, organismes, glossaire | **Ressources seulement** |
+| `evenements.json`, `map.json`, `photos.json` | Événements validés, fond de carte, photos | tableau de bord ; fiche (événement lié, import dynamique) |
+| `portraits-index.json` | Cartes de portrait (nom, situation, localité, photo — **sans récit**) | annuaire (import statique) ; tableau de bord (import dynamique, 8 cartes au plus dans le payload) |
+| `portraits.json` | Fiches complètes | **fiche seulement** (import dynamique, une seule fiche dans le payload) |
+
+Les liens entre pages (`NavLink.vue`, liens « Méthode » de `Figure.vue`) portent
+`prefetch-on="interaction"` : sans cela, Nuxt précharge le code de la page visée dès que le
+lien est visible, et le tableau de bord téléchargerait la bibliothèque. Dans `Figure.vue`, le
+tableau de données n'est construit qu'à la première ouverture de « Données » et le lien CSV
+(`data:`) n'est calculé qu'après le montage : ni l'un ni l'autre ne pèsent dans le HTML.
 
 ## Fichiers
 
 | Rôle | Fichier |
 | --- | --- |
 | Layout autonome, en-tête collant, thème (variables CSS) | `app/layouts/migrations.vue` |
-| Page (sections, filtres, section active) | `app/pages/migrations/index.vue` |
-| Fiche d'un portrait | `app/pages/migrations/visages/[slug].vue` |
-| Contenus éditoriaux partagés par la page et les fiches (+ mode démo) | `app/composables/useMigrationsEditorial.ts` |
-| Sections, entrées d'en-tête, vues de carte, états partagés | `app/config/migrations.ts` |
-| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollStack`, `Chronology`, `Portraits`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
+| Tableau de bord | `app/pages/migrations/index.vue` |
+| Sources et méthodologie | `app/pages/migrations/ressources.vue` |
+| Annuaire des portraits / fiche | `app/pages/migrations/visages/index.vue`, `visages/[slug].vue` |
+| Données par route : tableau de bord, annuaire, fiche | `app/composables/useMigrationsEditorial.ts`, `useMigrationsDirectory.ts`, `useMigrationsPortraitSheet.ts` |
+| Section active + arrivée sur une ancre ; lien de fiche et mode démo | `app/composables/useMigrationsSectionSpy.ts`, `useMigrationsPortraitLink.ts` |
+| Chemins, sections des deux pages, menu « Explorer », anciennes ancres, questions de méthode, `MIGRATIONS_INDEXABLE` | `app/config/migrations.ts` |
+| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollStack`, `Chronology`, `Portraits` (annuaire filtrable), `PortraitGrid`, `NavLink`, `PageBand`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
 | Instantané des données chiffrées (seul fichier de chiffres lu par le site) | `app/assets/data/migrations/snapshot.json` |
+| Bibliothèque documentaire, organismes, glossaire | `app/assets/data/migrations/bibliotheque.json` |
 | Fond de carte projeté (2 vues) | `app/assets/data/migrations/map.json` |
-| Événements validés (7) / portraits publiés (**vide**) / photos par emplacement (**vide**) | `app/assets/data/migrations/evenements.json`, `portraits.json`, `photos.json` |
+| Événements validés (7) / portraits publiés (**vides**) : fiches complètes et index des cartes / photos par emplacement (**vide**) | `app/assets/data/migrations/evenements.json`, `portraits.json`, `portraits-index.json`, `photos.json` |
 | Images servies : couvertures de rapports, portraits, photos | `public/migrations-media/` (⚠️ **jamais** `public/migrations/` : ce dossier masque la page en développement — 301 vers `/migrations/`) |
 | Logique pure (modèle, validation, CSV) | `shared/migrations.ts` |
 | Adaptateurs éditoriaux en liste blanche (événements, portraits, lecture CSV) | `shared/migrations-editorial.ts` |
@@ -72,13 +122,18 @@ Le site ne contacte **jamais** Google Sheets. Tout vit dans des fichiers version
 1. Exporter le classeur au format de `scripts/migrations/source/annexe-v2.json` : observations,
    catalogue des sources, `complementFrontex` (mois publiés par année + `dernierMois`),
    `cartesOIM` (lieu, pirogues, personnes estimées par bulletin).
-2. Source nouvelle → langue, période, groupe, catégorie, nature des données et `recupere`
-   dans `source/editorial.json` (contenu **public**). `recupere: true` seulement si le document
+2. Source nouvelle → langue, période, groupe, catégorie, nature des données, `description`,
+   `limites`, `publieLe` (**`null` si la date n'est pas attestée** : rien n'est alors affiché),
+   `tri`, `annees` et `recupere` dans `source/editorial.json` (contenu **public**). Organisme
+   nouveau → une entrée dans `organismes` (`frequence: null` si elle n'est pas connue). `recupere: true` seulement si le document
    a été téléchargé et ouvert ; sa couverture (1re page, JPEG ≤ 440 px) va alors dans
    `public/migrations-media/couvertures/<id en minuscules>.jpg`.
 3. Toponyme nouveau sur une carte OIM → une entrée dans `source/lieux.json`. L'import **refuse**
    un toponyme sans décision de placement. Voir « Lieux de départ ».
-4. L'import valide puis écrit `snapshot.json`. Il **échoue** si : une répartition en % ne
+4. L'import valide puis écrit `snapshot.json` **et `bibliotheque.json`** (les indicateurs de
+   chaque document sont déduits des observations qui le citent). Il **échoue** si : un document
+   « récupéré » n'a pas d'adresse de fichier, un organisme ou une figure du catalogue est
+   inconnu, deux entrées du glossaire ont la même ancre ; une répartition en % ne
    totalise pas 100 ; une source est inconnue ; la route atlantique dépasse le total ; un lien
    Drive/Docs ou une adresse e-mail est présent ; une unité n'a pas de valeur ; une année
    Frontex passée n'a pas 12 mois ou la dernière dépasse `dernierMois` ; **la somme des lieux
@@ -97,13 +152,17 @@ sinon l'événement reste en liste, sans repère.
 
 **Portraits** — deux temps, voir « Les visages du drame » :
 `npm run migrations:portraits:preparer -- <fichier de travail> <lot hors dépôt>` puis, une fois
-le lot complété et validé, `npm run migrations:portraits -- <lot.csv>` (`-- --vider` retire tout).
+le lot complété et validé, `npm run migrations:portraits -- <lot.csv>` (`-- --vider` retire
+tout ; `-- --attribution oui` active la mention du journaliste partenaire). La commande écrit
+**les deux fichiers** (`portraits.json`, `portraits-index.json`) et la date d'actualisation
+affichée sur l'annuaire.
 
 **Photos** — `app/assets/data/migrations/photos.json` (une entrée par emplacement, `null` tant
 qu'aucune photo n'est validée) ; fichiers dans `public/migrations-media/photos/`.
 
-**Sigles** — `source/editorial.json` → `sigles` (définitions publiques reprises de l'onglet
-« Sigles » du classeur, sans les codes internes du catalogue).
+**Sigles et glossaire** — `source/editorial.json` → `sigles` (bulles du tableau de bord) et
+`glossaire` (page Ressources : 15 sigles + 11 notions), définitions publiques reprises de
+l'onglet « Sigles » du classeur, sans les codes internes du catalogue.
 
 Les titres de graphiques, les pourcentages (−62 %, +73 %), l'écart CILMI / Frontex et la part
 « autres routes » sont **calculés** : rien à retoucher dans la page quand un chiffre change.
@@ -205,6 +264,11 @@ et des exports** ; **aucune fiche identifiable de mineur** ; pas de formulaire d
   `mineur = non` (vide = écartée), `suspendu ≠ oui`, avec nom public, statut (`disparu`,
   `decede`, `retrouve`), récit, dernières nouvelles et date de vérification. Photo sans crédit
   = pas de photo.
+- **Tableau de bord** : huit portraits au plus, sans filtre. **Annuaire** `/migrations/visages` :
+  introduction, encadré « Une rubrique, pas un bilan » (la galerie n'est **jamais** présentée
+  comme une liste des personnes disparues), recherche par nom, filtres année / localité /
+  situation, affichage progressif (24 par 24), date de dernière actualisation, lien de
+  correction ou de retrait. Les fiches restent en `noindex` même après le lancement.
 - **Fiche** `/migrations/visages/<slug>` : slug = colonne `slug` ou nom public (homonymes
   distingués par l'identifiant). Un slug non publié répond **404**. Champs : photo créditée,
   nom, âge au signalement, localité d'origine, date et lieu du départ, dernières nouvelles,
@@ -213,12 +277,13 @@ et des exports** ; **aucune fiche identifiable de mineur** ; pas de formulaire d
 - **Retrait rapide** : `suspendu = oui` (ou ligne supprimée) puis réimport ; en urgence,
   `-- --vider`. Les photos vont dans `public/migrations-media/portraits/` (les retirer aussi).
 - « Demander une correction ou un retrait » mène à la page `/contact` existante.
-- **Mention du journaliste partenaire** : le texte est prêt (page et fiches) mais n'est rendu
-  que si `portraits.json` → `attribution.active` vaut `true`. À activer **après son accord**.
+- **Mention du journaliste partenaire et de l'initiative #PortésDisparus** : le texte est prêt
+  (annuaire et fiches) mais n'est rendu que si `attribution.active` vaut `true`
+  (`npm run migrations:portraits -- <lot.csv> --attribution oui`). À activer **après son accord**.
 
 ## Aperçu local des contenus à venir
 
-`http://localhost:3000/migrations?demo=1` charge des **fiches fictives**
+`http://localhost:3000/migrations?demo=1` (et `/migrations/visages?demo=1`) charge des **fiches fictives**
 (`test/fixtures/migrations/demo.ts`) : neuf portraits aux récits réalistes mais déclarés fictifs
 dès leur première ligne, nommés « Prénom I. (fiche fictive) », une image fictive sur deux
 (dessin abstrait), quatre événements fictifs, les emplacements photo attendus et un bandeau
@@ -237,20 +302,32 @@ dès leur première ligne, nommés « Prénom I. (fiche fictive) », une image f
   n'a de variante sombre à coder.
 - Titre principal en serif **du système** (aucune police chargée) ; sans-serif ailleurs ;
   chiffres tabulaires (`obs-num`).
-- En-tête compact collant : identité, cinq entrées (Tableau de bord, Explorer, Actualités, Les
-  visages du drame, Documents) qui mènent à des sections de la page, « Mode présentation »,
-  lien Vie-Publique.sn. Téléphone : **une seule barre** (section en cours + « Sommaire ») ; au
-  choix d'une rubrique, fermeture puis focus sur le titre.
-- Sommaire latéral collant **après** l'ouverture (`Sommaire.vue`, dans la page).
-- Section active = dernière section dont le haut a passé le repère sous l'en-tête (écoute du
-  défilement, dans la page). C'est la position où une ancre amène le titre : fragment et
+- En-tête compact collant, identique sur les quatre routes : identité, Tableau de bord,
+  **Explorer** (menu déroulant vers `#arrivees`, `#bilan-humain`, `#profils`, `#carte` ; bouton
+  `aria-expanded`, Échap referme et rend le focus), Actualités, Les visages du drame,
+  Ressources, « Mode présentation », lien Vie-Publique.sn. L'entrée allumée suit la page **et**
+  la section en cours. Téléphone : **une seule barre** (rubrique en cours + « Menu ») ; le menu
+  liste d'abord le sommaire de la page, puis les autres pages ; au choix d'une rubrique,
+  fermeture puis focus sur le titre.
+- **`NavLink.vue`** : ancre native si la cible est sur la page en cours, vrai `NuxtLink` sinon
+  (`/migrations/ressources#sources`). Le défilement vers l'ancre et la **restauration de la
+  position au retour arrière** sont ceux de Nuxt par défaut : ne pas ajouter de
+  `scrollBehavior` propre.
+- Pages secondaires : bandeau compact `PageBand.vue` (fil d'Ariane, unique `<h1>`, navigation
+  d'ancres). ⚠️ `app.vue` impose `nav ul li a span { text-transform: capitalize }` à tout le
+  site : le layout l'annule pour la section.
+- Sommaire latéral collant **après** l'ouverture (`Sommaire.vue`, sections en `prop`).
+- Section active = dernière section dont le haut a passé le repère sous l'en-tête
+  (`useMigrationsSectionSpy`). C'est la position où une ancre amène le titre : fragment et
   rubrique allumée concordent. **Rien n'est écrit dans l'historique.**
 - Filtres **locaux** : état lu dans `route.query` au setup, jamais poussé dans l'URL au clic.
 - **Une seule carte** (`Map.vue`), deux vues pré-projetées, SVG rendu serveur : aucun moteur,
   aucune tuile, `touch-action: pan-y` (le balayage fait défiler la page). Survol réservé à la
   souris ; toucher = sélection ; clavier = repères focalisables.
 - **Pied de figure** (`Figure.vue`) : « Organisme · période | Source | Méthode | Données | CSV |
-  PNG | Partager ». Détail dépliable ; document d'origine à deux actions au plus.
+  PNG | Partager ». Détail dépliable ; document d'origine à deux actions au plus. Le panneau
+  « Méthode » renvoie à la question concernée de Ressources (`method="<id>"`,
+  `#methode-<id>`) et au catalogue des sources.
 - **Export PNG** : `html-to-image`, chargé à la demande. Les styles SVG sont figés le temps de
   l'export (sinon les graphiques sortent noirs). Image = figure sans boutons + ligne de
   signature (unité, source, Observatoire).
@@ -264,9 +341,11 @@ dès leur première ligne, nommés « Prénom I. (fiche fictive) », une image f
 - **Photos** (`Photo.vue`) : image adaptative, chargée à la demande, légende, crédit, source,
   texte alternatif. **Aucune photo n'est affichée à ce jour** : pas de photo du littoral dans
   le projet. Voir « Photos attendues ».
-- **Sous-pages** : le layout sait s'il est sur la page principale ; ailleurs, ses ancres
-  deviennent `/migrations#…`. Les styles partagés (`obs-chip`, `obs-tag`, `obs-input`…) vivent
-  dans le layout, pas dans la page.
+- Les styles partagés entre pages (`obs-chip`, `obs-tag`, `obs-input`, `obs-filters`,
+  `obs-cta`, `obs-empty`, `obs-touch`…) vivent dans le layout, pas dans les pages.
+- **Indexation** : `MIGRATIONS_INDEXABLE` (`app/config/migrations.ts`) pilote la balise robots
+  du layout. `false` = tout en `noindex, nofollow` ; `true` = pages générales indexables,
+  fiches en `noindex, follow`.
 - **Tactile** : filtres, actions de figure et champs à 44 px de haut (`pointer: coarse`).
 
 ### Photos attendues
@@ -326,27 +405,57 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Pas de taux de létalité ni de sélecteur de thème, bien que le cahier des charges les évoque | Contraires aux règles de lecture (aucun taux) et à l'identité validée (V2) |
 | 13/12/2026 | Images servies depuis `public/migrations-media/` | Un dossier `public/migrations/` masque la route `/migrations` |
 | 13/12/2026 | Sigles : bouton + bulle (survol, clic, clavier) au lieu de `<abbr title>` | Lisible au toucher |
+| 13/12/2026 | **V2.2** : trois pages générales + fiches (remplace « une seule page longue, sans sous-pages ») | Page principale trop longue, surtout sur téléphone ; le tableau de bord reste centré sur les données |
+| 13/12/2026 | `/migrations/actualites` non créée ; « Actualités » mène à `#actualites` | Brief V2.2 : route prévue pour une itération ultérieure |
+| 13/12/2026 | Anciennes ancres redirigées côté client | Un fragment d'URL n'est pas transmis au serveur : pas de 301 possible |
+| 13/12/2026 | Données découpées en `bibliotheque.json` et `portraits-index.json` ; liens entre pages préchargés à l'interaction seulement | Ne pas embarquer la bibliothèque ni les récits dans le tableau de bord |
+| 13/12/2026 | Un seul bouton de fichier par document (« Consulter ou télécharger le PDF »), et seulement s'il a été récupéré | Les fichiers restent chez l'éditeur ; deux boutons vers la même adresse seraient trompeurs |
+| 13/12/2026 | Date de publication et fréquence affichées seulement si attestées (`null` sinon) ; méthodologie sans procédure ni rythme d'actualisation promis | Brief V2.2 : ne rien inventer |
+| 13/12/2026 | Bloc « Récits de terrain » (vide) non repris sur Ressources | Aucun contenu validé ; pas d'emplacement vide |
+| 13/12/2026 | `?fiche=<id>` redirige vers l'annuaire, plus vers la fiche | Le tableau de bord ne charge plus les fiches complètes |
+| 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
 ## Contrôles exécutés (13/12/2026) et limites
 
-Exécutés sur l'arbre de travail V2.1 (non commité) :
+Exécutés sur la V2.2, avant son commit :
 
-- `npm run migrations:import`, `migrations:check`, `migrations:evenements`, `build-map.mjs` ;
-- tests unitaires : 237 réussis, dont 62 pour la section (chiffres clés, cumul, couverture,
-  niveaux de confiance, lot de travail jamais publiable, import CSV des événements, adresses
-  des fiches) ;
+- `npm run migrations:import`, `migrations:check`, `migrations:portraits -- --vider` ;
+- tests unitaires : 251 réussis, dont 76 pour la section (ajouts V2.2 : validation de la
+  bibliothèque, carte de portrait sans récit, séparation des données par route, ancres des
+  sections et des questions de méthode) ;
 - ESLint + Prettier sur les fichiers touchés, `nuxi typecheck` (0 erreur), `npm run build` ;
-- recherche dans le build (`.output`) : aucune fiche fictive, aucun marqueur de donnée de
-  travail, aucun nom ni identifiant du fichier de relecture interne ;
-- HTML du build servi en local : un seul `<h1>`, `noindex, nofollow`, aucun lien Drive/Docs,
-  aucune adresse de réseau social, `?demo=1` sans effet, fiche inconnue en 404, section absente
-  du sitemap ;
-- parcours automatisé dans Chrome : 41 contrôles sur le build (ouverture et périodes, clic
-  carte → carte détaillée, mouvement réduit, cumul, classement, sélection synchronisée, plein
-  écran, partage, chronologie et ses filtres, liens d'événement, documents et couvertures,
-  sigles, présentation, cibles tactiles) et 18 en démonstration (galerie, filtres, fiche,
-  retour arrière, ancien lien `?fiche=`) ; aucun débordement horizontal à 360, 390, 430, 768,
-  1 024 et 1 440 px.
+- recherche dans le build (`.output`) et dans le HTML servi : aucune fiche fictive, aucun
+  marqueur de donnée de travail, aucun lien Drive ; `?demo=1` sans effet ;
+- HTML du build servi en local, pour les trois pages : un seul `<h1>`, titre, description,
+  canonical, Open Graph, Twitter Card, `noindex, nofollow` ; section absente du sitemap ;
+  `/migrations/actualites` en 404 ;
+- parcours automatisé dans Chrome : **118 contrôles sur le build** (sept sections, bloc de
+  fin, pied de figure et exports, menu Explorer au clavier, ancres entre pages sans
+  rechargement, retour arrière et position restaurée, cinq anciennes ancres, mode présentation
+  depuis Ressources, filtres / recherche / tri / partage de la bibliothèque, boutons de fichier
+  limités aux documents récupérés, catalogue, dix questions et leurs ancres, glossaire, menus
+  du téléphone, cibles tactiles, bibliothèque absente des requêtes du tableau de bord) et
+  **17 en démonstration** (huit portraits au tableau de bord, annuaire, filtres, fiche, une
+  seule fiche dans le payload) ; aucun débordement horizontal à 360, 390, 768, 1 024 et
+  1 440 px.
+
+**Mesures avant / après** (build de production servi en local, Chrome, `/migrations`) :
+
+| Mesure | V2.1 | V2.2 |
+| --- | --- | --- |
+| HTML (gzip) | 542,9 Ko (73,5) | 334,0 Ko (57,9) |
+| Payload Nuxt | 3,2 Ko | 1,0 Ko |
+| Nœuds DOM (téléphone) | 3 430 | 2 094 |
+| Hauteur de page, téléphone 390 px | 22 131 px (26,2 écrans) | 16 031 px (19 écrans) |
+| Hauteur de page, ordinateur 1 440 px | 14 066 px | 10 166 px |
+| JavaScript initial, téléphone (gzip) | 856 Ko (293) | 849 Ko (293) |
+| LCP / CLS (téléphone, machine locale) | 160 ms / 0 | 140 ms / 0 |
+
+Le JavaScript initial ne baisse pas : il est dominé par le socle commun du site (Nuxt, Nuxt UI,
+PWA, Sentry), pas par la section. Le LCP local ne dit rien d'un réseau mobile réel.
+`/migrations/ressources` : HTML 115 Ko, 1 335 nœuds, 21 858 px sur téléphone (la page de
+référence est longue par nature ; navigation d'ancres et blocs dépliables).
+`/migrations/visages` (vide) : HTML 33,5 Ko, 193 nœuds.
 
 **Limites.** Non testés : vrai iPhone / Android, navigateur intégré d'une appli (WhatsApp,
 Facebook), lecteur d'écran réel, projecteur ; les gestes tactiles sont **émulés**. Le bouton
@@ -376,10 +485,11 @@ ne sont pas repris ; PDF de l'OIM et du ministère espagnol de l'Intérieur (403
 - [ ] Chiffres : date d'arrêté du CCADM confirmée, rapport du CILMI obtenu.
 - [ ] Essais sur de vrais téléphones (iPhone, Android), navigateurs intégrés (WhatsApp,
       Facebook), lecteur d'écran, projecteur de la salle.
-- [ ] Retirer `{ name: 'robots', content: 'noindex, nofollow' }` du layout
-      (`app/layouts/migrations.vue`) — ou le limiter aux fiches si elles doivent rester hors index.
-- [ ] Retirer `/migrations` et `/migrations/**` de `sitemap.exclude` (`nuxt.config.ts`) ;
-      décider si les fiches entrent au sitemap.
+- [ ] Passer `MIGRATIONS_INDEXABLE` à `true` (`app/config/migrations.ts`) : les trois pages
+      générales deviennent indexables, les fiches restent en `noindex, follow`.
+- [ ] Dans `sitemap.exclude` (`nuxt.config.ts`), remplacer `/migrations` et `/migrations/**`
+      par `/migrations/visages/**` (les fiches restent hors sitemap ; vérifier que l'annuaire
+      `/migrations/visages` y figure bien).
 - [ ] Image de partage dédiée, `useSeoMeta` complet, JSON-LD (`Dataset` / `CollectionPage`,
       avec `key`), `buildLlmsSections()`, puce `CHANGELOG.md`.
 - [ ] Vérifier le HTML de production (`curl -A facebookexternalhit`), un seul `<h1>`, canonical.

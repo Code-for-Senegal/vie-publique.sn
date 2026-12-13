@@ -17,29 +17,95 @@
  */
 export type MigrationsAuditStatus = 'verifie' | 'secondaire' | 'officiel-incomplet';
 
+/**
+ * Référence d'une publication : ce qu'il faut pour CITER une source sous un
+ * graphique. Les champs documentaires (description, couverture, catégorie…) vivent
+ * dans la bibliothèque (`MigrationsLibraryDocument`), chargée par `/migrations/ressources`.
+ */
 export interface MigrationsSource {
   id: string;
   /** Organisme tel que cité (ex. « OIM Sénégal / DTM-DAMT »). */
   organisme: string;
-  /** Regroupement pour le filtre du répertoire (ex. « OIM »). */
+  /** Regroupement par organisme producteur (ex. « OIM »). */
   groupe: string;
   publication: string;
   /** Période couverte par la publication. */
   periode: string | null;
-  /** Langue du document, si connue. */
-  langue: string | null;
-  /** Type de publication (filtre « Catégorie » des documents). */
-  categorie: string | null;
-  /** Nature des données publiées, en clair. */
-  nature: string | null;
-  /** Le document a été effectivement téléchargé et ouvert par la rédaction. */
-  recupere: boolean;
-  /** Première page du document (image locale), seulement s'il a été récupéré. */
-  couverture: string | null;
   /** Page d'origine (avec repère de page quand il existe). */
   url: string;
   /** Document de l'éditeur (PDF, fichier), s'il est distinct de la page d'origine. */
   urlDocument: string | null;
+}
+
+// ─── Bibliothèque documentaire (`/migrations/ressources`) ────────────────────
+// Fichier `app/assets/data/migrations/bibliotheque.json`, produit par
+// `npm run migrations:import`. N'est PAS chargé par le tableau de bord.
+
+/** Un document de la bibliothèque : la référence de la source + ses champs documentaires. */
+export interface MigrationsLibraryDocument extends MigrationsSource {
+  /** Langue du document, si connue. */
+  langue: string | null;
+  /** Type de publication (filtre « Catégorie »). */
+  categorie: string | null;
+  /** Nature des données publiées, en clair. */
+  nature: string | null;
+  /** Ce que contient le document, en une ou deux phrases. */
+  description: string | null;
+  /** Limites à connaître avant de citer ce document. */
+  limites: string | null;
+  /** Date de publication telle qu'attestée (« Décembre 2024 »), sinon `null` : jamais devinée. */
+  publieLe: string | null;
+  /** Clé de tri AAAA-MM : date de publication si connue, sinon fin de la période couverte. */
+  tri: string;
+  /** Années couvertes (filtre « Année »). */
+  annees: number[];
+  /** Indicateurs de l'Observatoire tirés de ce document. */
+  indicateurs: string[];
+  /** Le document a été effectivement téléchargé et ouvert par la rédaction. */
+  recupere: boolean;
+  /** Première page du document (image locale), seulement s'il a été récupéré. */
+  couverture: string | null;
+}
+
+/** Un organisme producteur de données (catalogue des sources). */
+export interface MigrationsOrganisation {
+  /** Identifiant d'ancre : `/migrations/ressources#source-<id>`. */
+  id: string;
+  /** Valeur de `groupe` des sources rattachées. */
+  groupe: string;
+  nom: string;
+  sigle: string | null;
+  description: string;
+  /** Nature des données produites. */
+  donnees: string;
+  perimetre: string;
+  /** Fréquence de publication ; `null` = non connue (jamais supposée). */
+  frequence: string | null;
+  limites: string;
+  site: { libelle: string; url: string };
+  /** Indicateurs de l'Observatoire alimentés par cet organisme (dérivés des observations). */
+  indicateurs: string[];
+  /** Graphiques du tableau de bord alimentés par cet organisme. */
+  figures: { ancre: string; libelle: string }[];
+  /** Identifiants des documents associés. */
+  documents: string[];
+}
+
+/** Une entrée du glossaire : sigle ou notion. */
+export interface MigrationsGlossaryEntry {
+  /** Identifiant d'ancre : `/migrations/ressources#glossaire-<id>`. */
+  id: string;
+  terme: string;
+  /** Développé du sigle (« Organisation internationale pour les migrations »), si c'en est un. */
+  developpe: string | null;
+  definition: string;
+}
+
+export interface MigrationsLibrary {
+  dateConsolidation: string;
+  documents: MigrationsLibraryDocument[];
+  organismes: MigrationsOrganisation[];
+  glossaire: MigrationsGlossaryEntry[];
 }
 
 export interface MigrationsObservation {
@@ -467,3 +533,23 @@ export interface MigrationsPortrait {
   miseAJour: string;
   evenementId: string | null;
 }
+
+/**
+ * Carte d'un portrait : ce qu'il faut pour la galerie, l'annuaire et les renvois
+ * (carte, chronologie). Ni récit, ni chronologie, ni liens : ceux-ci ne sont
+ * chargés que par la fiche.
+ */
+export type MigrationsPortraitCard = Pick<
+  MigrationsPortrait,
+  | 'id'
+  | 'slug'
+  | 'nomPublic'
+  | 'statut'
+  | 'age'
+  | 'dernieresNouvelles'
+  | 'annee'
+  | 'localite'
+  | 'departLieu'
+  | 'photo'
+  | 'evenementId'
+>;

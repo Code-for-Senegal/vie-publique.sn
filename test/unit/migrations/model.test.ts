@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import libraryJson from '../../../app/assets/data/migrations/bibliotheque.json';
 import eventsJson from '../../../app/assets/data/migrations/evenements.json';
 import mapJson from '../../../app/assets/data/migrations/map.json';
+import portraitsIndexJson from '../../../app/assets/data/migrations/portraits-index.json';
 import portraitsJson from '../../../app/assets/data/migrations/portraits.json';
 import snapshotJson from '../../../app/assets/data/migrations/snapshot.json';
 import {
@@ -16,7 +18,9 @@ import {
   periodToSentence,
   placeRows,
   placesCoverage,
+  slugifyAnchor,
   toCsv,
+  validateMigrationsLibrary,
   validateMigrationsSnapshot,
 } from '../../../shared/migrations';
 import {
@@ -25,10 +29,11 @@ import {
   parseCsv,
   PORTRAIT_COLUMNS,
   slugify,
+  toPortraitCard,
   toPublicEvents,
   toPublicPortraits,
 } from '../../../shared/migrations-editorial';
-import type { MigrationsSnapshot } from '../../../types/migrations';
+import type { MigrationsLibrary, MigrationsSnapshot } from '../../../types/migrations';
 import { demoEventRows, demoPortraitRows, PRIVATE_MARKER } from '../../fixtures/migrations/demo';
 
 const snapshot = snapshotJson as MigrationsSnapshot;
@@ -508,6 +513,30 @@ describe('portraits : seuls les champs publics validés sortent', () => {
     expect(portraitsJson.portraits).toEqual([]);
     // La mention du journaliste partenaire attend son accord.
     expect(portraitsJson.attribution.active).toBe(false);
+    // L'index (annuaire, tableau de bord) est écrit du même geste : il ne peut pas diverger.
+    expect(portraitsIndexJson.portraits).toEqual([]);
+    expect(portraitsIndexJson.attribution.active).toBe(false);
+  });
+
+  it('réduit une fiche à sa carte : ni récit, ni chronologie, ni liens', () => {
+    const [sheet] = toPublicPortraits(demoPortraitRows);
+    const card = toPortraitCard(sheet!);
+    expect(Object.keys(card).sort()).toEqual(
+      [
+        'age',
+        'annee',
+        'departLieu',
+        'dernieresNouvelles',
+        'evenementId',
+        'id',
+        'localite',
+        'nomPublic',
+        'photo',
+        'slug',
+        'statut',
+      ].sort(),
+    );
+    expect(JSON.stringify(card)).not.toContain(sheet!.recit.slice(0, 40));
   });
 });
 
@@ -685,5 +714,148 @@ describe('événements', () => {
     expect(toPublicEvents([{ ...base, lieu: { nom: 'Dakar', nature: 'ville' } }], placed)).toEqual(
       [],
     );
+  });
+});
+
+describe('bibliothèque documentaire (/migrations/ressources)', () => {
+  const library = libraryJson as MigrationsLibrary;
+  const root = resolve(__dirname, '../../..');
+  const dashboard = readFileSync(resolve(root, 'app/pages/migrations/index.vue'), 'utf8');
+  const cloneLibrary = (): MigrationsLibrary => JSON.parse(JSON.stringify(library));
+
+  it('passe la validation', () => {
+    expect(validateMigrationsLibrary(library, snapshot, dashboard)).toEqual([]);
+  });
+
+  it('reprend chaque source de l’instantané, sans en perdre', () => {
+    expect(library.documents.map((d) => d.id)).toEqual(snapshot.sources.map((s) => s.id));
+    expect(library.dateConsolidation).toBe(snapshot.dateConsolidation);
+  });
+
+  it('garde hors de l’instantané les champs propres à la bibliothèque', () => {
+    for (const source of snapshot.sources) {
+      expect(Object.keys(source).sort()).toEqual(
+        ['groupe', 'id', 'organisme', 'periode', 'publication', 'url', 'urlDocument'].sort(),
+      );
+    }
+  });
+
+  it('dérive les indicateurs d’un document de ses observations', () => {
+    const es26 = library.documents.find((d) => d.id === 'ES26')!;
+    expect(es26.indicateurs).toEqual(['Arrivées par voie maritime', 'Embarcations arrivées']);
+    // Cité pour le recoupement : aucun chiffre repris, aucun indicateur déclaré.
+    expect(library.documents.find((d) => d.id === 'HCR25')!.indicateurs).toEqual([]);
+    expect(library.organismes.find((o) => o.id === 'hcr')!.indicateurs).toEqual([]);
+  });
+
+  it('ne propose une couverture que pour un document effectivement récupéré', () => {
+    const covered = library.documents.filter((d) => d.couverture);
+    expect(covered.map((d) => d.id)).toEqual(['CF23', 'CF24', 'CF25', 'CF26']);
+    expect(covered.every((d) => d.recupere)).toBe(true);
+  });
+
+  it('n’invente ni date de publication, ni fréquence', () => {
+    // Une date non attestée reste absente ; le tri retombe sur la période couverte.
+    const undated = library.documents.filter((d) => !d.publieLe);
+    expect(undated.length).toBeGreaterThan(0);
+    expect(undated.every((d) => /^\d{4}-\d{2}$/.test(d.tri))).toBe(true);
+    expect(library.organismes.find((o) => o.id === 'cilmi')!.frequence).toBeNull();
+  });
+
+  it('rattache chaque organisme à ses documents et à des graphiques existants', () => {
+    expect(library.organismes.map((o) => o.id)).toEqual([
+      'interieur-espagne',
+      'cilmi',
+      'oim',
+      'caminando-fronteras',
+      'frontex',
+      'hcr',
+    ]);
+    for (const org of library.organismes) {
+      expect(org.documents.length).toBeGreaterThan(0);
+      for (const figure of org.figures) expect(dashboard).toContain(`id="${figure.ancre}"`);
+    }
+  });
+
+  it('définit dans le glossaire chaque sigle des infobulles, par ordre alphabétique', () => {
+    const terms = library.glossaire.map((g) => g.terme);
+    for (const sigle of snapshot.sigles) expect(terms).toContain(sigle.sigle);
+    expect(terms).toEqual([...terms].sort((a, b) => a.localeCompare(b, 'fr')));
+    expect(slugifyAnchor('Pays d’embarquement')).toBe('pays-d-embarquement');
+  });
+
+  it('refuse un lien de travail, un graphique inconnu ou un organisme sans document', () => {
+    const drive = cloneLibrary();
+    drive.documents[0]!.description = 'Voir https://drive.google.com/file/d/x';
+    expect(validateMigrationsLibrary(drive, snapshot, dashboard).join(' ')).toMatch(/Drive/);
+
+    const figure = cloneLibrary();
+    figure.organismes[0]!.figures = [{ ancre: 'fig-inexistante', libelle: 'X' }];
+    expect(validateMigrationsLibrary(figure, snapshot, dashboard).join(' ')).toMatch(
+      /fig-inexistante/,
+    );
+
+    const orphan = cloneLibrary();
+    orphan.organismes[0]!.groupe = 'Inconnu';
+    expect(validateMigrationsLibrary(orphan, snapshot, dashboard).length).toBeGreaterThan(0);
+  });
+});
+
+describe('architecture des pages : chaque route ne charge que ses données', () => {
+  const root = resolve(__dirname, '../../..');
+  const read = (file: string) => readFileSync(resolve(root, file), 'utf8');
+
+  it('le tableau de bord n’importe ni la bibliothèque, ni les fiches complètes', () => {
+    const files = [
+      'app/pages/migrations/index.vue',
+      'app/composables/useMigrationsEditorial.ts',
+      'app/composables/useMigrationsData.ts',
+      'app/layouts/migrations.vue',
+    ].map(read);
+    for (const source of files) {
+      expect(source).not.toMatch(/bibliotheque\.json/);
+      expect(source).not.toMatch(/portraits\.json/);
+      // L'index des cartes n'est lu qu'à la demande, jamais en import statique.
+      expect(source).not.toMatch(/^import .*portraits-index\.json/m);
+    }
+  });
+
+  it('l’annuaire charge les cartes, pas les récits', () => {
+    const directory = read('app/composables/useMigrationsDirectory.ts');
+    expect(directory).toMatch(/portraits-index\.json/);
+    expect(directory).not.toMatch(/portraits\.json/);
+  });
+
+  it('garde les sept sections du tableau de bord et les quatre de Ressources', () => {
+    const config = read('app/config/migrations.ts');
+    const ids = [...config.matchAll(/\{ id: '([a-z-]+)', numero: '(\d\d)'/g)].map((m) => m[1]);
+    expect(ids).toEqual([
+      'vue-ensemble',
+      'arrivees',
+      'bilan-humain',
+      'profils',
+      'carte',
+      'actualites',
+      'visages',
+      'documents',
+      'sources',
+      'methodologie',
+      'glossaire',
+    ]);
+    const dashboard = read('app/pages/migrations/index.vue');
+    for (const id of ids.slice(0, 7)) expect(dashboard).toContain(`id="${id}"`);
+    const resources = read('app/pages/migrations/ressources.vue');
+    for (const id of ids.slice(7)) expect(resources).toContain(`id="${id}"`);
+  });
+
+  it('offre une ancre stable à chacune des dix questions de méthode', () => {
+    const config = read('app/config/migrations.ts');
+    const resources = read('app/pages/migrations/ressources.vue');
+    const methods = [...config.matchAll(/\{ id: '([a-z-]+)', question:/g)].map((m) => m[1]);
+    expect(methods).toHaveLength(10);
+    for (const id of methods) expect(resources).toContain(`id="methode-${id}"`);
+    // Chaque graphique du tableau de bord renvoie vers une question existante.
+    const dashboard = read('app/pages/migrations/index.vue');
+    for (const [, id] of dashboard.matchAll(/method="([a-z-]+)"/g)) expect(methods).toContain(id);
   });
 });

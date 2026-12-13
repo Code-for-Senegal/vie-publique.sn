@@ -15,11 +15,10 @@
 
 ## Pistes (à instruire, non décidées)
 
-**Découpage en routes.** La page longue pourrait devenir un site à sections :
-`/migrations/explorer`, `/migrations/actualites`, `/migrations/disparus`,
-`/migrations/documents`, `/migrations/politiques`, `/migrations/conference`.
-Condition : **garder les ancres V1/V2 vivantes** (redirections 301 ou ancres conservées sur la
-page d'accueil de la section) — des liens partagés existent déjà.
+**Découpage en routes.** Engagé en V2.2 : `/migrations` (tableau de bord),
+`/migrations/ressources`, `/migrations/visages` (+ fiches) ; les anciennes ancres sont
+redirigées. Reste à instruire : `/migrations/actualites` (prévue, composants prêts),
+`/migrations/politiques`, `/migrations/conference`.
 
 **Domaine autonome.** Possible plus tard ; à arbitrer avec le SEO (autorité du domaine
 `vie-publique.sn`, hôte canonique `www`) et l'hébergement. Le layout isolé rend la bascule

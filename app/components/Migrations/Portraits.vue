@@ -1,31 +1,29 @@
 <script setup lang="ts">
 import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
-import type { MigrationsPortrait } from '~~/types/migrations';
+import type { MigrationsPortraitCard } from '~~/types/migrations';
 
 /**
- * « Les visages du drame » : galerie sobre. Chaque portrait mène à sa fiche, qui
- * a sa propre adresse (/migrations/visages/<slug>).
+ * Annuaire des portraits (`/migrations/visages`) : recherche par nom, filtres
+ * (année des dernières nouvelles, localité d'origine, situation vérifiée) et
+ * chargement progressif (« Voir plus »).
  *
- * Ne reçoit que des fiches PUBLIQUES (voir toPublicPortraits) : nom d'affichage
- * autorisé, date ou année des dernières nouvelles, localité si validée.
- * Pas de mise en scène : ni animation, ni compteur, ni total — la galerie n'est
- * pas un bilan et n'est pas exhaustive. Une disparition n'est pas un décès : la
- * situation vérifiée de chaque personne est toujours écrite.
- *
- * Les portraits avec photographie partagent un même cadre ; ceux qui n'en ont
- * pas sont présentés en cartes de texte compactes, sans image de remplacement.
+ * L'état initial vient de l'adresse (lien partagé rendu côté serveur) ; ensuite
+ * tout est local : rien ne recharge, la page ne bouge pas.
+ * La galerie n'est pas un bilan et n'est pas exhaustive : le nombre affiché est
+ * celui des portraits PUBLIÉS, et il est dit comme tel.
  */
-const props = defineProps<{ portraits: MigrationsPortrait[] }>();
+const props = defineProps<{ portraits: MigrationsPortraitCard[] }>();
 
-/** Recherche et filtres locaux : rien ne recharge, la page ne bouge pas. */
 const search = defineModel<string>('search', { required: true });
-/** Année des dernières nouvelles (paramètre d'URL `annee-visages`). */
 const year = defineModel<string>('year', { required: true });
-const place = ref('');
-const status = ref<MigrationsPortrait['statut'] | ''>('');
+const place = defineModel<string>('place', { required: true });
+const status = defineModel<string>('status', { required: true });
 
-const portraitLink = useMigrationsPortraitLink();
-const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fold = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
 const years = computed(() =>
   [...new Set(props.portraits.map((p) => p.annee).filter((y): y is number => y !== null))].sort(
@@ -38,7 +36,7 @@ const places = computed(() =>
   ),
 );
 const statuses = computed(() =>
-  (Object.keys(PORTRAIT_STATUS) as MigrationsPortrait['statut'][]).filter((key) =>
+  (Object.keys(PORTRAIT_STATUS) as MigrationsPortraitCard['statut'][]).filter((key) =>
     props.portraits.some((p) => p.statut === key),
   ),
 );
@@ -62,7 +60,7 @@ const resetFilters = () => {
 };
 
 // ─── « Voir plus » : la galerie s'allonge sur place, par lots ───
-const STEP = 12;
+const STEP = 24;
 const limit = ref(STEP);
 watch([search, year, place, status], () => (limit.value = STEP));
 /** Photographies d'abord, puis les portraits sans image : l'ordre éditorial est gardé dans chaque groupe. */
@@ -71,165 +69,97 @@ const ordered = computed(() => [
   ...filtered.value.filter((p) => !p.photo),
 ]);
 const visible = computed(() => ordered.value.slice(0, limit.value));
-const withPhoto = computed(() => visible.value.filter((p) => p.photo));
-const withoutPhoto = computed(() => visible.value.filter((p) => !p.photo));
 const remaining = computed(() => ordered.value.length - visible.value.length);
-
-/** Ligne de situation : « Sans nouvelles depuis mars 2025 ». */
-const situation = (p: MigrationsPortrait) =>
-  p.statut === 'disparu'
-    ? `Sans nouvelles depuis ${p.dernieresNouvelles}`
-    : `${PORTRAIT_STATUS[p.statut]} · dernières nouvelles : ${p.dernieresNouvelles}`;
 </script>
 
 <template>
   <div>
-    <template v-if="portraits.length">
-      <!-- Recherche et filtres : sur plusieurs lignes si besoin -->
-      <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
-        <label class="block min-w-0 max-sm:w-full">
-          <span class="obs-t3 block text-sm">Rechercher un nom</span>
-          <input
-            v-model="search"
-            type="search"
-            autocomplete="off"
-            enterkeyhint="search"
-            class="obs-input mt-1 w-64 max-w-full max-sm:w-full"
-          />
-        </label>
-        <label v-if="years.length > 1" class="block">
-          <span class="obs-t3 block text-sm">Dernières nouvelles</span>
-          <select v-model="year" class="obs-input mt-1">
-            <option value="">Toutes les années</option>
-            <option v-for="y in years" :key="y" :value="String(y)">{{ y }}</option>
-          </select>
-        </label>
-        <label v-if="places.length > 1" class="block min-w-0">
-          <span class="obs-t3 block text-sm">Localité d’origine</span>
-          <select v-model="place" class="obs-input mt-1 max-w-full">
-            <option value="">Toutes les localités</option>
-            <option v-for="name in places" :key="name" :value="name">{{ name }}</option>
-          </select>
-        </label>
-        <div
-          v-if="statuses.length > 1"
-          class="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Situation vérifiée"
+    <!-- Recherche et filtres : sur plusieurs lignes si besoin -->
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+      <label class="block min-w-0 max-sm:w-full">
+        <span class="obs-t3 block text-sm">Rechercher un nom</span>
+        <input
+          v-model="search"
+          type="search"
+          autocomplete="off"
+          enterkeyhint="search"
+          class="obs-input mt-1 w-64 max-w-full max-sm:w-full"
+        />
+      </label>
+      <label v-if="years.length > 1" class="block">
+        <span class="obs-t3 block text-sm">Dernières nouvelles</span>
+        <select v-model="year" class="obs-input mt-1">
+          <option value="">Toutes les années</option>
+          <option v-for="y in years" :key="y" :value="String(y)">{{ y }}</option>
+        </select>
+      </label>
+      <label v-if="places.length > 1" class="block min-w-0">
+        <span class="obs-t3 block text-sm">Localité d’origine</span>
+        <select v-model="place" class="obs-input mt-1 max-w-full">
+          <option value="">Toutes les localités</option>
+          <option v-for="name in places" :key="name" :value="name">{{ name }}</option>
+        </select>
+      </label>
+      <div
+        v-if="statuses.length > 1"
+        class="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Situation vérifiée"
+      >
+        <button
+          type="button"
+          class="obs-chip is-small"
+          :class="{ 'is-on': !status }"
+          :aria-pressed="!status"
+          @click="status = ''"
         >
-          <button
-            type="button"
-            class="obs-chip is-small"
-            :class="{ 'is-on': !status }"
-            :aria-pressed="!status"
-            @click="status = ''"
-          >
-            Toutes les situations
-          </button>
-          <button
-            v-for="key in statuses"
-            :key="key"
-            type="button"
-            class="obs-chip is-small"
-            :class="{ 'is-on': status === key }"
-            :aria-pressed="status === key"
-            @click="status = key"
-          >
-            {{ PORTRAIT_STATUS[key] }}
-          </button>
-        </div>
+          Toutes les situations
+        </button>
+        <button
+          v-for="key in statuses"
+          :key="key"
+          type="button"
+          class="obs-chip is-small"
+          :class="{ 'is-on': status === key }"
+          :aria-pressed="status === key"
+          @click="status = key"
+        >
+          {{ PORTRAIT_STATUS[key] }}
+        </button>
       </div>
-      <p class="sr-only" aria-live="polite">
-        {{ filtered.length }} portrait{{ filtered.length > 1 ? 's' : '' }} affiché{{
-          filtered.length > 1 ? 's' : ''
-        }}
-      </p>
+    </div>
 
-      <template v-if="filtered.length">
-        <!-- Portraits avec photographie : un même cadre pour tous -->
-        <ul
-          v-if="withPhoto.length"
-          class="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4"
-        >
-          <li v-for="portrait in withPhoto" :key="portrait.id">
-            <NuxtLink :to="portraitLink(portrait.slug)" class="group block">
-              <MigrationsPhoto
-                :photo="{ ...portrait.photo!, alt: `Portrait de ${portrait.nomPublic}` }"
-                ratio="4/5"
-                sizes="(min-width: 1024px) 16rem, (min-width: 640px) 30vw, 46vw"
-                bare
-              />
-              <span class="obs-serif obs-t1 mt-3 block text-lg leading-snug group-hover:underline">
-                {{ portrait.nomPublic }}
-              </span>
-              <span class="obs-t2 mt-0.5 block text-sm">{{ situation(portrait) }}</span>
-              <span v-if="portrait.localite" class="obs-t3 block text-sm">
-                {{ portrait.localite }}
-              </span>
-            </NuxtLink>
-          </li>
-        </ul>
-
-        <!-- Portraits sans photographie : cartes de texte, sans image de remplacement -->
-        <ul
-          v-if="withoutPhoto.length"
-          class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3"
-          :class="withPhoto.length ? 'mt-10' : 'mt-8'"
-        >
-          <li v-for="portrait in withoutPhoto" :key="portrait.id">
-            <NuxtLink :to="portraitLink(portrait.slug)" class="obs-portrait-text group">
-              <span class="obs-serif obs-t1 block text-lg leading-snug group-hover:underline">
-                {{ portrait.nomPublic
-                }}<template v-if="portrait.age">
-                  <span class="obs-t3 font-sans text-sm">, {{ portrait.age }}</span></template
-                >
-              </span>
-              <span class="obs-t2 mt-1 block text-sm">{{ situation(portrait) }}</span>
-              <span v-if="portrait.localite" class="obs-t3 block text-sm">
-                {{ portrait.localite }}
-              </span>
-              <span class="obs-accent mt-2 block text-sm font-medium">Lire le portrait</span>
-            </NuxtLink>
-          </li>
-        </ul>
-
-        <p v-if="remaining > 0" class="mt-8">
-          <button type="button" class="obs-more" @click="limit += STEP">
-            Voir plus de portraits
-            <span class="obs-t3 obs-num font-normal">({{ remaining }})</span>
-          </button>
-        </p>
+    <p class="obs-t3 mt-5 text-sm" aria-live="polite">
+      <template v-if="filtering">
+        {{ filtered.length }} portrait{{ filtered.length > 1 ? 's' : '' }} sur
+        {{ portraits.length }} publié{{ portraits.length > 1 ? 's' : '' }}
+        ·
+        <button type="button" class="obs-link" @click="resetFilters">
+          Réinitialiser les filtres
+        </button>
       </template>
-      <p v-else class="obs-t2 mt-8 text-[15px]">
-        Aucun portrait ne correspond à cette recherche.
-        <button type="button" class="obs-link" @click="resetFilters">Tout afficher</button>
-      </p>
-      <p v-if="filtering && filtered.length" class="mt-4 text-sm">
-        <button type="button" class="obs-link" @click="resetFilters">Effacer les filtres</button>
+      <template v-else>
+        {{ portraits.length }} portrait{{ portraits.length > 1 ? 's' : '' }} publié{{
+          portraits.length > 1 ? 's' : ''
+        }}
+        à ce jour
+      </template>
+    </p>
+
+    <template v-if="filtered.length">
+      <MigrationsPortraitGrid :portraits="visible" class="mt-6" />
+      <p v-if="remaining > 0" class="mt-8">
+        <button type="button" class="obs-more" @click="limit += STEP">
+          Voir plus de portraits
+          <span class="obs-t3 obs-num font-normal">({{ remaining }})</span>
+        </button>
       </p>
     </template>
-
-    <!-- État vide : dit ce qui sera publié, sans rien simuler -->
-    <div v-else class="obs-portrait-empty">
-      <p class="obs-serif obs-t1 text-2xl leading-snug sm:text-[28px]">
-        Les premiers portraits sont en cours de vérification.
-      </p>
-      <p class="obs-t2 mt-4 max-w-xl text-[15px] leading-relaxed">
-        Chaque portrait est publié avec l’accord de la famille, après vérification de la situation
-        actuelle de la personne. Aucun n’est mis en ligne automatiquement.
-      </p>
-    </div>
+    <p v-else class="obs-t2 mt-6 text-[15px]">Aucun portrait ne correspond à cette recherche.</p>
   </div>
 </template>
 
 <style scoped>
-.obs-portrait-text {
-  display: block;
-  height: 100%;
-  padding: 1rem 0 1.1rem;
-  border-top: 1px solid var(--obs-rule);
-}
-
 .obs-more {
   min-height: 2.75rem;
   padding: 0.6rem 1.25rem;
@@ -242,11 +172,5 @@ const situation = (p: MigrationsPortrait) =>
 
 .obs-more:hover {
   border-color: var(--obs-ink);
-}
-
-.obs-portrait-empty {
-  max-width: 44rem;
-  padding: 2rem 0 0.5rem;
-  border-top: 2px solid var(--obs-ink);
 }
 </style>

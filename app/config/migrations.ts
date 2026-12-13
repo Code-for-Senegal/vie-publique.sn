@@ -1,8 +1,14 @@
 /**
- * Navigation de l'Observatoire des migrations (`/migrations`).
- * Une seule page longue : chaque entrée est une ancre, dans l'ordre de lecture.
- * Les identifiants sont des fragments d'URL publics — ne pas les renommer
- * (les sept ancres de la V1 sont conservées ; `actualites` et `visages` s'ajoutent).
+ * Navigation de l'Observatoire des migrations (`/migrations/**`).
+ *
+ * Trois pages générales, un même habillage :
+ *   /migrations              tableau de bord (sept sections en défilement continu)
+ *   /migrations/ressources   bibliothèque, catalogue des sources, méthodologie, glossaire
+ *   /migrations/visages      annuaire des portraits (+ une fiche par portrait)
+ *
+ * Les identifiants de section sont des fragments d'URL publics : ne pas les
+ * renommer. Une ancre retirée du tableau de bord reste honorée par
+ * `MIGRATIONS_LEGACY_ANCHORS`.
  */
 export interface MigrationsSectionDef {
   id: string;
@@ -10,6 +16,20 @@ export interface MigrationsSectionDef {
   label: string;
 }
 
+export const MIGRATIONS_PATHS = {
+  dashboard: '/migrations',
+  resources: '/migrations/ressources',
+  faces: '/migrations/visages',
+} as const;
+
+/**
+ * Référencement de la section. `false` pendant le développement : toutes les pages
+ * sont en `noindex`. À passer à `true` au lancement (avec `sitemap.exclude`, voir la
+ * doc du module). Les fiches nominatives, elles, restent TOUJOURS en `noindex`.
+ */
+export const MIGRATIONS_INDEXABLE = false;
+
+/** Sommaire du tableau de bord. */
 export const MIGRATIONS_SECTIONS: MigrationsSectionDef[] = [
   { id: 'vue-ensemble', numero: '01', label: 'Vue d’ensemble' },
   { id: 'arrivees', numero: '02', label: 'Arrivées aux Canaries' },
@@ -18,21 +38,65 @@ export const MIGRATIONS_SECTIONS: MigrationsSectionDef[] = [
   { id: 'carte', numero: '05', label: 'Explorer les territoires' },
   { id: 'actualites', numero: '06', label: 'Actualités et chronologie' },
   { id: 'visages', numero: '07', label: 'Les visages du drame' },
-  { id: 'ressources', numero: '08', label: 'Dossiers et documents' },
-  { id: 'sources', numero: '09', label: 'Sources et méthode' },
+];
+
+/** Sommaire de la page « Sources et méthodologie ». */
+export const MIGRATIONS_RESOURCE_SECTIONS: MigrationsSectionDef[] = [
+  { id: 'documents', numero: '01', label: 'Bibliothèque documentaire' },
+  { id: 'sources', numero: '02', label: 'Catalogue des sources' },
+  { id: 'methodologie', numero: '03', label: 'Méthodologie' },
+  { id: 'glossaire', numero: '04', label: 'Glossaire et sigles' },
+];
+
+/** Menu « Explorer » : sections statistiques et cartographiques du tableau de bord. */
+export const MIGRATIONS_EXPLORE: { id: string; label: string; hint: string }[] = [
+  {
+    id: 'arrivees',
+    label: 'Arrivées aux Canaries',
+    hint: 'Années complètes, cumul à date, focus Sénégal',
+  },
+  { id: 'bilan-humain', label: 'Bilan humain', hint: 'Décès et disparitions documentés' },
+  {
+    id: 'profils',
+    label: 'Qui part du Sénégal ?',
+    hint: 'Départs signalés, nationalités, profils',
+  },
+  {
+    id: 'carte',
+    label: 'Explorer les territoires',
+    hint: 'Route atlantique, lieux de départ, événements',
+  },
 ];
 
 /**
- * Entrées principales de l'en-tête. Chacune mène à une section de CETTE page
- * (pas de sous-page) et reste allumée tant qu'on lit l'une de ses sections.
+ * Anciennes ancres du tableau de bord (V1 à V2.1), désormais sur la page
+ * Ressources : `/migrations#sources` → `/migrations/ressources#sources`.
  */
-export const MIGRATIONS_MAIN_NAV: { label: string; to: string; sections: string[] }[] = [
-  { label: 'Tableau de bord', to: 'arrivees', sections: ['arrivees', 'bilan-humain', 'profils'] },
-  { label: 'Explorer', to: 'carte', sections: ['carte'] },
-  { label: 'Actualités', to: 'actualites', sections: ['actualites'] },
-  { label: 'Les visages du drame', to: 'visages', sections: ['visages'] },
-  { label: 'Documents', to: 'ressources', sections: ['ressources', 'sources'] },
-];
+export const MIGRATIONS_LEGACY_ANCHORS: Record<string, string> = {
+  ressources: 'documents',
+  documents: 'documents',
+  sources: 'sources',
+  methodologie: 'methodologie',
+  glossaire: 'glossaire',
+};
+
+/**
+ * Questions de la méthodologie. Chaque identifiant est une ancre STABLE de la page
+ * Ressources (`#methode-<id>`), vers laquelle un graphique peut renvoyer.
+ */
+export const MIGRATIONS_METHODS = [
+  { id: 'collecte', question: 'Comment les données sont-elles collectées ?' },
+  { id: 'verification', question: 'Comment sont-elles vérifiées ?' },
+  { id: 'arrivees-departs', question: 'Quelle différence entre arrivée, départ et interception ?' },
+  { id: 'nationalite', question: 'Quelle différence entre nationalité et pays de départ ?' },
+  { id: 'bilan-humain', question: 'Comment sont comptabilisés les décès et disparitions ?' },
+  { id: 'ecarts', question: 'Pourquoi les chiffres diffèrent-ils selon les organismes ?' },
+  { id: 'evolutions', question: 'Comment sont calculées les évolutions ?' },
+  { id: 'donnees-manquantes', question: 'Comment sont traitées les données manquantes ?' },
+  { id: 'lieux', question: 'Comment sont géolocalisés les lieux de départ ?' },
+  { id: 'actualisation', question: 'À quelle fréquence les données sont-elles actualisées ?' },
+] as const;
+export type MigrationsMethodId = (typeof MIGRATIONS_METHODS)[number]['id'];
 
 /** Vues locales de l'explorateur (paramètre d'URL `vue`). */
 export const MIGRATIONS_MAP_VIEWS = [
@@ -46,6 +110,6 @@ export type MigrationsMapView = (typeof MIGRATIONS_MAP_VIEWS)[number]['id'];
 export const useMigrationsActiveSection = () =>
   useState<string>('migrations-active-section', () => MIGRATIONS_SECTIONS[0]!.id);
 
-/** Mode présentation (une figure à la fois) : ouvert depuis l'en-tête, géré par la page. */
+/** Mode présentation (une figure à la fois) : ouvert depuis l'en-tête, géré par le tableau de bord. */
 export const useMigrationsPresenting = () =>
   useState<boolean>('migrations-presenting', () => false);

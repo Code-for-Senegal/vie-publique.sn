@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
 import { toCsv } from '#shared/migrations';
+import { MIGRATIONS_PATHS, type MigrationsMethodId } from '~/config/migrations';
 import type { MigrationsDataRow } from '~~/types/migrations';
 
 /**
@@ -11,6 +12,8 @@ import type { MigrationsDataRow } from '~~/types/migrations';
  * vérification) est dépliable : rien de répété sous chaque graphique, mais le
  * document d'origine reste à deux actions au plus (« Source » l'ouvre directement
  * quand la figure n'a qu'une source, sinon « Source » déplie la liste).
+ * « Méthode » garde sur place les précautions propres au graphique, puis renvoie
+ * à la question correspondante de la page Ressources (`method`).
  * Aucune valeur ne dépend du survol.
  */
 interface Props {
@@ -27,9 +30,15 @@ interface Props {
   csvName: string;
   /** Filtres locaux à conserver dans le lien partagé. */
   shareQuery?: Record<string, string>;
+  /** Question de la méthodologie à laquelle renvoyer (page Ressources, `#methode-<id>`). */
+  method?: MigrationsMethodId;
 }
 
-const props = withDefaults(defineProps<Props>(), { subtitle: undefined, shareQuery: () => ({}) });
+const props = withDefaults(defineProps<Props>(), {
+  subtitle: undefined,
+  shareQuery: () => ({}),
+  method: 'collecte',
+});
 
 const { snapshot } = useMigrationsData();
 const sourceById = new Map(snapshot.sources.map((s) => [s.id, s]));
@@ -75,14 +84,25 @@ const formatValue = (row: MigrationsDataRow) =>
 // Un seul panneau ouvert à la fois : le pied reste court.
 const panel = ref<'methode' | 'donnees' | null>(null);
 const toggle = (name: 'methode' | 'donnees') => (panel.value = panel.value === name ? null : name);
+// Le tableau des données n'est construit qu'à sa première ouverture : des centaines
+// de lignes masquées alourdiraient inutilement la page (HTML et nombre d'éléments).
+const tableBuilt = ref(false);
+watch(panel, (name) => {
+  if (name === 'donnees') tableBuilt.value = true;
+});
 
 // Marque d'ordre d'octets : sans elle, un tableur lit les accents de travers.
 const BOM = String.fromCharCode(0xfeff);
-const csvHref = computed(
-  () =>
-    `data:text/csv;charset=utf-8,${encodeURIComponent(
-      BOM + toCsv(props.rows, snapshot.sources, snapshot.dateConsolidation),
-    )}`,
+// Le fichier est préparé dans le navigateur, une fois la page affichée : le HTML
+// envoyé par le serveur ne transporte pas une copie encodée de chaque tableau.
+const mounted = ref(false);
+onMounted(() => (mounted.value = true));
+const csvHref = computed(() =>
+  mounted.value
+    ? `data:text/csv;charset=utf-8,${encodeURIComponent(
+        BOM + toCsv(props.rows, snapshot.sources, snapshot.dateConsolidation),
+      )}`
+    : undefined,
 );
 
 // ─── Export PNG ───
@@ -272,11 +292,28 @@ const exportPng = async () => {
         <div v-if="$slots.method" class="obs-t2 mt-3 max-w-2xl space-y-2 leading-relaxed">
           <slot name="method" />
         </div>
+        <p class="mt-3">
+          <NuxtLink
+            :to="{ path: MIGRATIONS_PATHS.resources, hash: `#methode-${method}` }"
+            prefetch-on="interaction"
+            class="obs-link"
+          >
+            Méthode détaillée<span class="sr-only"> : « {{ title }} »</span>
+          </NuxtLink>
+          <span class="obs-t3" aria-hidden="true"> · </span>
+          <NuxtLink
+            :to="{ path: MIGRATIONS_PATHS.resources, hash: '#sources' }"
+            prefetch-on="interaction"
+            class="obs-link"
+          >
+            Catalogue des sources
+          </NuxtLink>
+        </p>
       </div>
 
       <!-- Détail dépliable : tableau des données -->
       <div v-show="panel === 'donnees'" :id="`${id}-donnees`" class="obs-figure-panel">
-        <table class="obs-t2 w-full text-left text-[13px]">
+        <table v-if="tableBuilt" class="obs-t2 w-full text-left text-[13px]">
           <caption class="sr-only">
             {{
               title

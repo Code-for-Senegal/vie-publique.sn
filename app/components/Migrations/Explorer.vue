@@ -14,7 +14,7 @@ import type {
   MigrationsDataRow,
   MigrationsEvent,
   MigrationsPlace,
-  MigrationsPortrait,
+  MigrationsPortraitCard,
 } from '~~/types/migrations';
 
 /**
@@ -33,7 +33,7 @@ import type {
  * Un repère est le CENTRE d'une localité, à usage statistique : jamais un point
  * d'embarquement.
  */
-const props = defineProps<{ events: MigrationsEvent[]; portraits: MigrationsPortrait[] }>();
+const props = defineProps<{ events: MigrationsEvent[]; portraits: MigrationsPortraitCard[] }>();
 
 const view = defineModel<MigrationsMapView>('view', { required: true });
 const periodKey = defineModel<string>('period', { required: true });
@@ -383,6 +383,7 @@ const figure = computed(() => {
 
     <MigrationsFigure
       id="fig-carte"
+      method="lieux"
       class="mt-8"
       :title="figure.title"
       :periode="figure.periode"

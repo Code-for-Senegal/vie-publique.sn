@@ -4,7 +4,7 @@ import type {
   MigrationsEvent,
   MigrationsEventFigure,
   MigrationsFigureStatus,
-  MigrationsPortrait,
+  MigrationsPortraitCard,
 } from '~~/types/migrations';
 
 /**
@@ -17,7 +17,7 @@ import type {
  * Un chiffre est confirmé, provisoire ou inconnu ; il n'est jamais déduit par
  * soustraction, ni ajouté aux totaux officiels de la page.
  */
-const props = defineProps<{ events: MigrationsEvent[]; portraits: MigrationsPortrait[] }>();
+const props = defineProps<{ events: MigrationsEvent[]; portraits: MigrationsPortraitCard[] }>();
 const emit = defineEmits<{ locate: [id: string] }>();
 const portraitLink = useMigrationsPortraitLink();
 

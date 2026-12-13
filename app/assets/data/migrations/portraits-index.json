@@ -1,0 +1,8 @@
+{
+  "_lisezMoi": "Cartes des portraits publiés (annuaire et tableau de bord). Fichier produit par `npm run migrations:portraits` avec portraits.json : ne pas le modifier à la main.",
+  "attribution": {
+    "active": false
+  },
+  "dateActualisation": null,
+  "portraits": []
+}

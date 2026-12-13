@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { MIGRATIONS_PATHS } from '~/config/migrations';
 import type { MigrationsPortraitLinkType } from '~~/types/migrations';
 
 /**
@@ -10,18 +11,20 @@ import type { MigrationsPortraitLinkType } from '~~/types/migrations';
  * famille, sans mineur identifiable (voir toPublicPortraits). Tout autre slug
  * répond 404. La fiche ne montre que les champs publics ; ni contact, ni note de
  * travail, ni preuve d'accord n'atteignent cette page.
- * Comme toute la section, la page reste en `noindex` (posé par le layout).
+ * Une fiche nominative reste TOUJOURS en `noindex` (posé par le layout), même
+ * quand le reste de la section est référencé.
  */
 definePageMeta({ layout: 'migrations', colorMode: 'light' });
 
 const route = useRoute();
-const { events, portraits, attribution, demo } = await useMigrationsEditorial();
+// Seule CETTE fiche est chargée : ni l'annuaire, ni les autres récits.
+const { sheet, demo } = await useMigrationsPortraitSheet(String(route.params.slug));
 const portraitLink = useMigrationsPortraitLink();
 
-const portrait = portraits.find((p) => p.slug === route.params.slug);
-if (!portrait) {
+if (!sheet) {
   throw createError({ statusCode: 404, statusMessage: 'Portrait introuvable', fatal: true });
 }
+const { portrait, event, others, attribution } = sheet;
 
 const formatDate = (iso: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(iso)
@@ -32,9 +35,6 @@ const formatDate = (iso: string) =>
         timeZone: 'UTC',
       })
     : iso;
-
-const event = events.find((e) => e.id === portrait.evenementId) ?? null;
-const backQuery = demo ? { demo: '1' } : undefined;
 
 /** Ce que l'on sait, champ par champ. Un champ non validé n'est pas affiché. */
 const facts = [
@@ -56,12 +56,31 @@ const linkGroups = LINK_GROUPS.map((group) => ({
   links: portrait.liens.filter((link) => link.type === group.type),
 })).filter((group) => group.links.length);
 
-/** Autres portraits, pour poursuivre la lecture. */
-const others = portraits.filter((p) => p.id !== portrait.id).slice(0, 3);
+// ─── SEO (en dernier) ────────────────────────────────────────────────────────
+// Fiche nominative : `noindex` posé par le layout, quel que soit le référencement
+// du reste de la section. Elle garde un titre et une description propres pour le partage.
+const seoTitle = `${portrait.nomPublic} · Les visages du drame`;
+const seoDescription = `${PORTRAIT_STATUS[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
+const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
+  /\/$/,
+  '',
+);
+const pageUrl = `${siteUrl}${MIGRATIONS_PATHS.faces}/${portrait.slug}`;
 
 useSeoMeta({
-  title: `${portrait.nomPublic} · Les visages du drame`,
-  description: `${PORTRAIT_STATUS[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations.`,
+  title: seoTitle,
+  description: seoDescription,
+  ogUrl: pageUrl,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
+  ogType: 'article',
+  twitterCard: 'summary',
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
+});
+useHead({
+  titleTemplate: '%s | Observatoire des migrations',
+  link: [{ rel: 'canonical', href: pageUrl }],
 });
 </script>
 
@@ -74,10 +93,22 @@ useSeoMeta({
       </p>
     </DevOnly>
 
-    <nav aria-label="Retour" class="text-sm">
-      <NuxtLink :to="{ path: '/migrations', query: backQuery, hash: '#visages' }" class="obs-link">
-        <span aria-hidden="true">←</span> Les visages du drame
-      </NuxtLink>
+    <nav aria-label="Fil d’Ariane" class="text-[13px]">
+      <ol class="obs-t3 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <li>
+          <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-link">
+            Observatoire des migrations
+          </MigrationsNavLink>
+        </li>
+        <li aria-hidden="true">›</li>
+        <li>
+          <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
+            Les visages du drame
+          </MigrationsNavLink>
+        </li>
+        <li aria-hidden="true">›</li>
+        <li class="obs-t2" aria-current="page">{{ portrait.nomPublic }}</li>
+      </ol>
     </nav>
 
     <div class="obs-fiche-grid mt-6">
@@ -149,13 +180,14 @@ useSeoMeta({
       <section v-if="event" aria-labelledby="fiche-evenement" class="mt-10">
         <h2 id="fiche-evenement" class="obs-block-title">Événement lié</h2>
         <p class="obs-t2 mt-2 text-[15px] leading-relaxed">
-          <NuxtLink
-            :to="{ path: '/migrations', query: backQuery, hash: `#evenement-${event.id}` }"
+          <MigrationsNavLink
+            :path="MIGRATIONS_PATHS.dashboard"
+            :hash="`evenement-${event.id}`"
             class="obs-link"
           >
             {{ event.titre }}
-          </NuxtLink>
-          · {{ formatDate(event.dateFait) }}, {{ event.lieu.nom }}
+          </MigrationsNavLink>
+          · {{ formatDate(event.date) }}<template v-if="event.lieu">, {{ event.lieu }}</template>
         </p>
       </section>
 
@@ -213,12 +245,9 @@ useSeoMeta({
         </li>
       </ul>
       <p class="mt-6 text-sm">
-        <NuxtLink
-          :to="{ path: '/migrations', query: backQuery, hash: '#visages' }"
-          class="obs-link"
-        >
+        <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
           Voir tous les portraits
-        </NuxtLink>
+        </MigrationsNavLink>
       </p>
     </aside>
   </article>
