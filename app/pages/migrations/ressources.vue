@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
 import { AUDIT_LABELS, expandMonths } from '#shared/migrations';
+import { yearEndCaveat } from '#shared/migrations-periods';
 import libraryJson from '~/assets/data/migrations/bibliotheque.json';
 import photosJson from '~/assets/data/migrations/photos.json';
 import {
@@ -127,6 +128,8 @@ const { data: siteDocuments } = await useAsyncData<MigrationsRelatedItem[]>(
 // ─── 03 · Méthodologie : phrases calculées depuis les données ────────────────
 
 const latestToll = toll.filter((t) => !t.partial && t.atlantic).at(-1) ?? null;
+/** « Les bilans 2024 et 2025 sont arrêtés au 15 décembre. » — tiré des périodes des données. */
+const tollCaveat = yearEndCaveat(toll.filter((t) => !t.partial).map((t) => t.period));
 const lastDeparture = departures.at(-1) ?? null;
 /** Années ENTIÈRES de la série Frontex : les seules dont on cite le total. */
 const frontexFull = model.frontex.years.filter((y) => y.complete).slice(-2);
@@ -672,6 +675,13 @@ useHead({
                   Ses publications réunissent décès et disparitions, et ne couvrent pas toutes la
                   même durée : les bilans ne se comparent pas terme à terme. « Autres routes vers
                   l’Espagne » est obtenu par différence : total publié moins route atlantique.
+                </p>
+                <p>
+                  Certains bilans annuels sont arrêtés avant le 31 décembre.
+                  <template v-if="tollCaveat">{{ tollCaveat }}</template>
+                  Le tableau de bord les désigne par leur année de référence, sans les présenter
+                  comme des années civiles complètes ; les périodes exactes sont précisées dans les
+                  sources et dans les tableaux de données.
                 </p>
                 <p>
                   Aucun taux de mortalité n’est calculé : rapporter ces victimes aux arrivées

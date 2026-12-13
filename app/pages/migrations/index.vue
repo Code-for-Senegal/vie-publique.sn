@@ -6,8 +6,8 @@ import {
   frontexRows,
   monthSpanLabel,
   observationToRow,
-  shortPeriodLabel,
 } from '#shared/migrations';
+import { shortStatPeriod, yearEndCaveat } from '#shared/migrations-periods';
 import {
   MIGRATIONS_LEGACY_ANCHORS,
   MIGRATIONS_MAP_VIEWS,
@@ -91,9 +91,6 @@ const headlineKey = ref(
 );
 const headline = computed(() => headlines.find((h) => h.key === headlineKey.value) ?? headlines[0]);
 
-/** Période d'un chiffre clé, en bref (« Janv. – nov. 2026 », « Année 2025 »). */
-const headlinePeriod = (periode: string, year: number) =>
-  periode === 'année complète' ? `Année ${year}` : shortPeriodLabel(periode);
 /** Base de comparaison de l'évolution (« Par rapport à janvier – novembre 2025 »). */
 const headlineBasis = computed(() => {
   const h = headline.value;
@@ -196,6 +193,8 @@ const senegaleseYears = [...model.senegalese].sort((a, b) => a.year - b.year);
 
 const tollAnnual = toll.filter((t) => !t.partial);
 const tollPartial = toll.filter((t) => t.partial);
+/** « Les bilans 2024 et 2025 sont arrêtés au 15 décembre. » — si les périodes diffèrent. */
+const tollCaveat = yearEndCaveat(tollAnnual.map((t) => t.period));
 const tollMax = Math.max(...toll.map((t) => t.total?.value ?? 0), 1);
 const tollRows = (periods: typeof toll) => periods.flatMap((t) => rowsOf(t.total, t.atlantic));
 /** Part de la route atlantique dans le dernier bilan annuel (titre du graphique). */
@@ -229,7 +228,7 @@ const departureBars = (pick: 'persons' | 'boats'): BarRow[] =>
   departures
     .filter((d) => d[pick] !== null)
     .map((d) => ({
-      label: expandMonths(d.periode),
+      label: shortStatPeriod(d.periode),
       value: d[pick]!,
       tone: d.key === periodKeySelected.value ? 'strong' : 'soft',
     }));
@@ -463,7 +462,7 @@ useHead({
                 <span class="min-w-0">
                   <span class="obs-hero-label">Personnes arrivées aux Canaries</span>
                   <span class="obs-hero-meta">
-                    {{ headlinePeriod(headline.arrivals.periode, headline.year) }}
+                    {{ headline.arrivals.periodeCourte }}
                   </span>
                   <span class="obs-hero-meta">
                     Toutes nationalités<template v-if="headline.boats !== null">
@@ -484,7 +483,7 @@ useHead({
                   <template v-if="headline.toll">
                     <span class="obs-hero-meta">
                       Route atlantique ·
-                      {{ headlinePeriod(headline.toll.periode, headline.year) }}
+                      {{ headline.toll.periodeCourte }}
                     </span>
                     <span class="obs-hero-meta">{{ headline.toll.source }}</span>
                   </template>
@@ -772,12 +771,10 @@ useHead({
                 {{ formatNumber(latestToll.atlantic.value) }}
               </p>
               <p class="obs-t1 mt-4 max-w-md text-xl leading-snug sm:text-2xl">
-                Personnes mortes ou disparues sur la route atlantique vers les Canaries
+                Personnes mortes ou disparues sur la route atlantique vers les Canaries en
+                {{ latestToll.shortLabel }}
               </p>
-              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">
-                <span class="block first-letter:uppercase">{{ latestToll.label }}</span>
-                Selon Caminando Fronteras
-              </p>
+              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">Source : Caminando Fronteras</p>
               <p class="mt-7">
                 <a href="#visages" class="obs-cta">
                   Découvrir les visages du drame <span aria-hidden="true">&nbsp;→</span>
@@ -803,13 +800,16 @@ useHead({
                   ? `En ${latestToll.year}, la route des Canaries représente ${tollShare} % des décès et disparitions documentés sur les routes migratoires vers l’Espagne`
                   : 'Décès et disparitions documentés sur les routes vers l’Espagne'
               "
-              :subtitle="latestToll ? cap(latestToll.label) : undefined"
               :periode="`${tollAnnual[0]!.year}–${tollAnnual.at(-1)!.year}`"
               unite="personnes (décès et disparitions réunis)"
               :rows="tollRows(tollAnnual)"
               csv-name="observatoire-migrations-bilan-humain"
             >
               <MigrationsTollStack :periods="tollAnnual" :max="tollMax" />
+              <!-- Périodes de collecte inégales : la précision reste près du graphique -->
+              <p v-if="tollCaveat" class="obs-t3 mt-4 text-[13px] leading-relaxed">
+                {{ tollCaveat }} Les périodes exactes figurent dans les sources.
+              </p>
               <template #method>
                 <p>
                   « Autres routes vers l’Espagne » est calculé par différence : total publié moins
@@ -824,7 +824,6 @@ useHead({
               id="fig-bilan-humain-partiel"
               method="bilan-humain"
               :title="`Bilan provisoire ${tollPartial.at(-1)!.year}`"
-              :subtitle="tollPartial.map((t) => shortPeriodLabel(t.label)).join(' ; ')"
               :periode="tollPartial.map((t) => t.periode).join(' ; ')"
               unite="personnes (décès et disparitions réunis)"
               :rows="tollRows(tollPartial)"
@@ -865,7 +864,7 @@ useHead({
                     :aria-pressed="d.key === periodKeySelected"
                     @click="periodKeySelected = d.key"
                   >
-                    {{ expandMonths(d.periode) }}
+                    {{ shortStatPeriod(d.periode) }}
                   </button>
                 </div>
                 <dl class="obs-keys mt-7" aria-live="polite">
@@ -934,8 +933,8 @@ useHead({
                 :share-query="{ periode: periodKeySelected }"
               >
                 <MigrationsStackedBars
-                  :periods="sexAge.map((p) => ({ ...p, periode: expandMonths(p.periode) }))"
-                  :current="expandMonths(departure.periode)"
+                  :periods="sexAge.map((p) => ({ ...p, periode: shortStatPeriod(p.periode) }))"
+                  :current="shortStatPeriod(departure.periode)"
                 />
               </MigrationsFigure>
 

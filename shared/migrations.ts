@@ -26,6 +26,10 @@ import type {
   MigrationsValue,
   MigrationsYearValue,
 } from '../types/migrations';
+// Seul import de valeur du fichier. L'extension est requise par Node, qui exécute ce
+// module tel quel depuis le script d'import ; tsc la refuse hors de ce cas.
+// @ts-expect-error TS5097 : extension `.ts` imposée par l'exécution directe sous Node
+import { annualReportLabel, formatStatPeriod, parseStatPeriod } from './migrations-periods.ts';
 
 // ─── Intitulés du classeur (un seul endroit) ─────────────────────────────────
 
@@ -131,39 +135,6 @@ export function rangeToSentence(range: string): string {
   return to ? `du ${from!.trim()} au ${to.trim()}` : expandMonths(range);
 }
 
-const MONTH_ABBR: Record<string, string> = {
-  janvier: 'janv.',
-  février: 'févr.',
-  mars: 'mars',
-  avril: 'avr.',
-  mai: 'mai',
-  juin: 'juin',
-  juillet: 'juil.',
-  août: 'août',
-  septembre: 'sept.',
-  octobre: 'oct.',
-  novembre: 'nov.',
-  décembre: 'déc.',
-};
-
-/**
- * Période en bref, pour un chiffre clé : « du 1er janvier au 30 novembre 2026 » →
- * « Janv. – nov. 2026 ». Si la période ne finit pas un dernier jour de mois, les
- * jours sont gardés (« 1er janv. – 15 déc. 2025 ») : la borne exacte compte.
- */
-export function shortPeriodLabel(sentence: string): string {
-  const m = sentence.match(/^du 1er (\S+) au (\d+) (\S+) (20\d{2})$/);
-  if (!m) return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-  const [, from, day, to, year] = m as unknown as [string, string, string, string, string];
-  const monthIndex = MONTH_NAMES.indexOf(to);
-  const lastDay = new Date(Date.UTC(Number(year), monthIndex + 1, 0)).getUTCDate();
-  const a = MONTH_ABBR[from] ?? from;
-  const b = MONTH_ABBR[to] ?? to;
-  return monthIndex >= 0 && Number(day) === lastDay
-    ? `${a.charAt(0).toUpperCase()}${a.slice(1)} – ${b} ${year}`
-    : `1er ${a} – ${day} ${b} ${year}`;
-}
-
 /** « du 1er janvier au 30 novembre » → « janvier – novembre » (mois entiers seulement). */
 export function monthSpanLabel(range: string): string {
   const m = range.match(/^du 1er (\S+) au \d+ (\S+)$/);
@@ -175,12 +146,6 @@ export function periodToSentence(periode: string): string {
   const split = splitRange(periode);
   if (split && /^\d|^1er/.test(split.range)) return `${rangeToSentence(split.range)} ${split.year}`;
   return expandMonths(periode);
-}
-
-/** Une période bornée qui ne se termine pas en décembre est infra-annuelle. */
-export function isPartialYear(periode: string): boolean {
-  const m = periode.match(/–\s*\d+\s+(\S+)\s+20\d{2}$/);
-  return m ? !m[1]!.toLowerCase().startsWith('déc') : false;
 }
 
 /** Clé d'URL stable : « Avril–mai 2026 » → `avril-mai-2026`. */
@@ -289,15 +254,27 @@ export function buildFrontexYears(snapshot: MigrationsSnapshot): MigrationsFront
     .sort((a, b) => a.year - b.year);
 }
 
-function buildToll(observations: MigrationsObservation[]): MigrationsTollPeriod[] {
+function buildToll(
+  observations: MigrationsObservation[],
+  sources: MigrationsSource[],
+): MigrationsTollPeriod[] {
   const rows = observations.filter((o) => o.indicateur === IND.toll);
   const periods = [...new Set(rows.map((o) => o.periode))];
   return periods
-    .map((periode) => ({
+    .map((periode) => {
+      // La nature du bilan (annuel ou intermédiaire) vient de la publication citée.
+      const idSource = rows.find((o) => o.periode === periode)?.idSource;
+      const period = parseStatPeriod(periode, sources.find((s) => s.id === idSource) ?? {});
+      return { periode, period };
+    })
+    .map(({ periode, period }) => ({
       periode,
       label: periodToSentence(periode),
-      year: periodYear(periode) ?? 0,
-      partial: isPartialYear(periode),
+      shortLabel: formatStatPeriod(period, 'court'),
+      period,
+      year: period.referenceYear ?? periodYear(periode) ?? 0,
+      // Un bilan arrêté au 15 décembre reste le bilan ANNUEL de son année de référence.
+      partial: period.publication !== 'annuel',
       total: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.allRoutes)),
       atlantic: toValue(rows.find((o) => o.periode === periode && o.segment === SEG.atlantic)),
     }))
@@ -402,6 +379,8 @@ export function buildHeadlines(
       ? {
           value: period.atlantic.value,
           periode: period.label === String(year) ? 'année complète' : period.label,
+          // « Bilan annuel 2025 » : année de référence du rapport, pas une année civile.
+          periodeCourte: annualReportLabel(period.period),
           source: groupOf(period.atlantic.obs.idSource),
           idSource: period.atlantic.obs.idSource,
         }
@@ -421,6 +400,7 @@ export function buildHeadlines(
       arrivals: {
         value: pLast.value,
         periode: `${partial.rangeLabel} ${pLast.year}`,
+        periodeCourte: formatStatPeriod(parseStatPeriod(pLast.obs.periode), 'intermediaire'),
         source: groupOf(pLast.obs.idSource),
         idSource: pLast.obs.idSource,
       },
@@ -443,6 +423,7 @@ export function buildHeadlines(
       arrivals: {
         value: current.value,
         periode: 'année complète',
+        periodeCourte: `Année ${current.year}`,
         source: groupOf(current.obs.idSource),
         idSource: current.obs.idSource,
       },
@@ -550,7 +531,7 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
   ]);
 
   const arrivals = buildArrivals(observations);
-  const toll = buildToll(observations);
+  const toll = buildToll(observations, snapshot.sources);
   const departures = buildDepartures(snapshot);
 
   return {
@@ -737,7 +718,7 @@ export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string
   }
 
   // La route atlantique est incluse dans le total des routes.
-  for (const period of buildToll(snapshot.observations)) {
+  for (const period of buildToll(snapshot.observations, snapshot.sources)) {
     if (period.total && period.atlantic && period.atlantic.value > period.total.value) {
       errors.push(`Bilan humain ${period.periode} : route atlantique supérieure au total`);
     }

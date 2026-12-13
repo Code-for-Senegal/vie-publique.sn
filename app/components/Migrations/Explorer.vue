@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
+import { shortStatPeriod } from '#shared/migrations-periods';
 import {
   expandMonths,
   GEO_STATUS,
@@ -358,7 +359,7 @@ const figure = computed(() => {
           :aria-pressed="!cumul && d.key === departure.key"
           @click="pickPeriod(d.key)"
         >
-          {{ expandMonths(d.periode) }}
+          {{ shortStatPeriod(d.periode) }}
         </button>
         <button
           v-if="placesCumul.periodes.length > 1"

@@ -13,7 +13,6 @@ import {
   buildPlacesCumul,
   expandMonths,
   frontexRows,
-  isPartialYear,
   observationToRow,
   periodKey,
   periodToSentence,
@@ -197,10 +196,26 @@ describe('périodes', () => {
     expect(periodToSentence('2023')).toBe('2023');
   });
 
-  it('repère les périodes infra-annuelles', () => {
-    expect(isPartialYear('1er janv.–31 mai 2026')).toBe(true);
-    expect(isPartialYear('1er janv.–15 déc. 2025')).toBe(false);
-    expect(isPartialYear('2023')).toBe(false);
+  it('sépare bilans annuels et bilan intermédiaire d’après la publication', () => {
+    expect(model.toll.map((t) => [t.shortLabel, t.partial, t.period.publication])).toEqual([
+      ['2023', false, 'annuel'],
+      ['2024', false, 'annuel'],
+      ['2025', false, 'annuel'],
+      ['Janv. – mai 2026', true, 'intermediaire'],
+    ]);
+    // La période exacte reste disponible pour la méthodologie et les sources.
+    expect(model.toll.find((t) => t.year === 2025)!.label).toBe(
+      'du 1er janvier au 15 décembre 2025',
+    );
+    expect(model.toll.find((t) => t.year === 2025)!.period.calendarYear).toBe(false);
+  });
+
+  it('donne à chaque chiffre clé une période courte, sans année civile abusive', () => {
+    const of = (key: string) => model.headlines.find((h) => h.key === key)!;
+    expect(of('2025').arrivals!.periodeCourte).toBe('Année 2025');
+    expect(of('2025').toll!.periodeCourte).toBe('Bilan annuel 2025');
+    expect(of('2026').arrivals!.periodeCourte).toBe('Janv. – nov. 2026');
+    expect(of('2026').toll!.periodeCourte).toBe('Janv. – mai 2026');
   });
 
   it('produit des clés d’URL stables', () => {
@@ -799,7 +814,18 @@ describe('bibliothèque documentaire (/migrations/ressources)', () => {
   it('garde hors de l’instantané les champs propres à la bibliothèque', () => {
     for (const source of snapshot.sources) {
       expect(Object.keys(source).sort()).toEqual(
-        ['groupe', 'id', 'organisme', 'periode', 'publication', 'url', 'urlDocument'].sort(),
+        [
+          'anneeReference',
+          'groupe',
+          'id',
+          'organisme',
+          'periode',
+          'provisoire',
+          'publication',
+          'typePublication',
+          'url',
+          'urlDocument',
+        ].sort(),
       );
     }
   });

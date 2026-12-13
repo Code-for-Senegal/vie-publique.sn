@@ -121,7 +121,15 @@
           "date": "2026-12-07"
         }
       ],
-      "photo": null,
+      "photo": {
+        "src": "/migrations-media/evenements/pirogues-plage-senegal.jpg",
+        "credit": "BBC (auteur non précisé)",
+        "alt": "Pirogues de pêche peintes, tirées sur le sable d’une plage.",
+        "legende": "Pirogues de pêche sur une plage du littoral sénégalais.",
+        "illustration": true,
+        "source": "BBC",
+        "source_url": ""
+      },
       "videos": [],
       "articles": [],
       "lies": [],
@@ -351,7 +359,15 @@
           "date": "2026-10-23"
         }
       ],
-      "photo": null,
+      "photo": {
+        "src": "/migrations-media/evenements/fass-boye-pirogues.jpg",
+        "credit": "Ouest-France (auteur non précisé)",
+        "alt": "Pirogues de pêche peintes sur le sable, face à l’océan.",
+        "legende": "Les pirogues de pêche de Fass Boye, en 2023.",
+        "illustration": true,
+        "source": "Ouest-France",
+        "source_url": ""
+      },
       "videos": [],
       "articles": [],
       "lies": [],
@@ -459,7 +475,15 @@
           "date": "2026-01-05"
         }
       ],
-      "photo": null,
+      "photo": {
+        "src": "/migrations-media/evenements/fass-boye-pirogues.jpg",
+        "credit": "Ouest-France (auteur non précisé)",
+        "alt": "Pirogues de pêche peintes sur le sable, face à l’océan.",
+        "legende": "Les pirogues de pêche de Fass Boye, en 2023.",
+        "illustration": true,
+        "source": "Ouest-France",
+        "source_url": ""
+      },
       "videos": [],
       "articles": [],
       "lies": [],

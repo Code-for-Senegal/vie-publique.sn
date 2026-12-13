@@ -9,6 +9,8 @@
  *    par `buildMigrationsModel()` (`shared/migrations.ts`).
  */
 
+import type { StatPeriod, StatPublicationType } from '../shared/migrations-periods';
+
 /**
  * Statut d'audit d'une valeur.
  *  - `verifie` : lue dans le document d'origine ;
@@ -31,6 +33,12 @@ export interface MigrationsSource {
   publication: string;
   /** Période couverte par la publication. */
   periode: string | null;
+  /** Nature de la publication (déclarée dans editorial.json, jamais déduite de la période). */
+  typePublication: StatPublicationType | null;
+  /** Année de référence d'un rapport annuel, même arrêté avant le 31 décembre. */
+  anneeReference: number | null;
+  /** Chiffres provisoires (année en cours, bilan intermédiaire). */
+  provisoire: boolean;
   /** Page d'origine (avec repère de page quand il existe). */
   url: string;
   /** Document de l'éditeur (PDF, fichier), s'il est distinct de la page d'origine. */
@@ -208,6 +216,8 @@ export interface MigrationsHeadlineFigure {
   value: number;
   /** Période couverte, en clair (« du 1er janvier au 30 novembre 2026 », « année complète »). */
   periode: string;
+  /** Période à afficher près du chiffre (« Année 2025 », « Bilan annuel 2025 », « Janv. – nov. 2026 »). */
+  periodeCourte: string;
   /** Organisme, en clair. */
   source: string;
   idSource: string;
@@ -288,10 +298,14 @@ export interface MigrationsSenegaleseYear {
 
 export interface MigrationsTollPeriod {
   periode: string;
-  /** Libellé long (« du 1er janvier au 15 décembre 2024 »). */
+  /** Libellé long (« du 1er janvier au 15 décembre 2024 ») : méthodologie, sources. */
   label: string;
+  /** Libellé d'affichage (« 2024 », « Janv. – mai 2026 ») : titres, axes, légendes. */
+  shortLabel: string;
+  /** Période lue : année de référence, type de publication, bornes, statut. */
+  period: StatPeriod;
   year: number;
-  /** Période infra-annuelle (ex. cinq premiers mois) : présentée à part. */
+  /** Bilan intermédiaire (ex. cinq premiers mois) : présenté à part des bilans annuels. */
   partial: boolean;
   total: MigrationsValue | null;
   atlantic: MigrationsValue | null;

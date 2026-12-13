@@ -100,6 +100,11 @@ Règles qui ne se devinent pas dans le code :
 - **Ne jamais mélanger les sources** : pas de taux de mortalité, pas d'addition ni de moyenne
   CILMI / Frontex, année complète ≠ cumul partiel, zéro ≠ donnée absente, pas d'effectif
   recalculé depuis un pourcentage.
+- **Périodes** : toute mise en forme passe par `shared/migrations-periods.ts` (court « 2025 »,
+  intermédiaire « Janv. – mai 2026 », détaillé). Un bilan n'est « annuel » que si sa source le
+  déclare (`typePublication` dans `editorial.json`), jamais parce qu'il finit en décembre ; un
+  bilan arrêté au 15 décembre n'est jamais appelé année civile. Libellés d'origine intacts dans
+  les données, tableaux, CSV et la page Ressources.
 - **Thème** : identité **bleu océan + blanc** (V2), forcée en clair. Couleurs en variables CSS
   `--obs-*` dans `app/layouts/migrations.vue` ; un bloc sombre = classe `obs-dark` (mêmes
   variables, autres valeurs). Gris réservé aux données inconnues. Les règles dark mode du site

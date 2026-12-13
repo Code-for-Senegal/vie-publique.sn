@@ -64,6 +64,10 @@ function build(): MigrationsSnapshot {
       groupe: extra.groupe,
       publication: s.publication as string,
       periode: extra.periode ?? null,
+      // Nature de la publication : déclarée, jamais déduite de la période.
+      typePublication: extra.typePublication ?? null,
+      anneeReference: extra.anneeReference ?? null,
+      provisoire: extra.provisoire === true,
       url,
       // Inutile de proposer deux fois le même lien.
       urlDocument: urlDocument && urlDocument !== url.split('#')[0] ? urlDocument : null,

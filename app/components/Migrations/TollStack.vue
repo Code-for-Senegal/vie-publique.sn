@@ -33,7 +33,9 @@ const pct = (value: number) => `${(value / props.max) * 85}%`;
 
     <ul class="space-y-5">
       <li v-for="period in periods" :key="period.periode">
-        <p class="obs-t1 mb-1.5 text-sm font-medium first-letter:uppercase">{{ period.label }}</p>
+        <p class="obs-t1 mb-1.5 text-sm font-medium first-letter:uppercase">
+          {{ period.shortLabel }}
+        </p>
         <!-- Le total est écrit au bout de la barre (85 % de la largeur = pleine échelle). -->
         <div v-if="period.total" class="flex h-6 items-center gap-0.5">
           <span

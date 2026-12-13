@@ -134,6 +134,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Images servies : couvertures de rapports, portraits, photos | `public/migrations-media/` (⚠️ **jamais** `public/migrations/` : ce dossier masque la page en développement — 301 vers `/migrations/`) |
 | Logique pure (modèle, validation, CSV) | `shared/migrations.ts` |
 | Adaptateurs éditoriaux en liste blanche (événements, portraits, lecture CSV) | `shared/migrations-editorial.ts` |
+| Périodes statistiques : lecture et mise en forme (court, intermédiaire, détaillé) | `shared/migrations-periods.ts` |
 | Types | `types/migrations.ts` |
 | Contenus Directus liés (lecture seule) | `server/api/migrations/ressources.get.ts` |
 | Import, validation, carte, événements, portraits | `scripts/migrations/` (`source/annexe-v2.json`, `source/lieux.json`, `source/editorial.json`, `source/evenements.csv`, `source/modele-evenements.csv`, `source/modele-portraits.csv`) |
@@ -229,6 +230,34 @@ Les titres de graphiques, les pourcentages (−62 %, +73 %), l'écart CILMI / Fr
   presse ne s'ajoute à aucun total officiel.
 - **Portraits** : une disparition n'est pas un décès ; la galerie n'est ni un bilan ni une liste
   exhaustive (aucun compteur) et ne s'ajoute à aucun décompte.
+
+### Périodes statistiques : une seule mise en forme
+
+`shared/migrations-periods.ts` (module pur, testé dans `test/unit/migrations/periods.test.ts`)
+est le **point unique** de mise en forme des périodes. Il ne change aucune donnée : le libellé
+d'origine reste dans le JSON, les tableaux de données, les CSV, la bibliothèque et la page
+Sources et méthodologie.
+
+| Format | Exemple | Usage |
+| --- | --- | --- |
+| `court` | `2025` | chiffres clés, titres, axes, légendes, comparatifs annuels |
+| `intermediaire` | `Janv. – mai 2026`, `Déc. 2025 – janv. 2026` | cumuls, bulletins, bilans provisoires |
+| `detaille` | `Du 1er janvier au 31 mai 2026` | méthodologie, sources |
+
+- **« Annuel » se déclare, il ne se déduit pas** : `typePublication` (`annuel`, `intermediaire`,
+  `bulletin`, `mensuel`), `anneeReference` et `provisoire` sont saisis par source dans
+  `scripts/migrations/source/editorial.json` et recopiés dans l'instantané. Une période qui
+  finit en décembre n'est jamais considérée annuelle pour autant.
+- Un bilan annuel arrêté avant le 31 décembre (Caminando Fronteras : 15 décembre) s'affiche par
+  son année de référence — « 2025 », « Bilan annuel 2025 » — et **jamais** comme une année
+  civile complète (« Année 2025 » est réservé aux arrivées, années civiles entières).
+- Quand un comparatif annuel mêle des périodes inégales, `yearEndCaveat()` produit la précision
+  affichée sous le graphique (« Les bilans 2024 et 2025 sont arrêtés au 15 décembre. ») ; elle
+  part donc aussi dans l'export PNG.
+- Une année déjà dite dans un titre n'est pas répétée sur une deuxième ligne ; « Provisoire »
+  n'apparaît qu'une fois par bloc.
+- Nouveau composant ou nouvelle figure : passer par `shortStatPeriod()` / `formatStatPeriod()`,
+  pas de mise en forme locale.
 
 ## Lieux : référentiel géographique
 
@@ -424,14 +453,17 @@ licence et lien vers la page d'origine affichés sous chaque image :
 | Événement EVT-007 (illustration) | `evenements/saint-louis-langue-de-barbarie.jpg` | Embouchure du fleuve, Langue de Barbarie | 6artphotographie, CC BY-SA 4.0 |
 | Événement EVT-004 (illustration) | `evenements/lompoul-plage.jpg` | Plage de Lompoul, 2022 | Desiper, CC BY-SA 4.0 |
 | Événement EVT-002 (illustration) | `evenements/mboro-sur-mer-pirogues.jpg` | Pirogues à Mboro, 2020 | Patrice78500, CC BY-SA 4.0 |
+| Événement EVT-006 (illustration) | `evenements/pirogues-plage-senegal.jpg` | Pirogues de pêche sur une plage | Image reprise d'un article de la BBC — **auteur et licence à établir** |
+| Événements EVT-003 et EVT-001 (illustration) | `evenements/fass-boye-pirogues.jpg` | Pirogues de pêche à Fass Boye, 2023 | Image reprise d'un article de Ouest-France — **auteur et licence à établir** |
 | Événement EVT-005 (illustration) | `evenements/toubab-dialaw-plage.jpg` | Toubab Dialaw, village **voisin** de Yenne (dit dans la légende) | Christian Pirkl, CC BY-SA 4.0 |
 | `photos.json` → `logos.frontex` | `logos/frontex.png` | Logo textuel de Frontex | Domaine public, marque déposée |
 
 Chaque photo de `photos/` a une variante `-900.jpg` pour les téléphones (`srcset` posé par
-`Photo.vue`). Les quatre photos d'événement portent `photo_illustration = oui`.
+`Photo.vue`). Les sept photos d'événement portent `photo_illustration = oui`.
 
-**À fournir** (rien de réutilisable trouvé) : Fass Boye (EVT-001, EVT-003) et le littoral de
-Bargny (EVT-006) — aperçu typographique en attendant ; logos de l'OIM, du CILMI, du HCR, de
+**À régulariser** : les photos de Fass Boye (EVT-001, EVT-003) et de l'événement de Bargny
+(EVT-006) viennent d'articles de presse (Ouest-France, BBC) — auteur, licence et lien de
+l'article à établir, ou photo à remplacer. **À fournir** : logos de l'OIM, du CILMI, du HCR, de
 Caminando Fronteras et du ministère espagnol de l'Intérieur (licence à confirmer auprès de
 chaque organisme : le catalogue affiche leur nom) ; couvertures des articles (Directus,
 `cover_image`) ; photos de presse des événements, avec autorisation ; portraits (800 × 1 000 px,
@@ -491,6 +523,7 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | **V2.3** : textes explicatifs réduits, précisions déplacées vers la méthodologie ; filets fins à la place des séparateurs épais | Brief V2.3 : comprendre sur le tableau de bord, vérifier sur Ressources |
 | 13/12/2026 | Les sept événements repassent en `brouillon` ; brouillons visibles en développement seulement | Brief V2.3 : respecter le statut éditorial ; rien n'est publié sans validation |
 | 13/12/2026 | Les sept événements passent en `publie` ; mention « Photo d’illustration » ajoutée aux aperçus de la chronologie | Validation de la rédaction ; une photo du lieu ne doit jamais passer pour une photo du fait |
+| 13/12/2026 | Périodes statistiques centralisées (`shared/migrations-periods.ts`) : bilan annuel affiché par son année de référence, type de publication déclaré par source | Alléger l'affichage sans perdre la période exacte ni présenter un bilan arrêté au 15 décembre comme une année civile |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
 | 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données mais n'a pas pu être recontrôlé ; une année partielle ne se compare pas à une année entière |
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |
@@ -506,6 +539,12 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
 ## Contrôles exécutés (13/12/2026) et limites
+
+**Après publication des portraits, des événements et de la règle des périodes (13/12/2026)** —
+tests unitaires : 268 réussis (dont `periods.test.ts`) ; `nuxi typecheck` : aucune erreur dans
+la section ; `npm run build` : réussi ; contrôles de bout en bout sur le build : 109/112, les
+trois écarts étant les anciens contrôles qui exigeaient une chronologie publique vide (script
+hors dépôt, à réaligner).
 
 **V2.3, 13/12/2026** — tests unitaires : 252 réussis ; `nuxi typecheck` : aucune
 erreur dans la section ; `npm run build` : réussi ; contrôles de bout en bout (Playwright +
@@ -581,12 +620,13 @@ ne sont pas repris ; PDF de l'OIM et du ministère espagnol de l'Intérieur (403
 
 **Levée du `noindex` et de l'exclusion du sitemap — liste de contrôle**
 
-- [ ] Rédaction : sept événements relus (statut « Brouillon » dans le classeur), textes de
-      méthode et dossiers validés.
-- [ ] Partenaire : accord écrit d'Ayoba Faye sur la mention et sur chaque fiche ; premier lot
-      importé ; `attribution.active` passé à `true`.
+- [x] Rédaction : sept événements passés en `publie` le 13/12/2026.
+- [ ] Rédaction : textes de méthode et dossiers validés.
+- [ ] Partenaire : premier lot importé et `attribution.active` à `true` depuis le 13/12/2026 ;
+      accord écrit d'Ayoba Faye sur la mention et sur chaque fiche **à consigner hors dépôt**.
 - [ ] Familles : accord de diffusion consigné hors dépôt pour chaque portrait ; aucun mineur.
-- [ ] Photos : droits et crédits de chaque image (voir « Photos attendues »).
+- [ ] Photos : droits et crédits de chaque image (voir « Photos attendues ») — en particulier
+      les deux photos de presse des événements, et les portraits portant un filigrane tiers.
 - [ ] Carte : tracé Maroc / Sahara occidental validé ; localités « probables » confirmées avec
       l'OIM (Thialane, Bakous, Diamniadio du Saloum) ou laissées en pointillé.
 - [ ] Chiffres : date d'arrêté du CCADM confirmée, rapport du CILMI obtenu.
