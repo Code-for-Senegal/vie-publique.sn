@@ -191,18 +191,24 @@ html.obs-presenting .is-presented .obs-figure-actions {
 /* Vidéoprojecteur 16:9 : le contenu grandit avec la surface disponible. */
 @media (min-width: 1280px) and (min-height: 650px) {
   html.obs-presenting .is-presented {
+    --obs-present-zoom: 1.25;
+
     zoom: 1.25;
   }
 }
 
 @media (min-width: 1600px) and (min-height: 850px) {
   html.obs-presenting .is-presented {
+    --obs-present-zoom: 1.5;
+
     zoom: 1.5;
   }
 }
 
 @media (min-width: 2200px) and (min-height: 1200px) {
   html.obs-presenting .is-presented {
+    --obs-present-zoom: 2;
+
     zoom: 2;
   }
 }

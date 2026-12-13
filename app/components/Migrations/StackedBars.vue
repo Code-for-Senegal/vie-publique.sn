@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MIGRATIONS_SERIES_COLORS as COLORS } from '~/config/migrations';
 import type { MigrationsSexAgePeriod } from '~~/types/migrations';
 
 /**
@@ -12,9 +13,6 @@ defineProps<{
   /** Période mise en avant (les autres restent lisibles, en retrait). */
   current?: string;
 }>();
-
-// Couleur par rang, fixe : l'ordre des catégories est celui de la source.
-const COLORS = ['var(--obs-data-1)', 'var(--obs-data-2)', 'var(--obs-data-3)'];
 </script>
 
 <template>

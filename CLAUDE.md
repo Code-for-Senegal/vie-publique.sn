@@ -126,6 +126,17 @@ Règles qui ne se devinent pas dans le code :
 - **Portraits et événements** : uniquement des contenus validés, à travers les adaptateurs en
   liste blanche de `shared/migrations-editorial.ts`. Jamais de collecte sur les réseaux, jamais
   de contact familial, de preuve d'accord ni de fiche de mineur dans le dépôt ou le HTML.
+- **Carte (section 05)** : trois vues dans l'ordre Départs au Sénégal (défaut) · Événements ·
+  Route atlantique ; identifiants d'URL `vue=departs|evenements|route` inchangés. Zoom et
+  déplacement par `d3-zoom` **chargé à la demande** dans `Map.vue` (pas de moteur cartographique,
+  rendu serveur = vue d'ensemble). La carte intégrée **ne retient jamais le défilement** (molette
+  seule et un doigt = page ; Ctrl + molette, deux doigts, boutons = carte) ; gestes libres en
+  plein écran et en présentation. Zoom **borné** (`MAX_ZOOM` : ×6 littoral, ×3 route) — ne pas le
+  relever : un repère est un centre de localité. Aucun repère déplacé pour éviter un
+  chevauchement ; pas de `<title>` dans le SVG (infobulle native) : `aria-label` + `<desc>`.
+- **Hommes / femmes / enfants** : jamais d'effectif par catégorie calculé depuis un pourcentage ;
+  une silhouette de la grille = un point de pourcentage, pas une personne. Anneau et grille
+  (`?hfe=grille`) coexistent **en attente d'arbitrage** : supprimer la forme écartée ensuite.
 - **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`),
   chacun avec un niveau de confiance : `elevee` = repère plein, `moyenne` = repère en pointillé
   « localisation probable », `faible` = non placé (« suspendu », classement seulement). Repère =

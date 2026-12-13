@@ -66,7 +66,7 @@ export const MIGRATIONS_SECTIONS: MigrationsSectionDef[] = [
   { id: 'arrivees', numero: '02', label: 'Arrivées aux Canaries', short: 'Arrivées' },
   { id: 'bilan-humain', numero: '03', label: 'Bilan humain' },
   { id: 'profils', numero: '04', label: 'Qui part du Sénégal ?', short: 'Profils' },
-  { id: 'carte', numero: '05', label: 'Explorer les territoires', short: 'Carte' },
+  { id: 'carte', numero: '05', label: 'Carte des départs et des événements', short: 'Carte' },
   { id: 'actualites', numero: '06', label: 'Actualités et chronologie', short: 'Actualités' },
   { id: 'visages', numero: '07', label: 'Les visages du drame', short: 'Portraits' },
 ];
@@ -94,8 +94,8 @@ export const MIGRATIONS_EXPLORE: { id: string; label: string; hint: string }[] =
   },
   {
     id: 'carte',
-    label: 'Explorer les territoires',
-    hint: 'Route atlantique, lieux de départ, événements',
+    label: 'Carte des départs et des événements',
+    hint: 'Lieux de départ, événements, route atlantique',
   },
 ];
 
@@ -135,12 +135,25 @@ export const MIGRATIONS_METHODS = [
 ] as const;
 export type MigrationsMethodId = (typeof MIGRATIONS_METHODS)[number]['id'];
 
+/**
+ * Couleurs des séries d'une répartition (Hommes, Femmes, Enfants), par rang : l'ordre
+ * des catégories est celui de la source, la couleur suit la catégorie d'une vue à l'autre.
+ */
+export const MIGRATIONS_SERIES_COLORS = [
+  'var(--obs-data-1)',
+  'var(--obs-data-2)',
+  'var(--obs-data-3)',
+] as const;
+
 /** Vues locales de l'explorateur (paramètre d'URL `vue`). */
 export const MIGRATIONS_MAP_VIEWS = [
-  { id: 'route', label: 'Route atlantique' },
-  { id: 'departs', label: 'Départs au Sénégal' },
-  { id: 'evenements', label: 'Événements' },
+  { id: 'departs', label: 'Départs au Sénégal', short: 'Départs' },
+  { id: 'evenements', label: 'Événements', short: 'Événements' },
+  { id: 'route', label: 'Route atlantique', short: 'Route' },
 ] as const;
+/** Vue ouverte quand l'URL n'en demande aucune. */
+export const MIGRATIONS_MAP_DEFAULT_VIEW =
+  'departs' satisfies (typeof MIGRATIONS_MAP_VIEWS)[number]['id'];
 export type MigrationsMapView = (typeof MIGRATIONS_MAP_VIEWS)[number]['id'];
 
 /** Section en cours de lecture, partagée entre la page (qui observe) et le layout (qui affiche). */

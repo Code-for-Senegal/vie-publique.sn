@@ -19,6 +19,7 @@ import {
   MIGRATIONS_LEGACY_ANCHORS,
   MIGRATIONS_LEGACY_FIGURES,
   MIGRATIONS_NAME,
+  MIGRATIONS_MAP_DEFAULT_VIEW,
   MIGRATIONS_MAP_VIEWS,
   MIGRATIONS_PATHS,
   MIGRATIONS_SECTIONS,
@@ -259,6 +260,24 @@ const nationalityBars = computed<BarRow[]>(() =>
 const senegaleseShare = computed(
   () => departure.value?.nationalities.find((n) => /sénégal/i.test(n.label))?.value ?? null,
 );
+/**
+ * Hommes, femmes, enfants : « Répartition » (la période choisie, comme les
+ * nationalités) ou « Évolution » (toutes les périodes, en barres empilées).
+ */
+const profileMode = ref<'repartition' | 'evolution'>(
+  queryValue('profil') === 'evolution' ? 'evolution' : 'repartition',
+);
+/**
+ * Deux formes de la vue « Répartition », à arbitrer : anneau (défaut) ou grille de
+ * 100 silhouettes (`?hfe=grille`). À retirer une fois le choix fait.
+ */
+const profileVariant = queryValue('hfe') === 'grille' ? 'grille' : 'anneau';
+const sexAgeCurrent = computed(
+  () => sexAge.find((p) => p.periode === departure.value?.periode) ?? null,
+);
+const sexAgeShown = computed(() =>
+  profileMode.value === 'evolution' ? sexAge : sexAgeCurrent.value ? [sexAgeCurrent.value] : [],
+);
 const departureBars = (pick: 'persons' | 'boats'): BarRow[] =>
   departures
     .filter((d) => d[pick] !== null)
@@ -268,13 +287,13 @@ const departureBars = (pick: 'persons' | 'boats'): BarRow[] =>
       tone: d.key === periodKeySelected.value ? 'strong' : 'soft',
     }));
 
-// ─── 05 · Explorer les territoires ───────────────────────────────────────────
+// ─── 05 · La carte des départs et des événements ───────────────────────────────────────────
 
 const initialView = queryValue('vue');
 const mapView = ref<MigrationsMapView>(
   MIGRATIONS_MAP_VIEWS.some((v) => v.id === initialView)
     ? (initialView as MigrationsMapView)
-    : 'route',
+    : MIGRATIONS_MAP_DEFAULT_VIEW,
 );
 const mapIndicator = ref<'personnes' | 'pirogues'>(
   queryValue('indicateur') === 'pirogues' ? 'pirogues' : 'personnes',
@@ -908,13 +927,10 @@ useHead({
           <template v-if="departure">
             <div class="obs-shore" :class="{ 'has-photo': photos['profils'] }">
               <div class="obs-shore-text">
-                <p class="obs-t2 text-[15px] leading-relaxed">
-                  Départs signalés sur le littoral suivi par l’<MigrationsSigle s="OIM" />.
-                </p>
                 <!-- Sélecteur local : ne recharge rien, ne déplace pas la page -->
                 <div
                   v-if="departures.length > 1"
-                  class="mt-4 flex flex-wrap items-center gap-2"
+                  class="flex flex-wrap items-center gap-2"
                   role="group"
                   aria-label="Période des départs signalés"
                 >
@@ -930,7 +946,7 @@ useHead({
                     {{ shortStatPeriod(d.periode) }}
                   </button>
                 </div>
-                <dl class="obs-keys mt-7" aria-live="polite">
+                <dl class="obs-keys is-row mt-7" aria-live="polite">
                   <div v-if="departure.persons !== null">
                     <dd class="obs-keys-num obs-num">{{ formatNumber(departure.persons) }}</dd>
                     <dt class="obs-keys-label"><MigrationsIcon name="people" />personnes</dt>
@@ -943,10 +959,11 @@ useHead({
                   </div>
                   <div v-if="senegaleseShare !== null">
                     <dd class="obs-keys-num obs-num">{{ senegaleseShare }} %</dd>
-                    <dt class="obs-keys-label">de ressortissants sénégalais</dt>
+                    <dt class="obs-keys-label"><MigrationsFlag code="SN" />de Sénégalais</dt>
                   </div>
                 </dl>
-                <p class="mt-6 text-[15px]">
+                <p class="obs-t2 mt-6 text-[15px] leading-relaxed">
+                  Départs signalés à l’<MigrationsSigle s="OIM" />.
                   <a href="#carte" class="obs-link" @click="showDepartures">
                     Voir ces départs sur la carte <span aria-hidden="true">→</span>
                   </a>
@@ -981,26 +998,74 @@ useHead({
                 répartition par nationalité.
               </p>
 
-              <!-- Hommes, femmes, enfants -->
+              <!-- Hommes, femmes, enfants : la période choisie, ou l'évolution -->
               <MigrationsFigure
                 v-if="sexAge.length"
                 id="fig-hommes-femmes-enfants"
                 method="donnees-manquantes"
                 title="Hommes, femmes et enfants"
                 :periode="
-                  sexAge.length > 1
-                    ? `${expandMonths(sexAge[0]!.periode)} à ${expandMonths(sexAge.at(-1)!.periode).toLowerCase()}`
-                    : expandMonths(sexAge[0]!.periode)
+                  profileMode === 'repartition' || sexAge.length < 2
+                    ? expandMonths(departure.periode)
+                    : `${expandMonths(sexAge[0]!.periode)} à ${expandMonths(sexAge.at(-1)!.periode).toLowerCase()}`
                 "
                 unite="% des personnes observées"
-                :rows="sexAge.flatMap((p) => p.segments.map((s) => observationToRow(s.obs)))"
-                csv-name="observatoire-migrations-hommes-femmes-enfants"
-                :share-query="{ periode: periodKeySelected }"
+                :rows="sexAgeShown.flatMap((p) => p.segments.map((s) => observationToRow(s.obs)))"
+                :csv-name="
+                  profileMode === 'repartition'
+                    ? `observatoire-migrations-hommes-femmes-enfants-${departure.key}`
+                    : 'observatoire-migrations-hommes-femmes-enfants'
+                "
+                :share-query="{
+                  periode: periodKeySelected,
+                  profil: profileMode === 'evolution' ? 'evolution' : '',
+                  hfe: profileVariant === 'grille' ? 'grille' : '',
+                }"
               >
+                <div
+                  v-if="sexAge.length > 1"
+                  class="mb-6 flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label="Lecture du graphique"
+                >
+                  <button
+                    type="button"
+                    class="obs-chip is-small"
+                    :aria-pressed="profileMode === 'repartition'"
+                    @click="profileMode = 'repartition'"
+                  >
+                    Répartition
+                  </button>
+                  <button
+                    type="button"
+                    class="obs-chip is-small"
+                    :aria-pressed="profileMode === 'evolution'"
+                    @click="profileMode = 'evolution'"
+                  >
+                    Évolution
+                  </button>
+                </div>
                 <MigrationsStackedBars
+                  v-if="profileMode === 'evolution'"
                   :periods="sexAge.map((p) => ({ ...p, periode: shortStatPeriod(p.periode) }))"
                   :current="shortStatPeriod(departure.periode)"
                 />
+                <template v-else-if="sexAgeCurrent">
+                  <MigrationsShareGrid
+                    v-if="profileVariant === 'grille'"
+                    :segments="sexAgeCurrent.segments"
+                  />
+                  <MigrationsShareDonut
+                    v-else
+                    :segments="sexAgeCurrent.segments"
+                    :total="departure.persons"
+                    total-label="personnes estimées"
+                  />
+                </template>
+                <p v-else class="obs-empty">
+                  Le bulletin de {{ expandMonths(departure.periode).toLowerCase() }} ne publie pas
+                  cette répartition.
+                </p>
               </MigrationsFigure>
 
               <!-- Évolution par période -->
@@ -1080,12 +1145,12 @@ useHead({
           <p v-else class="obs-empty">Aucun départ signalé n’est disponible.</p>
         </MigrationsSection>
 
-        <!-- ══ 05 · Explorer les territoires : séquence bleu nuit ══ -->
+        <!-- ══ 05 · La carte des départs et des événements : séquence bleu nuit ══ -->
         <MigrationsSection
           id="carte"
           numero="05"
           kicker="Carte"
-          title="Explorer les territoires"
+          title="La carte des départs et des événements"
           :share-query="{
             vue: mapView,
             periode: mapView === 'departs' && !mapCumul ? periodKeySelected : '',
@@ -1616,6 +1681,82 @@ useHead({
   color: var(--obs-ink-2);
   font-size: 0.875rem;
   line-height: 1.35;
+}
+
+/* Trois indicateurs sur une ligne : colonnes égales au téléphone, à la suite dès que
+   la place existe. */
+.theme-migrations .obs-keys.is-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.theme-migrations .obs-keys.is-row .obs-keys-num {
+  font-size: clamp(1.5rem, 7.4vw, 2.6rem);
+  white-space: nowrap;
+}
+
+.theme-migrations .obs-keys.is-row .obs-keys-label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 480px) {
+  .theme-migrations .obs-keys.is-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 2.25rem;
+  }
+
+  .theme-migrations .obs-keys.is-row .obs-keys-label {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+}
+
+/* Légende d'une répartition : pastille, catégorie, pourcentage de la source. */
+.theme-migrations .obs-parts {
+  display: grid;
+  width: 100%;
+  max-width: 16rem;
+  gap: 0.6rem;
+}
+
+.theme-migrations .obs-parts li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--obs-rule);
+}
+
+.theme-migrations .obs-parts li:last-child {
+  border-bottom: 0;
+}
+
+.theme-migrations .obs-parts-swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border-radius: 2px;
+}
+
+.theme-migrations .obs-parts-name {
+  color: var(--obs-ink-2);
+  font-size: 0.9375rem;
+}
+
+.theme-migrations .obs-parts-value {
+  margin-left: auto;
+  color: var(--obs-ink);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
 /* Évolution entre deux périodes, au-dessus des barres. */

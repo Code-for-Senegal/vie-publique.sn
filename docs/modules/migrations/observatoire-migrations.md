@@ -72,8 +72,8 @@ alors toujours affichée sur la fiche, avec la légende et le crédit.
 | `#vue-ensemble` | 01 Vue d'ensemble | Bandeau bleu océan : symbole + nom, H1, deux actions, carte interactive (courbes **schématiques**), sélecteur `[2026 · Provisoire] [2025] [2024] [2023]`, trois indicateurs datés et sourcés |
 | `#arrivees` | 02 Les arrivées aux Canaries | Années complètes (pleine largeur, titre calculé) ; cumul à date égale : personnes et embarcations côte à côte, évolutions calculées ; **« Les Sénégalais sur la route des Canaries »** : une figure `#fig-frontex-senegal` à trois vues (`serie=courbe\|chaleur\|tableau`) ; tableau unique CILMI / Frontex `#fig-ecarts-senegalais` |
 | `#bilan-humain` | 03 Le bilan humain des traversées | Trois niveaux : (1) bloc bleu océan = **dernier bilan documenté** (période et statut au-dessus du chiffre, photo `bilan-humain`) ; (2) `fig-bilan-humain` = colonnes des **bilans annuels** de la route des Canaries ; (3) `fig-bilan-humain-routes` = part de la route des Canaries, barres à 100 % par bilan, bilan provisoire à part |
-| `#profils` | 04 Qui part du Sénégal ? | Bloc sable (chiffres clés de la période + photo `profils`) ; sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
-| `#carte` | 05 Explorer les territoires | Une carte, trois vues : Route atlantique · Départs au Sénégal (par bulletin ou **cumul**) · Événements. Plein écran, classement, fiche par localité |
+| `#profils` | 04 Qui part du Sénégal ? | Bloc sable (sélecteur de période, **trois indicateurs sur une ligne** : personnes, embarcations, part de Sénégalais avec drapeau, + photo `profils`) ; nationalités ; hommes/femmes/enfants en deux lectures (`profil=evolution`) ; départs par période ; opérations CILMI à part |
+| `#carte` | 05 La carte des départs et des événements | Une carte, trois vues dans cet ordre : **Départs au Sénégal** (par défaut ; par bulletin ou **cumul**) · Événements · Route atlantique (`vue=departs\|evenements\|route`). Zoom et déplacement, infobulles, classement synchronisé, fiche par localité, plein écran |
 | `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`) — **bloc masqué s'il n'y en a aucun** ; chronologie illustrée (`Timeline.vue`) : cinq derniers événements, lien vers `/migrations/evenements` |
 | `#visages` | 07 Les visages du drame | **Quatre portraits au plus** (`PORTRAITS_ON_DASHBOARD`), lien « Voir tous les portraits → » ; état vide sobre tant qu'aucun lot n'est importé |
 | _(sans numéro)_ | « D'où viennent ces données ? » | Bloc de fin (`.obs-origin`) : organismes réellement utilisés, date de consolidation, bouton vers Ressources, lien « Télécharger les rapports » (`/migrations/ressources#documents`) |
@@ -350,6 +350,81 @@ extrapolation d'une année en cours, rouge / vert / flèches, pictogrammes. L'an
   que trois ; adresses contrôlées par un test contre `server/data/liens.json`), trois liens
   secondaires (Sources et méthodologie, À propos, Contact).
 
+### Section 04 : indicateurs et répartition hommes / femmes / enfants
+
+- **Bloc d'ouverture** : trois indicateurs de la période choisie, sur une ligne dès 480 px
+  (trois colonnes égales en dessous) — personnes (pictogramme groupe), embarcations
+  (pictogramme pirogue), part de Sénégalais (drapeau). Le troisième n'apparaît que si le
+  bulletin publie les nationalités. Une seule mention de la source, à côté du lien vers la carte.
+- **`fig-hommes-femmes-enfants`**, deux lectures (`profileMode`, paramètre `profil`) :
+  - **Répartition** (défaut) : la période choisie seulement, comme le graphique des
+    nationalités — tableau et CSV ne portent alors que cette période ;
+  - **Évolution** : toutes les périodes, barres empilées (`StackedBars.vue`).
+- **Deux formes de la répartition, en attente d'arbitrage** : `ShareDonut.vue` (anneau, total
+  de la période au centre, pourcentages en légende — affiché par défaut) et `ShareGrid.vue`
+  (grille de 100 silhouettes, `?hfe=grille`). **Une fois le choix fait : supprimer l'autre
+  composant, `profileVariant` et le paramètre `hfe`.**
+- Règles : couleurs par rang (`MIGRATIONS_SERIES_COLORS`, même couleur pour une catégorie dans
+  les trois graphiques) ; pourcentages de la source, tels quels ; **aucun effectif par
+  catégorie** n'est calculé à partir d'un pourcentage arrondi ; une silhouette vaut un point de
+  pourcentage, jamais une personne (la mention est écrite sous la grille) ; même silhouette
+  pour toutes les catégories ; des pourcentages qui ne totalisent pas 100 laissent des cases
+  grises, rien n'est redistribué.
+
+### Section 05 : carte interactive
+
+**Audit avant la passe du 13/12/2026** : SVG statique rendu serveur ; sélection au clic, au
+toucher et au clavier (repères focalisables), survol réservé à la souris, panneau de détail,
+plein écran, liens directs (`vue`, `periode`, `cumul`, `indicateur`, `lieu`). Pas de zoom ni de
+déplacement, étiquettes décalées à la main, infobulle native du navigateur (`<title>` du SVG).
+
+**Ce qui a été ajouté, sans changer le rendu cartographique** (mêmes fonds, couleurs,
+frontières) :
+
+- **Zoom et déplacement** : `d3-zoom` (déjà présent par la dépendance `d3`), importé **à la
+  demande** dans `Map.vue` (`onMounted`, carte non `passive`) — le rendu serveur reste la vue
+  d'ensemble et la carte d'ouverture ne le charge pas. Seul le **fond** est mis à l'échelle
+  (`.obs-map-base`, traits en `non-scaling-stroke`) ; repères, cercles et libellés sont
+  **reprojetés** et gardent leur taille : deux localités voisines s'écartent en zoomant.
+- **Commandes** : boutons + / − / vue d'ensemble ; Ctrl ou ⌘ + molette ; glisser à la souris ;
+  deux doigts au toucher ; clavier (`+`, `-`, `0`, flèches quand la carte est zoomée, Entrée ou
+  Espace sur un repère). « Réinitialiser » efface la sélection **et** revient à la vue d'ensemble.
+- **La carte intégrée ne retient jamais le défilement** : molette seule = page, un doigt =
+  page (`touch-action: pan-y`). En plein écran et en mode présentation (`free`), molette et un
+  seul doigt manipulent la carte (`touch-action: none`).
+- **Zoom borné à la précision des données** (`MAX_ZOOM` dans `Map.vue`) : ×6 sur le littoral
+  sénégalais (une unité de carte ≈ 0,9 km : un repère couvre encore ≈ 3 km), ×3 sur la route
+  atlantique (des pays). **Ne pas relever ces bornes** sans données plus précises : un repère
+  est le centre d'une localité.
+- **Libellés sans collision** (`labels` dans `Map.vue`) : huit positions essayées autour de
+  chaque repère, on garde celle qui recouvre le moins les autres repères, les libellés déjà
+  posés et le bord du cadre ; recalculé à chaque pas de zoom. `PREFERRED` ne donne que le côté
+  préféré. Deux cercles qui se recouvrent (Bakous / Bossinkang, à ≈ 4 km) : le plus petit est
+  dessiné et cliquable au-dessus ; aucun repère n'est déplacé pour « faire de la place ».
+- **Infobulles** (`.obs-map-tip`, dans `Explorer.vue`) : nom, personnes estimées, embarcations,
+  période (et « position probable » le cas échéant) ; événement : lieu, titre, date ; route :
+  pays, rôle. Souris et clavier seulement. Le `<title>` du SVG est supprimé (il affichait
+  l'infobulle native) : le nom accessible passe par `aria-label`, la description par `<desc>`.
+- **Synchronisation** : un clic dans le classement (ou une liste) sélectionne le repère,
+  **centre la carte dessus** (zoom ×2,4 au moins) et l'entoure d'un anneau. Changer de période
+  ou d'indicateur garde le zoom ; changer de vue revient à la vue d'ensemble.
+- **Téléphone et tablette (< 1 024 px)** : barre des vues compacte (« Départs / Événements /
+  Route ») **collée sous l'en-tête le temps de la section** (`position: sticky` dans le bloc de
+  la carte) ; période et indicateur en listes déroulantes sur une ligne (< 640 px) ; bascule
+  **Carte / Classement** (Liste, Pays selon la vue) ; au toucher d'un repère, **fiche
+  inférieure rétractable** (`.obs-detail.is-sheet` : l'essentiel, « Détails » pour le reste,
+  croix pour fermer sans toucher au zoom ni aux filtres). La fiche ne flotte que tant que la
+  carte est à l'écran (`IntersectionObserver`).
+- **Synthèse** : période, personnes estimées, embarcations, localités de départ signalées —
+  sans commentaire. La couverture géographique est dans le bloc dépliable **« Précision des
+  localisations »** ; les réserves de méthode sont dans le panneau « Méthode » de la figure.
+  Restent toujours visibles : le repère en pointillé et sa légende, « Localisation probable, à
+  confirmer » dans le classement et sur la fiche.
+- **Plein écran (≥ 1 024 px)** : tout tient dans la fenêtre à 1 366 × 768 et 1 920 × 1 080 ;
+  la carte prend la hauteur disponible, seul le panneau défile s'il est plus long (cumul).
+- **Mode présentation** : la figure de la carte est agrandie d'un cran de moins que les autres
+  (`--obs-present-zoom`) pour tenir sans défilement ; la vue repart de la vue d'ensemble.
+
 ### Conventions graphiques retenues
 
 | Couleur | Variable | Rôle |
@@ -517,7 +592,8 @@ portraits sur le tableau de bord, la galerie sur `/migrations/visages`, les fich
   rubrique allumée concordent. **Rien n'est écrit dans l'historique.**
 - Filtres **locaux** : état lu dans `route.query` au setup, jamais poussé dans l'URL au clic.
 - **Une seule carte** (`Map.vue`), deux vues pré-projetées, SVG rendu serveur : aucun moteur,
-  aucune tuile, `touch-action: pan-y` (le balayage fait défiler la page). Survol réservé à la
+  aucune tuile. Zoom et déplacement par `d3-zoom` chargé à la demande, sans jamais retenir le
+  défilement de la page (détail : « Section 05 : carte interactive »). Survol réservé à la
   souris ; toucher = sélection ; clavier = repères focalisables.
 - **Pied de figure** (`Figure.vue`) : « Organisme · période | Source | Méthode | Données | CSV |
   PNG | Partager ». Détail dépliable ; document d'origine à deux actions au plus. Le panneau
@@ -531,7 +607,8 @@ portraits sur le tableau de bord, la galerie sur `/migrations/visages`, les fich
 - **Mode présentation** : bouton « Plein écran » (API Fullscreen, absent sur iPhone), figure
   agrandie ×1,2 au-delà de 1 280 px, notifications de mise à jour et outils de développement
   masqués (règles limitées à `html.theme-migrations`).
-- **Carte en plein écran** : classe `obs-fullscreen` sur `<html>`, sortie par Échap.
+- **Carte en plein écran** : classe `obs-fullscreen` sur `<html>`, sortie par Échap ; gestes
+  libres sur la carte, mise en page sans défilement sur un écran 16:9.
 - **Symbole** (`Logo.vue`) : dessin original (cercle, deux lignes de houle, arc qui s'élève).
 - **Photos** (`Photo.vue`) : image adaptative, chargée à la demande, légende, crédit, source,
   texte alternatif. **Aucune photo n'est affichée à ce jour** : pas de photo du littoral dans
@@ -634,6 +711,12 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Nouveau nom « Observatoire des migrations irrégulières », H1 « Le drame migratoire sur la route des Canaries », nouvelle accroche, titre et description SEO du tableau de bord ; image de partage refaite | Positionnement éditorial retenu ; le nom n'enferme pas la plateforme dans la seule route atlantique |
 | 13/12/2026 | Second bouton de l'ouverture : « Découvrir les visages du drame » → `/migrations/visages` (à la place de « Voir les départs au Sénégal ») | Les portraits sont publiés : une entrée statistique et une entrée humaine |
 | 13/12/2026 | Mention « Photo d’illustration » retirée des vignettes de la chronologie ; conservée sur chaque fiche d'événement, avec légende et crédit | Arbitrage de la rédaction : répétée sous chaque vignette, elle alourdissait la liste |
+| 13/12/2026 | Carte : ordre des vues Départs → Événements → Route, « Départs au Sénégal » par défaut ; section 05 renommée « La carte des départs et des événements » ; figure de la route renommée « La route atlantique vers les Canaries » | La carte des départs est l'entrée la plus riche ; les identifiants d'URL (`vue=…`, `#carte`) ne changent pas |
+| 13/12/2026 | Carte interactive par `d3-zoom` chargé à la demande, plutôt qu'un moteur cartographique (MapLibre, Leaflet) | Garde le rendu SVG maison et le rendu serveur ; aucune dépendance nouvelle ; le défilement de la page n'est jamais capturé |
+| 13/12/2026 | Zoom limité à ×6 (littoral) et ×3 (route) ; aucun repère déplacé pour éviter un chevauchement | Les positions sont des centres de localité à usage statistique : pas de précision artificielle |
+| 13/12/2026 | Panneaux de la carte : synthèse en trois valeurs, couverture dans « Précision des localisations », réserves dans « Méthode » | Alléger la lecture, surtout sur téléphone, sans retirer l'accès aux précisions |
+| 13/12/2026 | Hommes / femmes / enfants : « Répartition » (période choisie) par défaut, « Évolution » en second ; anneau et grille de silhouettes livrés tous deux pour arbitrage | Même lecture que le graphique des nationalités ; choix de forme laissé à la rédaction |
+| 13/12/2026 | « de Sénégalais » remplace « de ressortissants sénégalais » ; trois indicateurs sur une ligne | Demande de la rédaction |
 | 13/12/2026 | Arbitrages de finition : synthèse Frontex en variante B (la A et `?synthese=b` sont supprimés), graphique Frontex plus haut sur téléphone avec graduations entières, « Observatoire » toujours visible dans l'en-tête, six réseaux sociaux au pied de page, conventions graphiques formalisées | Retour de validation de la direction artistique |
 | 13/12/2026 | Finition visuelle : pictogrammes d'indicateurs, drapeaux des nationalités, synthèse Frontex sur fond marine (variante A), menu mobile à trois barres, pied de page allégé avec réseaux sociaux | Repères de lecture et hiérarchie, sans toucher aux données ni à l'architecture |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
@@ -656,6 +739,20 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
 ## Contrôles exécutés (13/12/2026) et limites
+
+**Passe « sections 04 et 05 » (13/12/2026, soir)** — tests unitaires de la section : 112
+réussis ; ESLint et Prettier sur les fichiers touchés ; contrôles dans Chrome piloté par
+Playwright (script hors dépôt), sur le serveur de développement : 114/114 — ordre et vue par
+défaut, zoom (boutons, Ctrl + molette, clavier, borne ×6), déplacement, molette seule = page,
+infobulles (souris, clavier, aucune au toucher), sélection et synchronisation avec le
+classement, centrage, absence de collision des libellés (chaque période, cumul, événements, à
+la vue d'ensemble et zoomé), filtres conservés, liens directs, lien de la section 04, exports
+CSV et PNG, tableau accessible, anneau et grille, plein écran et mode présentation sans
+défilement à 1 366 × 768 et 1 920 × 1 080, tablette (820 px), téléphone (390 et 320 px) :
+barre collante, listes déroulantes, bascule Carte / Classement, fiche inférieure, un doigt =
+page, deux doigts = carte (gestes simulés par le protocole du navigateur). **Non exécutés sur
+cette passe** : `nuxi typecheck` complet et `npm run build` (un serveur de développement
+tournait sur le poste) ; gestes sur un téléphone physique ; projection réelle.
 
 **Après publication des portraits, des événements et de la règle des périodes (13/12/2026)** —
 tests unitaires : 268 réussis (dont `periods.test.ts`) ; `nuxi typecheck` : aucune erreur dans

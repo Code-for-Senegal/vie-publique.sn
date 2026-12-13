@@ -8,9 +8,17 @@ import mapJson from '~/assets/data/migrations/map.json';
  *   - `senegal` : littoral sénégalais, avec des repères posés sur des LIEUX PLACÉS.
  *
  * Fonds réels projetés à l'avance (`scripts/migrations/build-map.mjs`), rendus en
- * SVG côté serveur : ni tuiles, ni moteur cartographique, ni zoom — la molette et
- * le balayage font défiler la page, jamais la carte. Les couleurs viennent des
+ * SVG côté serveur : ni tuiles, ni moteur cartographique. Les couleurs viennent des
  * variables `--obs-map-*` : la même carte se lit sur fond bleu nuit ou blanc.
+ *
+ * Exploration (carte non `passive`) : zoom et déplacement par `d3-zoom`, chargé à
+ * la demande dans le navigateur — le rendu serveur est la vue d'ensemble. Seul le
+ * FOND est mis à l'échelle ; repères, cercles et libellés sont reprojetés et
+ * gardent leur taille : deux localités voisines s'écartent en zoomant, les noms
+ * restent lisibles. Intégrée à la page, la carte ne retient jamais le défilement :
+ * molette = page (zoom avec Ctrl/⌘ ou les boutons), un doigt = page, deux doigts =
+ * carte. `free` (plein écran, présentation) lève ces réserves. Le zoom est borné
+ * (`MAX_ZOOM`) : un repère est le centre d'une localité, pas une adresse.
  *
  * Aucun trajet n'est tracé : aucune source n'en publie. Les courbes de la vue
  * `route` (option `arcs`) sont SCHÉMATIQUES : elles relient le repère d'un pays
@@ -31,6 +39,14 @@ export interface MapPoint {
   dx?: number;
   /** Phrase complète lue au clavier / lecteur d'écran. */
   description: string;
+}
+
+/** Position d'un repère dans la fenêtre (pixels), pour l'infobulle du parent. */
+export interface MapAnchor {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
 }
 
 interface RouteMarker {
@@ -64,6 +80,8 @@ const props = withDefaults(
     animate?: boolean;
     /** Vue `senegal` : région mise en évidence (territoire du lieu sélectionné). */
     region?: string | null;
+    /** Plein écran ou présentation : molette et un seul doigt manipulent la carte. */
+    free?: boolean;
   }>(),
   {
     cited: () => [],
@@ -74,10 +92,15 @@ const props = withDefaults(
     arcs: false,
     animate: false,
     region: null,
+    free: false,
   },
 );
 
-const emit = defineEmits<{ select: [id: string]; hover: [id: string | null] }>();
+const emit = defineEmits<{
+  select: [id: string];
+  hover: [id: string | null, anchor: MapAnchor | null];
+  zoom: [scale: number];
+}>();
 
 const map = mapJson as {
   attribution: string;
@@ -99,11 +122,141 @@ const map = mapJson as {
 
 const size = computed(() => (props.view === 'route' ? map.route : map.senegal));
 
+// ─── Zoom et déplacement ───
+/**
+ * Zoom maximal. Vue `senegal` : une unité de carte ≈ 0,9 km ; à ×6, un repère de
+ * 20 px couvre encore ≈ 3 km — l'échelle d'une localité, pas davantage. Vue
+ * `route` : des pays, donc moins encore.
+ */
+const MAX_ZOOM = { senegal: 6, route: 3 } as const;
+const svg = ref<SVGSVGElement | null>(null);
+const t = ref({ k: 1, x: 0, y: 0 });
+const project = (x: number, y: number) => ({
+  x: Math.round((x * t.value.k + t.value.x) * 10) / 10,
+  y: Math.round((y * t.value.k + t.value.y) * 10) / 10,
+});
+const groupTransform = computed(() =>
+  t.value.k === 1 && !t.value.x && !t.value.y
+    ? undefined
+    : `translate(${t.value.x},${t.value.y}) scale(${t.value.k})`,
+);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- d3 chargé à la demande
+let d3: { behavior: any; selection: any; identity: any } | null = null;
+/** Action demandée avant la fin du chargement de d3 (lien direct, clic très rapide). */
+let pending: (() => void) | null = null;
+const reducedMotion = () =>
+  import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const moveTo = (next: unknown) => {
+  if (!d3) return;
+  const target = reducedMotion() ? d3.selection : d3.selection.transition().duration(320);
+  target.call(d3.behavior.transform, next);
+};
+const zoomBy = (factor: number) => {
+  if (!d3) return;
+  const target = reducedMotion() ? d3.selection : d3.selection.transition().duration(220);
+  target.call(d3.behavior.scaleBy, factor);
+};
+const resetView = () => d3 && moveTo(d3.identity);
+const panBy = (dx: number, dy: number) =>
+  d3 && d3.selection.call(d3.behavior.translateBy, dx / t.value.k, dy / t.value.k);
+
+/** Coordonnées d'origine (non zoomées) d'un repère, quelle que soit la vue. */
+const baseOf = (id: string) => {
+  if (props.view === 'route') return map.route.markers.find((m) => m.id === id) ?? null;
+  const point = props.points.find((p) => p.id === id);
+  return point ? (map.senegal.places[point.place ?? point.id] ?? null) : null;
+};
+/** Centre la carte sur un repère (choisi dans le classement), en zoomant si besoin. */
+const centerOn = (id: string, minScale = 2.4) => {
+  const at = baseOf(id);
+  if (!at) return;
+  if (!d3) {
+    pending = () => centerOn(id, minScale);
+    return;
+  }
+  const k = Math.min(MAX_ZOOM[props.view], Math.max(t.value.k, minScale));
+  moveTo(
+    d3.identity
+      .translate(size.value.width / 2, size.value.height / 2)
+      .scale(k)
+      .translate(-at.x, -at.y),
+  );
+};
+/** Un repère atteint au clavier hors du cadre y est ramené. */
+const reveal = (id: string) => {
+  const at = baseOf(id);
+  if (!at || t.value.k === 1) return;
+  const p = project(at.x, at.y);
+  const { width, height } = size.value;
+  if (p.x < 24 || p.x > width - 24 || p.y < 24 || p.y > height - 24) centerOn(id, t.value.k);
+};
+defineExpose({
+  zoomIn: () => zoomBy(1.6),
+  zoomOut: () => zoomBy(1 / 1.6),
+  resetView,
+  centerOn,
+});
+
+const onKey = (event: KeyboardEvent) => {
+  if (props.passive || event.ctrlKey || event.metaKey || event.altKey) return;
+  const step = 60;
+  if (event.key === '+' || event.key === '=') zoomBy(1.6);
+  else if (event.key === '-') zoomBy(1 / 1.6);
+  else if (event.key === '0') resetView();
+  else if (t.value.k > 1 && event.key === 'ArrowLeft') panBy(step, 0);
+  else if (t.value.k > 1 && event.key === 'ArrowRight') panBy(-step, 0);
+  else if (t.value.k > 1 && event.key === 'ArrowUp') panBy(0, step);
+  else if (t.value.k > 1 && event.key === 'ArrowDown') panBy(0, -step);
+  else return;
+  event.preventDefault();
+};
+
+onMounted(async () => {
+  if (props.passive || !svg.value) return;
+  const [{ zoom, zoomIdentity }, { select }] = await Promise.all([
+    import('d3-zoom'),
+    import('d3-selection'),
+  ]);
+  if (!svg.value) return;
+  const { width, height } = size.value;
+  const behavior = zoom<SVGSVGElement, unknown>()
+    .scaleExtent([1, MAX_ZOOM[props.view]])
+    .extent([
+      [0, 0],
+      [width, height],
+    ])
+    .translateExtent([
+      [0, 0],
+      [width, height],
+    ])
+    .filter((event: Event) => {
+      if (event.type === 'wheel') return props.free || (event as WheelEvent).ctrlKey;
+      if (event.type.startsWith('touch')) {
+        return props.free || (event as TouchEvent).touches.length > 1;
+      }
+      if (event.type === 'dblclick') return props.free;
+      return !(event as MouseEvent).button;
+    })
+    .on('zoom', (event: { transform: { k: number; x: number; y: number } }) => {
+      const { k, x, y } = event.transform;
+      t.value = { k, x, y };
+      emit('zoom', k);
+    });
+  const selection = select(svg.value).call(behavior);
+  d3 = { behavior, selection, identity: zoomIdentity };
+  pending?.();
+  pending = null;
+});
+onBeforeUnmount(() => d3?.selection.on('.zoom', null));
+
 // ─── Vue « route » ───
 // On ne montre que la destination et les pays réellement cités par la source.
 const markers = computed(() =>
   map.route.markers.filter((m) => m.role === 'destination' || props.cited.includes(m.label)),
 );
+/** Repères reprojetés : taille constante à l'écran, quel que soit le zoom. */
+const markersShown = computed(() => markers.value.map((m) => ({ ...m, ...project(m.x, m.y) })));
 const citedIso = computed(() => new Set(markers.value.map((m) => m.iso).filter(Boolean)));
 const markerOfIso = (iso: string) => markers.value.find((m) => m.iso === iso);
 
@@ -153,39 +306,122 @@ const placed = computed(() =>
     .filter((p) => map.senegal.places[p.place ?? p.id])
     .map((p) => {
       const at = map.senegal.places[p.place ?? p.id]!;
-      return { ...p, x: at.x + (p.dx ?? 0), y: at.y, probable: at.probable };
+      const { x, y } = project(at.x, at.y);
+      return { ...p, x: x + (p.dx ?? 0), y, probable: at.probable };
     })
-    // Les grands cercles d'abord : un petit n'est jamais caché sous un grand.
+    // Les grands cercles d'abord : un petit n'est jamais caché sous un grand,
+    // et c'est lui qui reçoit le clic quand deux cercles se recouvrent.
     .sort((a, b) => b.r - a.r),
 );
 
-/** Étiquettes des lieux : décalées à la main, trois localités du Saloum étant voisines. */
-const PLACE_LABELS: Record<string, { side: 'left' | 'right'; dy: number }> = {
-  Dakar: { side: 'right', dy: 4 },
-  'Joal Fadiouth': { side: 'left', dy: 4 },
-  Joal: { side: 'left', dy: 4 },
-  Foundiougne: { side: 'right', dy: -8 },
-  'Diamniadio (îles du Saloum)': { side: 'right', dy: 16 },
-  Bossinkang: { side: 'right', dy: 4 },
-  Thiallane: { side: 'left', dy: 6 },
-  Bakouss: { side: 'left', dy: 12 },
-  Niafourang: { side: 'right', dy: 4 },
-  'saint-louis': { side: 'right', dy: 4 },
-  bargny: { side: 'right', dy: -4 },
-  yenne: { side: 'right', dy: 12 },
-  lompoul: { side: 'right', dy: 4 },
-  'fass-boye': { side: 'right', dy: 0 },
-  'mboro-sur-mer': { side: 'left', dy: 10 },
+/**
+ * Côté préféré de l'étiquette (quand il est libre) : choisi à la main pour la vue
+ * d'ensemble. Le placement lui-même est calculé : voir `labels`.
+ */
+type Side = 'right' | 'left' | 'top' | 'bottom';
+const PREFERRED: Record<string, Side> = {
+  'Joal Fadiouth': 'left',
+  Joal: 'left',
+  Thiallane: 'left',
+  Bakouss: 'left',
+  'mboro-sur-mer': 'left',
 };
-const labelOf = (point: { id: string; place?: string; x: number; y: number; r: number }) => {
-  const rule = PLACE_LABELS[point.place ?? point.id] ?? { side: 'right', dy: 4 };
-  const gap = point.r + 5;
-  return {
-    x: point.x + (rule.side === 'right' ? gap : -gap),
-    y: point.y + rule.dy,
-    anchor: rule.side === 'right' ? ('start' as const) : ('end' as const),
-  };
-};
+const LABEL_HEIGHT = 15;
+/** Largeur estimée d'un libellé (12,5 px, graisse 500), en unités de carte. */
+const labelWidth = (text: string) => text.length * 7 + 4;
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+  Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+/**
+ * Étiquettes sans collision : pour chaque repère visible, on essaie huit positions
+ * autour du cercle et on garde celle qui recouvre le moins les autres repères, les
+ * étiquettes déjà posées et le bord du cadre. Calcul pur, identique au rendu
+ * serveur ; refait à chaque pas de zoom (une vingtaine de repères au plus).
+ */
+const labels = computed(() => {
+  const { width, height } = size.value;
+  const circles: (Box & { id: string })[] = placed.value.map((p) => ({
+    id: p.id,
+    x0: p.x - p.r,
+    y0: p.y - p.r,
+    x1: p.x + p.r,
+    y1: p.y + p.r,
+  }));
+  const done: Box[] = [];
+  const out: {
+    id: string;
+    text: string;
+    x: number;
+    y: number;
+    anchor: 'start' | 'middle' | 'end';
+  }[] = [];
+  // Du nord au sud : ordre stable, indépendant de la taille des cercles.
+  const queue = placed.value
+    .filter((p) => p.label && p.x > -20 && p.x < width + 20 && p.y > -20 && p.y < height + 20)
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const p of queue) {
+    const w = labelWidth(p.label);
+    const gap = p.r + 5;
+    const diag = p.r * 0.72 + 4;
+    const options: Record<string, { x: number; y: number; anchor: 'start' | 'middle' | 'end' }> = {
+      right: { x: p.x + gap, y: p.y + 4, anchor: 'start' },
+      left: { x: p.x - gap, y: p.y + 4, anchor: 'end' },
+      top: { x: p.x, y: p.y - gap - 1, anchor: 'middle' },
+      bottom: { x: p.x, y: p.y + gap + 10, anchor: 'middle' },
+      'right-up': { x: p.x + diag, y: p.y - diag, anchor: 'start' },
+      'right-down': { x: p.x + diag, y: p.y + diag + 10, anchor: 'start' },
+      'left-up': { x: p.x - diag, y: p.y - diag, anchor: 'end' },
+      'left-down': { x: p.x - diag, y: p.y + diag + 10, anchor: 'end' },
+    };
+    const first = PREFERRED[p.place ?? p.id] ?? 'right';
+    const order = [first, ...Object.keys(options).filter((key) => key !== first)];
+    let best: { cost: number; key: string; box: Box } | null = null;
+    order.forEach((key, rank) => {
+      const o = options[key]!;
+      const x0 = o.anchor === 'start' ? o.x : o.anchor === 'end' ? o.x - w : o.x - w / 2;
+      const box = { x0, y0: o.y - LABEL_HEIGHT + 3, x1: x0 + w, y1: o.y + 3 };
+      let cost = rank * 0.5;
+      for (const c of circles) if (c.id !== p.id) cost += overlap(box, c);
+      for (const d of done) cost += overlap(box, d) * 3;
+      // Hors du cadre : fortement pénalisé (un nom coupé ne se lit pas).
+      const outside =
+        Math.max(0, -box.x0) +
+        Math.max(0, box.x1 - width) +
+        Math.max(0, -box.y0) +
+        Math.max(0, box.y1 - height);
+      cost += outside * 40;
+      if (!best || cost < best.cost) best = { cost, key, box };
+    });
+    const chosen = best as { cost: number; key: string; box: Box } | null;
+    if (!chosen) continue;
+    done.push(chosen.box);
+    out.push({ id: p.id, text: p.label, ...options[chosen.key]! });
+  }
+  return out;
+});
+
+/** Mentions de contexte (mers, pays voisins) : reprojetées, taille constante. */
+const CONTEXT = [
+  { text: 'Océan', x: 34, y: 120, sea: true },
+  { text: 'Atlantique', x: 34, y: 136, sea: true },
+  { text: 'Gambie', x: 330, y: 386, sea: false },
+  { text: 'Guinée-Bissau', x: 300, y: 540, sea: false },
+];
+const context = computed(() =>
+  CONTEXT.map((c, i) => {
+    // Les deux lignes « Océan / Atlantique » restent solidaires.
+    const anchor = c.sea ? project(34, 120) : project(c.x, c.y);
+    return { ...c, x: anchor.x, y: anchor.y + (c.sea ? i * 16 : 0) };
+  }),
+);
+const seaLabel = computed(() => project(150, 330));
 
 const diamond = (x: number, y: number, r: number) =>
   `M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z`;
@@ -197,22 +433,44 @@ const pick = (id: string) => {
 };
 // Survol : souris uniquement (au toucher, c'est l'appui qui sélectionne). Le focus
 // clavier appelle `hover` sans événement.
-const hover = (id: string | null, event?: PointerEvent) => {
-  if (props.passive || (event && event.pointerType !== 'mouse')) return;
-  emit('hover', id);
+/** Dernier pointeur posé sur la carte : un toucher donne le focus, pas d'infobulle. */
+let lastPointer = 'mouse';
+const notePointer = (event: PointerEvent) => (lastPointer = event.pointerType);
+const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
+  if (props.passive) return;
+  if (event?.type === 'focus' && lastPointer !== 'mouse') return;
+  if (event && 'pointerType' in event && event.pointerType !== 'mouse') return;
+  if (!id) return emit('hover', null, null);
+  if (event?.type === 'focus') reveal(id);
+  // Position du repère dans la fenêtre : le parent y accroche son infobulle.
+  const target = event?.currentTarget as SVGGraphicsElement | null;
+  const hit = target?.classList.contains('obs-map-hit')
+    ? target
+    : (svg.value?.querySelector<SVGGraphicsElement>(`[data-hit="${CSS.escape(id)}"]`) ?? null);
+  const box = hit?.getBoundingClientRect();
+  emit(
+    'hover',
+    id,
+    box ? { id, x: box.left + box.width / 2, y: box.top + box.height / 2, r: box.width / 2 } : null,
+  );
 };
 </script>
 
 <template>
   <svg
+    ref="svg"
     :viewBox="`0 0 ${size.width} ${size.height}`"
     :preserveAspectRatio="cover ? 'xMidYMid slice' : 'xMidYMid meet'"
     role="img"
-    :aria-labelledby="`${uid}-titre ${uid}-desc`"
+    :aria-label="title"
+    :aria-describedby="`${uid}-desc`"
     class="obs-map block"
-    :class="{ 'is-passive': passive }"
+    :class="{ 'is-passive': passive, 'is-free': free, 'is-zoomed': t.k > 1 }"
+    @keydown="onKey"
+    @pointerdown="notePointer"
   >
-    <title :id="`${uid}-titre`">{{ title }}</title>
+    <!-- Pas de <title> : il déclencherait l'infobulle native du navigateur au survol.
+         Le nom accessible est porté par `aria-label`, la description par <desc>. -->
     <desc :id="`${uid}-desc`">{{ description }}</desc>
 
     <defs>
@@ -232,50 +490,53 @@ const hover = (id: string | null, event?: PointerEvent) => {
 
     <!-- ══ Route atlantique ══ -->
     <template v-if="view === 'route'">
-      <!-- Plateau côtier : deux halos sous les terres, pour détacher la côte de l'océan -->
-      <g aria-hidden="true" class="obs-map-shelf">
-        <path v-for="country in map.route.countries" :key="country.iso" :d="country.d" />
-        <path :d="map.route.canaries" />
-      </g>
-      <path
-        v-for="country in map.route.countries"
-        :key="country.iso"
-        :d="country.d"
-        class="obs-map-land"
-        :class="{
-          'is-cited': citedIso.has(country.iso),
-          'is-focus': country.iso === 'SEN' && citedIso.has('SEN'),
-          'is-selected': Boolean(selected) && markerOfIso(country.iso)?.id === selected,
-        }"
-        @click="markerOfIso(country.iso) && pick(markerOfIso(country.iso)!.id)"
-        @pointerenter="markerOfIso(country.iso) && hover(markerOfIso(country.iso)!.id, $event)"
-        @pointerleave="hover(null, $event)"
-      />
-      <path
-        :d="map.route.canaries"
-        class="obs-map-islands"
-        :class="{ 'is-selected': selected === 'canaries' }"
-        @click="pick('canaries')"
-        @pointerenter="hover('canaries', $event)"
-        @pointerleave="hover(null, $event)"
-      />
-
-      <text x="150" y="330" class="obs-map-sea">Océan Atlantique</text>
-
-      <!-- Courbes schématiques (ni itinéraires, ni volumes) -->
-      <g v-if="arcPaths.length" aria-hidden="true">
+      <!-- Fond : seul élément mis à l'échelle par le zoom -->
+      <g :transform="groupTransform" class="obs-map-base">
+        <!-- Plateau côtier : deux halos sous les terres, pour détacher la côte de l'océan -->
+        <g aria-hidden="true" class="obs-map-shelf">
+          <path v-for="country in map.route.countries" :key="country.iso" :d="country.d" />
+          <path :d="map.route.canaries" />
+        </g>
         <path
-          v-for="arc in arcPaths"
-          :key="arc.id"
-          :d="arc.d"
-          pathLength="1"
-          class="obs-map-arc"
-          :class="{ 'is-drawn': animate, 'is-on': selected === arc.id }"
-          :style="animate ? { animationDelay: arc.delay } : undefined"
+          v-for="country in map.route.countries"
+          :key="country.iso"
+          :d="country.d"
+          class="obs-map-land"
+          :class="{
+            'is-cited': citedIso.has(country.iso),
+            'is-focus': country.iso === 'SEN' && citedIso.has('SEN'),
+            'is-selected': Boolean(selected) && markerOfIso(country.iso)?.id === selected,
+          }"
+          @click="markerOfIso(country.iso) && pick(markerOfIso(country.iso)!.id)"
+          @pointerenter="markerOfIso(country.iso) && hover(markerOfIso(country.iso)!.id, $event)"
+          @pointerleave="hover(null, $event)"
         />
+        <path
+          :d="map.route.canaries"
+          class="obs-map-islands"
+          :class="{ 'is-selected': selected === 'canaries' }"
+          @click="pick('canaries')"
+          @pointerenter="hover('canaries', $event)"
+          @pointerleave="hover(null, $event)"
+        />
+
+        <!-- Courbes schématiques (ni itinéraires, ni volumes) -->
+        <g v-if="arcPaths.length" aria-hidden="true" :style="{ '--k': t.k }">
+          <path
+            v-for="arc in arcPaths"
+            :key="arc.id"
+            :d="arc.d"
+            pathLength="1"
+            class="obs-map-arc"
+            :class="{ 'is-drawn': animate, 'is-on': selected === arc.id }"
+            :style="animate ? { animationDelay: arc.delay } : undefined"
+          />
+        </g>
       </g>
 
-      <g v-for="marker in markers" :key="marker.id">
+      <text :x="seaLabel.x" :y="seaLabel.y" class="obs-map-sea">Océan Atlantique</text>
+
+      <g v-for="marker in markersShown" :key="marker.id">
         <line
           v-if="marker.id === 'gambie'"
           :x1="marker.x"
@@ -297,6 +558,7 @@ const hover = (id: string | null, event?: PointerEvent) => {
           :cy="marker.id === 'canaries' ? marker.y - 4 : marker.y"
           :r="marker.id === 'canaries' ? 28 : 13"
           class="obs-map-hit"
+          :data-hit="marker.id"
           :tabindex="passive ? undefined : 0"
           :role="passive ? undefined : 'button'"
           :aria-label="passive ? undefined : marker.label"
@@ -304,7 +566,7 @@ const hover = (id: string | null, event?: PointerEvent) => {
           @click="pick(marker.id)"
           @keydown.enter.prevent="pick(marker.id)"
           @keydown.space.prevent="pick(marker.id)"
-          @focus="hover(marker.id)"
+          @focus="hover(marker.id, $event)"
           @blur="hover(null)"
           @pointerenter="hover(marker.id, $event)"
           @pointerleave="hover(null, $event)"
@@ -323,19 +585,26 @@ const hover = (id: string | null, event?: PointerEvent) => {
 
     <!-- ══ Littoral sénégalais ══ -->
     <template v-else>
-      <path v-for="n in map.senegal.neighbours" :key="n.iso" :d="n.d" class="obs-map-neighbour" />
-      <path
-        v-for="r in map.senegal.regions"
-        :key="r.name"
-        :d="r.d"
-        class="obs-map-land"
-        :class="{ 'is-region-on': r.name === region }"
-      />
+      <g :transform="groupTransform" class="obs-map-base">
+        <path v-for="n in map.senegal.neighbours" :key="n.iso" :d="n.d" class="obs-map-neighbour" />
+        <path
+          v-for="r in map.senegal.regions"
+          :key="r.name"
+          :d="r.d"
+          class="obs-map-land"
+          :class="{ 'is-region-on': r.name === region }"
+        />
+      </g>
 
-      <text x="34" y="120" class="obs-map-sea">Océan</text>
-      <text x="34" y="136" class="obs-map-sea">Atlantique</text>
-      <text x="330" y="386" class="obs-map-context">Gambie</text>
-      <text x="300" y="540" class="obs-map-context">Guinée-Bissau</text>
+      <text
+        v-for="c in context"
+        :key="c.text"
+        :x="c.x"
+        :y="c.y"
+        :class="c.sea ? 'obs-map-sea' : 'obs-map-context'"
+      >
+        {{ c.text }}
+      </text>
 
       <g v-for="point in placed" :key="point.id">
         <path
@@ -373,6 +642,7 @@ const hover = (id: string | null, event?: PointerEvent) => {
           :cy="point.y"
           :r="Math.max(point.r, 12)"
           class="obs-map-hit"
+          :data-hit="point.id"
           :tabindex="passive ? undefined : 0"
           :role="passive ? undefined : 'button'"
           :aria-label="passive ? undefined : point.description"
@@ -380,23 +650,32 @@ const hover = (id: string | null, event?: PointerEvent) => {
           @click="pick(point.id)"
           @keydown.enter.prevent="pick(point.id)"
           @keydown.space.prevent="pick(point.id)"
-          @focus="hover(point.id)"
+          @focus="hover(point.id, $event)"
           @blur="hover(null)"
           @pointerenter="hover(point.id, $event)"
           @pointerleave="hover(null, $event)"
         />
       </g>
+      <!-- Anneau du repère sélectionné : au-dessus de tous les cercles voisins -->
+      <circle
+        v-for="point in placed.filter((p) => p.id === selected)"
+        :key="`${point.id}-ring`"
+        :cx="point.x"
+        :cy="point.y"
+        :r="point.r + 4"
+        class="obs-map-ring"
+      />
       <!-- Étiquettes au-dessus de tous les repères -->
       <text
-        v-for="point in placed"
-        :key="`${point.id}-label`"
-        :x="labelOf(point).x"
-        :y="labelOf(point).y"
-        :text-anchor="labelOf(point).anchor"
+        v-for="label in labels"
+        :key="`${label.id}-label`"
+        :x="label.x"
+        :y="label.y"
+        :text-anchor="label.anchor"
         class="obs-map-label is-small"
-        :class="{ 'is-strong': selected === point.id }"
+        :class="{ 'is-strong': selected === label.id }"
       >
-        {{ point.label }}
+        {{ label.text }}
       </text>
     </template>
   </svg>
@@ -406,8 +685,37 @@ const hover = (id: string | null, event?: PointerEvent) => {
 .obs-map {
   width: 100%;
   height: auto;
-  /* Le balayage vertical fait défiler la page : la carte ne retient aucun geste. */
+  /* Un doigt fait défiler la page ; deux doigts manipulent la carte. */
   touch-action: pan-y;
+}
+
+/* Plein écran, présentation : la carte reçoit tous les gestes. */
+.obs-map.is-free {
+  touch-action: none;
+}
+
+.obs-map.is-zoomed:not(.is-passive) {
+  cursor: grab;
+}
+
+.obs-map.is-zoomed:not(.is-passive):active {
+  cursor: grabbing;
+}
+
+.obs-map:focus {
+  outline: none;
+}
+
+/* Le fond grossit, pas ses traits : frontières et courbes gardent leur finesse. */
+.obs-map-base :is(.obs-map-land, .obs-map-neighbour, .obs-map-islands) {
+  vector-effect: non-scaling-stroke;
+}
+
+.obs-map-ring {
+  fill: none;
+  stroke: var(--obs-map-focus);
+  stroke-width: 2;
+  pointer-events: none;
 }
 
 .obs-map-ocean {
@@ -440,7 +748,8 @@ const hover = (id: string | null, event?: PointerEvent) => {
 .obs-map-arc {
   fill: none;
   stroke: var(--obs-map-arc);
-  stroke-width: 1.3;
+  /* Finesse constante à l'écran (le tracé pointillé interdit `non-scaling-stroke`). */
+  stroke-width: calc(1.3px / var(--k, 1));
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
@@ -449,7 +758,7 @@ const hover = (id: string | null, event?: PointerEvent) => {
 
 .obs-map-arc.is-on {
   stroke: var(--obs-map-focus);
-  stroke-width: 2;
+  stroke-width: calc(2px / var(--k, 1));
 }
 
 /* Tracé discret à l'ouverture ; sans effet si les animations sont réduites. */
