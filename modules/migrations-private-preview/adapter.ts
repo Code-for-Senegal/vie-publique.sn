@@ -132,6 +132,7 @@ export function toPrivatePreview(sheet: Row[], inventory: Row[]): PrivatePreview
       statut: 'a-verifier',
       age: years !== null ? `${years} ans` : age || null,
       dernieresNouvelles: lastContact ? frDate(lastContact) : '',
+      signalement: null,
       annee: year ? Number(year) : null,
       localite: null,
       departDate: null,

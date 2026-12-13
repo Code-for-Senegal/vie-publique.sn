@@ -28,6 +28,12 @@ if (!sheet) {
 const { portrait, event, others, attribution } = sheet;
 /** Fiche en attente de vérification (prévisualisation privée locale uniquement). */
 const pending = portrait.statut === 'a-verifier';
+/** Signalement daté, repris tel quel : la situation d'aujourd'hui n'est pas affirmée. */
+const reported = portrait.statut === 'signale';
+/** « Signalé sans nouvelles en octobre 2024 » — jamais le statut sans sa date. */
+const situationLabel = reported
+  ? `${PORTRAIT_SITUATION.signale} en ${portrait.signalement}`
+  : PORTRAIT_SITUATION[portrait.statut];
 
 const formatDate = (iso: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(iso)
@@ -43,10 +49,13 @@ const formatDate = (iso: string) =>
 const facts = [
   { label: 'Âge au moment du signalement', value: portrait.age },
   { label: 'Localité d’origine', value: portrait.localite },
-  { label: 'Date du départ', value: portrait.departDate },
-  { label: pending ? 'Départ rapporté' : 'Lieu du départ', value: portrait.departLieu },
+  { label: reported ? 'Date du départ rapportée' : 'Date du départ', value: portrait.departDate },
   {
-    label: pending ? 'Dernier contact rapporté' : 'Dernières nouvelles',
+    label: pending ? 'Départ rapporté' : reported ? 'Lieu du départ rapporté' : 'Lieu du départ',
+    value: portrait.departLieu,
+  },
+  {
+    label: pending || reported ? 'Dernier contact rapporté' : 'Dernières nouvelles',
     value: portrait.dernieresNouvelles,
   },
 ].filter((fact): fact is { label: string; value: string } => !!fact.value);
@@ -68,7 +77,9 @@ const linkGroups = LINK_GROUPS.map((group) => ({
 const seoTitle = `${portrait.nomPublic} · Les visages du drame`;
 const seoDescription = pending
   ? 'Fiche en cours de validation — prévisualisation privée.'
-  : `${PORTRAIT_SITUATION[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
+  : reported
+    ? `${situationLabel}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`
+    : `${PORTRAIT_SITUATION[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
   '',
@@ -137,6 +148,10 @@ useHead({
             Signalement relevé dans une publication. La situation actuelle de cette personne n’est
             pas vérifiée.
           </template>
+          <template v-else-if="reported">
+            {{ situationLabel }}. L’Observatoire ne dispose pas d’information plus récente sur sa
+            situation.
+          </template>
           <template v-else-if="portrait.statut === 'disparu'">
             Sa famille est sans nouvelles depuis {{ portrait.dernieresNouvelles }}.
           </template>
@@ -155,11 +170,13 @@ useHead({
             <dd class="obs-t1 text-[15px] font-medium">{{ fact.value }}</dd>
           </div>
           <div>
-            <dt class="obs-t3 text-sm">{{ pending ? 'Situation' : 'Situation vérifiée' }}</dt>
+            <dt class="obs-t3 text-sm">
+              {{ pending ? 'Situation' : reported ? 'Signalement' : 'Situation vérifiée' }}
+            </dt>
             <dd class="obs-t1 text-[15px] font-medium">
-              {{ PORTRAIT_SITUATION[portrait.statut] }}
+              {{ situationLabel }}
               <span v-if="portrait.miseAJour" class="obs-t3 font-normal">
-                · {{ pending ? 'fiche relue le' : 'vérifiée le' }}
+                · {{ pending ? 'fiche relue le' : reported ? 'fiche validée le' : 'vérifiée le' }}
                 {{ formatDate(portrait.miseAJour) }}
               </span>
             </dd>
@@ -234,7 +251,8 @@ useHead({
           </a>
         </p>
         <p v-if="portrait.miseAJour && !pending">
-          Dernière vérification : {{ formatDate(portrait.miseAJour) }}.
+          {{ reported ? 'Fiche validée le' : 'Dernière vérification :' }}
+          {{ formatDate(portrait.miseAJour) }}.
         </p>
         <p v-if="attribution">
           Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par le
@@ -264,7 +282,8 @@ useHead({
             </span>
             <span class="obs-t2 block text-sm">
               {{ PORTRAIT_SITUATION[other.statut]
-              }}<template v-if="other.dernieresNouvelles">
+              }}<template v-if="other.statut === 'signale'"> en {{ other.signalement }}</template
+              ><template v-else-if="other.dernieresNouvelles">
                 · {{ other.dernieresNouvelles }}</template
               >
             </span>

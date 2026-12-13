@@ -104,6 +104,9 @@ Règles qui ne se devinent pas dans le code :
   `--obs-*` dans `app/layouts/migrations.vue` ; un bloc sombre = classe `obs-dark` (mêmes
   variables, autres valeurs). Gris réservé aux données inconnues. Les règles dark mode du site
   ne s'appliquent PAS à cette section.
+- **Portraits : statut `signale`** = signalement daté repris tel quel, toujours affiché avec son
+  mois (« Signalé sans nouvelles en octobre 2024 »), jamais comme la situation actuelle. Récit
+  facultatif : ne jamais en rédiger un pour remplir une fiche. Pas de fiche sans âge confirmé majeur.
 - **Portraits et événements** : uniquement des contenus validés, à travers les adaptateurs en
   liste blanche de `shared/migrations-editorial.ts`. Jamais de collecte sur les réseaux, jamais
   de contact familial, de preuve d'accord ni de fiche de mineur dans le dépôt ou le HTML.

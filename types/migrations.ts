@@ -530,7 +530,11 @@ export interface MigrationsEvent {
   aLaUne: boolean;
 }
 
-export type MigrationsPortraitStatus = 'disparu' | 'decede' | 'retrouve';
+/**
+ * `signale` = signalement repris tel quel, daté : la personne a été signalée sans
+ * nouvelles à une date donnée, sans que sa situation d'aujourd'hui soit affirmée.
+ */
+export type MigrationsPortraitStatus = 'disparu' | 'decede' | 'retrouve' | 'signale';
 /**
  * Situation d'une fiche : vérifiée (publique) ou `a-verifier` — valeur réservée à la
  * prévisualisation privée locale, jamais acceptée par `toPublicPortraits`.
@@ -557,8 +561,10 @@ export interface MigrationsPortrait {
   statut: MigrationsPortraitSituation;
   /** Âge au moment du signalement, tel que validé (« 35 ans », « la vingtaine »). */
   age: string | null;
-  /** Date ou année des dernières nouvelles, telle que validée (« 2024 », « mars 2025 »). */
+  /** Date ou année des dernières nouvelles, telle que validée (« 2024 », « mars 2025 »). Vide si inconnue. */
   dernieresNouvelles: string;
+  /** Mois du signalement public (« octobre 2024 ») — requis pour le statut `signale`. */
+  signalement: string | null;
   annee: number | null;
   /** Localité d'ORIGINE (résidence), seulement si validée — distincte du lieu de départ. */
   localite: string | null;
@@ -566,6 +572,7 @@ export interface MigrationsPortrait {
   departDate: string | null;
   /** Localité du DÉPART, seulement si validée. */
   departLieu: string | null;
+  /** Récit validé ; vide quand aucun n'a été rédigé (la fiche ne montre alors que les faits). */
   recit: string;
   /** Fil des informations disponibles, du plus ancien au plus récent. */
   chronologie: { date: string; texte: string }[];
@@ -591,6 +598,7 @@ export type MigrationsPortraitCard = Pick<
   | 'statut'
   | 'age'
   | 'dernieresNouvelles'
+  | 'signalement'
   | 'annee'
   | 'localite'
   | 'departLieu'

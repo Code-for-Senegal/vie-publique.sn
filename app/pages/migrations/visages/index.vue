@@ -41,7 +41,7 @@ const updatedLabel = updatedAt
 
 const seoTitle = 'Les visages du drame – Migrants disparus sur la route des Canaries';
 const seoDescription =
-  'Des familles recherchent un proche parti vers les Canaries. Des portraits publiés avec leur accord, après vérification : leur histoire et les dernières informations connues.';
+  'Des familles recherchent un proche parti vers les Canaries. Des portraits publiés avec leur accord : ce que l’on sait de chaque signalement, avec sa date.';
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
   '',
@@ -83,8 +83,8 @@ useHead({
 
     <MigrationsPageBand title="Les visages du drame" crumb="Les visages du drame">
       <p>
-        Des familles recherchent un proche parti vers les Canaries. Ces portraits retracent leur
-        histoire et les dernières informations vérifiées.
+        Des familles recherchent un proche parti vers les Canaries. Chaque portrait dit ce que l’on
+        sait du signalement, et à quelle date.
       </p>
     </MigrationsPageBand>
 

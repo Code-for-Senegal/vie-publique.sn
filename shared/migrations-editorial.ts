@@ -45,18 +45,21 @@ export const DRAFT = 'brouillon';
 // ─── Portraits ───────────────────────────────────────────────────────────────
 
 /**
- * Situation actuelle VÉRIFIÉE, en clair. Une disparition n'est pas un décès ;
- * « contact rétabli » = la personne a été retrouvée ou a pu joindre ses proches.
+ * Situation, en clair. Une disparition n'est pas un décès ; « contact rétabli » =
+ * la personne a été retrouvée ou a pu joindre ses proches. « Signalé sans
+ * nouvelles » reprend un signalement DATÉ sans rien affirmer de la situation
+ * d'aujourd'hui : il s'affiche toujours avec son mois (`signalement`).
  */
 export const PORTRAIT_STATUS: Record<MigrationsPortraitStatus, string> = {
   disparu: 'Sans nouvelles',
   decede: 'Décès confirmé',
   retrouve: 'Contact rétabli',
+  signale: 'Signalé sans nouvelles',
 };
 const PORTRAIT_STATUSES = Object.keys(PORTRAIT_STATUS) as MigrationsPortraitStatus[];
 /**
  * Libellés d'affichage. `a-verifier` n'existe que dans la prévisualisation privée
- * locale : `toPublicPortraits` n'accepte que les trois situations vérifiées.
+ * locale : `toPublicPortraits` ne l'accepte jamais.
  */
 export const PORTRAIT_SITUATION: Record<MigrationsPortraitSituation, string> = {
   ...PORTRAIT_STATUS,
@@ -85,6 +88,7 @@ const lines = (value: unknown): string[][] =>
  * Fiches publiables d'un lot brut. Une fiche est écartée si elle n'est pas
  * validée, si l'accord de diffusion n'est pas acquis, si elle est suspendue, si
  * elle concerne une personne mineure, ou s'il lui manque un champ public requis.
+ * Le récit est facultatif : sans récit, la fiche ne montre que les faits validés.
  */
 export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
   const out: MigrationsPortrait[] = [];
@@ -104,13 +108,16 @@ export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
     const recit = text(row.recit);
     const dernieresNouvelles = text(row.dernieres_nouvelles);
     const miseAJour = text(row.mise_a_jour);
-    if (!nomPublic || !recit || !dernieresNouvelles || !miseAJour) continue;
+    const signalement = text(row.signalement);
+    if (!nomPublic || !miseAJour) continue;
     if (!PORTRAIT_STATUSES.includes(statut)) continue;
+    // Un signalement se date par son mois ; une situation vérifiée, par les dernières nouvelles.
+    if (statut === 'signale' ? !signalement : !dernieresNouvelles) continue;
 
     const photoSrc = text(row.photo);
     const photoCredit = text(row.photo_credit);
     const sourceUrl = httpsOrNull(row.source_url);
-    const year = dernieresNouvelles.match(/\b(19|20)\d{2}\b/);
+    const year = (dernieresNouvelles || signalement).match(/\b(19|20)\d{2}\b/);
 
     // Adresse stable : celle du lot si elle est fournie, sinon le nom ; l'identifiant
     // lève les homonymies.
@@ -126,6 +133,7 @@ export function toPublicPortraits(rows: Raw[]): MigrationsPortrait[] {
       statut,
       age: textOrNull(row.age),
       dernieresNouvelles,
+      signalement: signalement || null,
       annee: year ? Number(year[0]) : null,
       localite: textOrNull(row.localite),
       departDate: textOrNull(row.depart_date),
@@ -172,6 +180,7 @@ export function toPortraitCard(portrait: MigrationsPortrait): MigrationsPortrait
     statut: portrait.statut,
     age: portrait.age,
     dernieresNouvelles: portrait.dernieresNouvelles,
+    signalement: portrait.signalement,
     annee: portrait.annee,
     localite: portrait.localite,
     departLieu: portrait.departLieu,
@@ -197,6 +206,7 @@ export const PORTRAIT_COLUMNS = [
   'depart_date',
   'depart_lieu',
   'dernieres_nouvelles',
+  'signalement',
   'recit',
   'chronologie',
   'photo',

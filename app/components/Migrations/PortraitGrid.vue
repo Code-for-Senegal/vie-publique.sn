@@ -31,6 +31,8 @@ const situation = (p: MigrationsPortraitCard) => {
     ]
       .filter(Boolean)
       .join(' · ');
+  // Signalement daté : la situation d'aujourd'hui n'est pas affirmée.
+  if (p.statut === 'signale') return `Signalé sans nouvelles en ${p.signalement}`;
   return p.statut === 'disparu'
     ? `Sans nouvelles depuis ${p.dernieresNouvelles}`
     : `${PORTRAIT_SITUATION[p.statut]} · dernières nouvelles : ${p.dernieresNouvelles}`;

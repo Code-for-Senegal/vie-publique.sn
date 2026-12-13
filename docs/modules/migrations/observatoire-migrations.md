@@ -128,7 +128,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Instantané des données chiffrées (seul fichier de chiffres lu par le site) | `app/assets/data/migrations/snapshot.json` |
 | Bibliothèque documentaire, organismes, glossaire | `app/assets/data/migrations/bibliotheque.json` |
 | Fond de carte projeté (2 vues) | `app/assets/data/migrations/map.json` |
-| Événements validés (7) / portraits publiés (**vides**) : fiches complètes et index des cartes / photos par emplacement (**vide**) | `app/assets/data/migrations/evenements.json`, `portraits.json`, `portraits-index.json`, `photos.json` |
+| Événements validés (7) / portraits publiés (**24 fiches** au 13/12/2026) : fiches complètes et index des cartes / photos par emplacement (**vide**) | `app/assets/data/migrations/evenements.json`, `portraits.json`, `portraits-index.json`, `photos.json` |
 | Images servies : couvertures de rapports, portraits, photos | `public/migrations-media/` (⚠️ **jamais** `public/migrations/` : ce dossier masque la page en développement — 301 vers `/migrations/`) |
 | Logique pure (modèle, validation, CSV) | `shared/migrations.ts` |
 | Adaptateurs éditoriaux en liste blanche (événements, portraits, lecture CSV) | `shared/migrations-editorial.ts` |
@@ -285,9 +285,20 @@ et des exports** ; **aucune fiche identifiable de mineur** ; pas de formulaire d
   `npm run migrations:portraits -- <lot.csv>` écrit `portraits.json`.
 - `toPublicPortraits()` est une **liste blanche** : toute colonne inconnue (dont `travail_…`)
   est ignorée. Une fiche n'est publiée que si `validation = publie`, `accord_diffusion = oui`,
-  `mineur = non` (vide = écartée), `suspendu ≠ oui`, avec nom public, statut (`disparu`,
-  `decede`, `retrouve`), récit, dernières nouvelles et date de vérification. Photo sans crédit
-  = pas de photo.
+  `mineur = non` (vide = écartée), `suspendu ≠ oui`, avec nom public, statut et date de
+  validation. Statuts : `disparu`, `decede`, `retrouve` = situation **vérifiée**, avec
+  `dernieres_nouvelles` obligatoire ; `signale` = **signalement daté repris tel quel**, avec
+  `signalement` obligatoire (mois, « octobre 2024 ») — toujours affiché « Signalé sans
+  nouvelles en <mois> », jamais comme la situation d'aujourd'hui. Le **récit est facultatif** :
+  sans récit, la fiche ne montre que les faits (aucun texte n'est rédigé pour la remplir).
+  Photo sans crédit = pas de photo.
+- **Premier lot publié (13/12/2026) : 24 fiches**, sur décision de la rédaction — fiches avec
+  photographie rattachée explicitement, statut `signale`, sans récit, mention du partenaire
+  activée. Lot et script de construction **hors dépôt**
+  (`../observatoire-migrations-prive/lot-portraits-valides.csv`, `construire-lot-valide.ts`).
+  Restent hors du lot (`lot-portraits-en-attente.csv`) : mineur et enfant mentionné, retraits
+  à vérifier, homonymes, fiches sans photo, et **fiches sans âge renseigné** (majorité à
+  confirmer avant toute publication).
 - **Tableau de bord** : huit portraits au plus, sans filtre. **Annuaire** `/migrations/visages` :
   introduction, encadré « Une rubrique, pas un bilan » (la galerie n'est **jamais** présentée
   comme une liste des personnes disparues), recherche par nom, filtres année / localité /
@@ -482,6 +493,7 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |
 | 13/12/2026 | Photos du littoral : uniquement des fichiers sous licence libre, crédit + licence affichés ; « Photo d'illustration » sur les fiches d'événement | Aucune photo d'un autre fait présentée comme documentaire |
 | 13/12/2026 | Photos de portraits récupérées dans un dossier **hors dépôt**, avec inventaire ; aucune dans `public/` | Non validées, autorisations à obtenir |
+| 13/12/2026 | Statut `signale` (« Signalé sans nouvelles en <mois> ») et récit facultatif ; premier lot de 24 portraits publié avec photos | Validation déclarée par la rédaction ; la situation actuelle n'étant pas vérifiée, seul le signalement daté est affirmé ; aucun récit inventé |
 | 13/12/2026 | Anciennes ancres redirigées côté client | Un fragment d'URL n'est pas transmis au serveur : pas de 301 possible |
 | 13/12/2026 | Données découpées en `bibliotheque.json` et `portraits-index.json` ; liens entre pages préchargés à l'interaction seulement | Ne pas embarquer la bibliothèque ni les récits dans le tableau de bord |
 | 13/12/2026 | Un seul bouton de fichier par document (« Consulter ou télécharger le PDF »), et seulement s'il a été récupéré | Les fichiers restent chez l'éditeur ; deux boutons vers la même adresse seraient trompeurs |

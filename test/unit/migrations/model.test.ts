@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import libraryJson from '../../../app/assets/data/migrations/bibliotheque.json';
@@ -29,12 +29,17 @@ import {
   fromWorkingSheet,
   parseCsv,
   PORTRAIT_COLUMNS,
+  PORTRAIT_STATUS,
   slugify,
   toPortraitCard,
   toPublicEvents,
   toPublicPortraits,
 } from '../../../shared/migrations-editorial';
-import type { MigrationsLibrary, MigrationsSnapshot } from '../../../types/migrations';
+import type {
+  MigrationsLibrary,
+  MigrationsPortrait,
+  MigrationsSnapshot,
+} from '../../../types/migrations';
 import { demoEventRows, demoPortraitRows, PRIVATE_MARKER } from '../../fixtures/migrations/demo';
 
 const snapshot = snapshotJson as MigrationsSnapshot;
@@ -446,11 +451,34 @@ describe('portraits : seuls les champs publics validés sortent', () => {
         'nomPublic',
         'photo',
         'recit',
+        'signalement',
         'slug',
         'sourcePublique',
         'statut',
       ].sort(),
     );
+  });
+
+  it('accepte un signalement daté sans récit, jamais sans son mois', () => {
+    const base = {
+      ...demoPortraitRows[0]!,
+      statut: 'signale',
+      recit: '',
+      dernieres_nouvelles: '',
+      signalement: 'octobre 2024',
+    };
+    const [sheet] = toPublicPortraits([base]);
+    expect(sheet).toMatchObject({
+      statut: 'signale',
+      signalement: 'octobre 2024',
+      recit: '',
+      dernieresNouvelles: '',
+      annee: 2024,
+    });
+    expect(toPortraitCard(sheet!).signalement).toBe('octobre 2024');
+    expect(toPublicPortraits([{ ...base, signalement: '' }])).toEqual([]);
+    // Une situation vérifiée exige toujours la date des dernières nouvelles.
+    expect(toPublicPortraits([{ ...base, statut: 'disparu' }])).toEqual([]);
   });
 
   it('retire une fiche dès qu’elle est suspendue', () => {
@@ -510,13 +538,27 @@ describe('portraits : seuls les champs publics validés sortent', () => {
     expect(JSON.stringify(row)).not.toContain(PRIVATE_MARKER);
   });
 
-  it('ne publie aucune fiche réelle tant qu’aucun lot validé n’est importé', () => {
-    expect(portraitsJson.portraits).toEqual([]);
-    // La mention du journaliste partenaire attend son accord.
-    expect(portraitsJson.attribution.active).toBe(false);
+  it('garde les fiches publiées cohérentes : index, situation datée, photo créditée', () => {
+    const published = portraitsJson.portraits as unknown as MigrationsPortrait[];
     // L'index (annuaire, tableau de bord) est écrit du même geste : il ne peut pas diverger.
-    expect(portraitsIndexJson.portraits).toEqual([]);
-    expect(portraitsIndexJson.attribution.active).toBe(false);
+    expect(portraitsIndexJson.portraits).toEqual(published.map(toPortraitCard));
+    expect(portraitsIndexJson.attribution.active).toBe(portraitsJson.attribution.active);
+    expect(new Set(published.map((p) => p.slug)).size).toBe(published.length);
+    for (const portrait of published) {
+      expect(Object.keys(PORTRAIT_STATUS)).toContain(portrait.statut);
+      // Un signalement ne s'affiche jamais sans son mois ; une situation vérifiée, jamais sans date.
+      expect(
+        portrait.statut === 'signale' ? portrait.signalement : portrait.dernieresNouvelles,
+      ).toBeTruthy();
+      expect(portrait.miseAJour).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (portrait.photo) {
+        expect(portrait.photo.credit).toBeTruthy();
+        expect(portrait.photo.src).toMatch(/^\/migrations-media\/portraits\/[\w.-]+$/);
+        expect(existsSync(`public${portrait.photo.src}`)).toBe(true);
+      }
+      // Jamais le miroir d'un réseau social, jamais un lien interne.
+      for (const link of portrait.liens) expect(link.url).not.toMatch(/teapawt|drive\.google/);
+    }
   });
 
   it('réduit une fiche à sa carte : ni récit, ni chronologie, ni liens', () => {
@@ -533,6 +575,7 @@ describe('portraits : seuls les champs publics validés sortent', () => {
         'localite',
         'nomPublic',
         'photo',
+        'signalement',
         'slug',
         'statut',
       ].sort(),

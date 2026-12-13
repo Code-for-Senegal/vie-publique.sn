@@ -91,7 +91,7 @@ const pendingOnly = computed(
         />
       </label>
       <label v-if="years.length > 1" class="block">
-        <span class="obs-t3 block text-sm">Dernières nouvelles</span>
+        <span class="obs-t3 block text-sm">Année</span>
         <select v-model="year" class="obs-input mt-1">
           <option value="">Toutes les années</option>
           <option v-for="y in years" :key="y" :value="String(y)">{{ y }}</option>
