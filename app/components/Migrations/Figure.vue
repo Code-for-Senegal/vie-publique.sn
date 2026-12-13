@@ -214,17 +214,23 @@ const exportPng = async () => {
     :id="id"
     ref="root"
     data-obs-figure
+    :aria-labelledby="`${id}-titre`"
+    :aria-describedby="subtitle ? `${id}-soustitre` : undefined"
     class="obs-figure min-w-0 scroll-mt-20"
     :class="{ 'is-exporting': exporting }"
   >
     <figcaption class="mb-5">
+      <!-- Titre de la figure : il la NOMME (aria-labelledby), sans entrer dans le plan des titres -->
       <p
+        :id="`${id}-titre`"
         class="obs-figure-title obs-t1 flex items-center gap-2 text-[17px] font-semibold leading-snug"
       >
         <MigrationsIcon v-if="icon" :name="icon" class="obs-t3" />
         {{ title }}
       </p>
-      <p v-if="subtitle" class="obs-t2 mt-1 text-sm leading-relaxed">{{ subtitle }}</p>
+      <p v-if="subtitle" :id="`${id}-soustitre`" class="obs-t2 mt-1 text-sm leading-relaxed">
+        {{ subtitle }}
+      </p>
     </figcaption>
 
     <slot />

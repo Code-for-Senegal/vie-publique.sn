@@ -1,5 +1,5 @@
 {
-  "_lisezMoi": "Compléments éditoriaux PUBLICS joints à l'instantané par ID source, et contenu de la bibliothèque documentaire (/migrations/ressources) : descriptions des documents, catalogue des organismes, glossaire. Aucune note interne, aucun lien Drive, aucun contact ici : tout ce fichier part dans le rendu public. `recupere` = le document a été effectivement téléchargé et ouvert par nos soins (sinon la page ne propose que la publication d'origine). Une couverture n'est affichée que si `recupere` est vrai ET que public/migrations-media/couvertures/<id en minuscules>.jpg existe (première page du document). `publieLe` = date de publication ATTESTÉE (page de l'éditeur, nom ou adresse du fichier), sinon null : ne jamais la deviner. `tri` = AAAA-MM, date de publication si connue, sinon fin de la période couverte. `frequence` d'un organisme : null si elle n'est pas connue.",
+  "_lisezMoi": "Compléments éditoriaux PUBLICS joints à l'instantané par ID source, et contenu de la bibliothèque documentaire (/migrations/ressources) : descriptions des documents, catalogue des organismes, glossaire. Aucune note interne, aucun lien Drive, aucun contact ici : tout ce fichier part dans le rendu public. `recupere` = le document a été effectivement téléchargé et ouvert par nos soins (sinon la page ne propose que la publication d'origine). Une couverture n'est affichée que si `recupere` est vrai ET que public/migrations-media/couvertures/<id en minuscules>.jpg existe (première page du document). `publieLe` = date de publication ATTESTÉE (page de l'éditeur, nom ou adresse du fichier), sinon null : ne jamais la deviner. `tri` = AAAA-MM, date de publication si connue, sinon fin de la période couverte. `frequence` d'un organisme : null si elle n'est pas connue. `sourcesComplementaires` = documents ajoutés au catalogue par la rédaction (ils ne viennent pas du classeur et n'alimentent aucun graphique). `frontexStatutsMensuels` = décisions éditoriales sur un mois de la série Frontex (`provisoire`, `a_confirmer`, `indisponible`) : la valeur brute reste dans annexe-v2.json, la décision est ici, datée, motivée, sourcée et assortie d'une échéance de réexamen. Ne jamais y inscrire un zéro au seul motif qu'il est un zéro.",
   "sources": {
     "ES23-24": {
       "groupe": "Ministère espagnol de l’Intérieur",
@@ -218,6 +218,23 @@
       "annees": null,
       "typePublication": "mensuel"
     },
+    "FRONTEX-CP": {
+      "groupe": "Frontex",
+      "periode": "Janvier – octobre 2026",
+      "langue": "anglais",
+      "categorie": "Communiqué",
+      "nature": "Détections aux frontières",
+      "recupere": false,
+      "description": "Communiqué mensuel de l’agence. Il fait état d’environ 5 100 détections sur la route ouest-africaine en octobre 2026, toutes nationalités confondues, soit quatre fois plus qu’en octobre 2025, et cite les Sénégalais parmi les principales nationalités.",
+      "limites": "Données préliminaires, arrondies et toutes nationalités confondues : le communiqué ne donne pas le nombre de ressortissants sénégalais. Il sert à contrôler le jeu de données mensuel, pas à l’alimenter.",
+      "publieLe": "13 novembre 2026",
+      "tri": "2026-11",
+      "annees": [
+        2026
+      ],
+      "typePublication": "intermediaire",
+      "provisoire": true
+    },
     "HCR25": {
       "groupe": "HCR",
       "periode": "2025",
@@ -236,6 +253,28 @@
       "anneeReference": 2025
     }
   },
+  "sourcesComplementaires": [
+    {
+      "id": "FRONTEX-CP",
+      "organisme": "Frontex",
+      "publication": "Communiqué · franchissements irréguliers, dix premiers mois de 2026",
+      "urlOrigine": "https://www.frontex.europa.eu/media-centre/news/news-release/frontex-irregular-border-crossings-into-the-eu-down-29-in-the-first-ten-months-of-2026-Yj3qp4",
+      "urlControle": null
+    }
+  ],
+  "frontexStatutsMensuels": [
+    {
+      "mois": "2026-10",
+      "statut": "a_confirmer",
+      "motif": "Dans l’édition du 2 décembre 2026 du fichier, octobre 2026 vaut zéro pour toutes les nationalités de la route ouest-africaine, alors que le communiqué de Frontex du 13 novembre 2026 fait état d’environ 5 100 détections sur cette route ce mois-là.",
+      "references": [
+        "FRONTEX",
+        "FRONTEX-CP"
+      ],
+      "decideLe": "2026-12-13",
+      "reexamen": "Au prochain rafraîchissement du fichier Frontex"
+    }
+  ],
   "sigles": [
     {
       "sigle": "APS",

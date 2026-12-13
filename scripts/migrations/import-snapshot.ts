@@ -53,7 +53,12 @@ function build(): MigrationsSnapshot {
   const raw = readJson(SOURCE);
   const editorial = readJson(EDITORIAL);
 
-  const sources: MigrationsSource[] = toObjects(raw.colonnesSources, raw.sources).map((s) => {
+  // Sources documentaires ajoutées par la rédaction (elles ne viennent pas du classeur).
+  const sourceRows = [
+    ...toObjects(raw.colonnesSources, raw.sources),
+    ...((editorial.sourcesComplementaires ?? []) as Record<string, unknown>[]),
+  ];
+  const sources: MigrationsSource[] = sourceRows.map((s) => {
     const extra = editorial.sources[s.id as string];
     if (!extra) throw new Error(`editorial.json : source « ${s.id} » sans complément`);
     const url = s.urlOrigine as string;
@@ -138,8 +143,10 @@ function build(): MigrationsSnapshot {
       nationalite: fx.nationalite,
       unite: fx.unite,
       repere: `onglet ${fx.onglet}, ligne ${fx.ligne}`,
+      // Valeurs brutes du fichier, jamais retouchées ; les décisions sont à part.
       mois: fx.moisParAnnee,
       dernierMois: fx.dernierMois,
+      statuts: editorial.frontexStatutsMensuels ?? [],
     },
     cartesOIM,
     sigles: editorial.sigles,
@@ -218,6 +225,14 @@ if (errors.length) {
   console.error(`✖ Instantané refusé — ${errors.length} anomalie(s) :`);
   for (const error of errors) console.error(`  - ${error}`);
   process.exit(1);
+}
+
+// Décisions éditoriales en cours : rappelées à chaque exécution, pour être réexaminées
+// dès que le fichier de l'éditeur change (elles ne se lèvent jamais toutes seules).
+for (const flag of snapshot.frontex.statuts ?? []) {
+  console.warn(
+    `⚠ Frontex ${flag.mois} : « ${flag.statut} » depuis le ${flag.decideLe} (édition du fichier : ${snapshot.frontex.edition}). À réexaminer — ${flag.reexamen}.`,
+  );
 }
 
 // Bibliothèque : produite du même geste, contrôlée de la même façon.

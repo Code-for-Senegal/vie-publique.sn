@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import photosJson from '~/assets/data/migrations/photos.json';
-import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS, MIGRATIONS_TITLE_TEMPLATE } from '~/config/migrations';
 import type { MigrationsPhoto } from '~~/types/migrations';
 
 /**
@@ -26,7 +26,7 @@ const place = ref(queryValue('localite'));
 
 // ─── SEO (en dernier) ────────────────────────────────────────────────────────
 
-const seoTitle = 'Chronologie des naufrages, secours et disparitions sur la route des Canaries';
+const seoTitle = 'Naufrages et secours en mer au Sénégal';
 const seoDescription = `Naufrages, secours en mer et pirogues sans nouvelles au départ du Sénégal : la chronologie des événements documentés par l’${MIGRATIONS_NAME}, avec leurs sources.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
@@ -45,7 +45,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
+  titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.events}` }],
 });
 </script>

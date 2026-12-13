@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
-import { AUDIT_LABELS, expandMonths } from '#shared/migrations';
+import { AUDIT_LABELS, MONTH_NAMES, expandMonths } from '#shared/migrations';
 import { yearEndCaveat } from '#shared/migrations-periods';
 import libraryJson from '~/assets/data/migrations/bibliotheque.json';
 import photosJson from '~/assets/data/migrations/photos.json';
 import {
   MIGRATIONS_METHODS,
   MIGRATIONS_NAME,
+  MIGRATIONS_TITLE_TEMPLATE,
   MIGRATIONS_PATHS,
   MIGRATIONS_RESOURCE_SECTIONS,
 } from '~/config/migrations';
@@ -134,6 +135,14 @@ const tollCaveat = yearEndCaveat(toll.filter((t) => !t.partial).map((t) => t.per
 const lastDeparture = departures.at(-1) ?? null;
 /** Années ENTIÈRES de la série Frontex : les seules dont on cite le total. */
 const frontexFull = model.frontex.years.filter((y) => y.complete).slice(-2);
+/** Mois de la série Frontex tenus pour « à confirmer » (décision datée, dans l'instantané). */
+const frontexPending = snapshot.frontex.statuts
+  .filter((f) => f.statut === 'a_confirmer')
+  .map((f) => {
+    const [y, m] = f.mois.split('-').map(Number);
+    const label = `${MONTH_NAMES[(m ?? 1) - 1]} ${y}`;
+    return { ...f, label: label.charAt(0).toUpperCase() + label.slice(1) };
+  });
 const auditCounts = (Object.keys(AUDIT_LABELS) as MigrationsAuditStatus[])
   .map((status) => ({
     status,
@@ -194,7 +203,7 @@ useMigrationsSectionSpy(
 
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
-const seoTitle = 'Migrations au Sénégal – Rapports, sources et méthodologie';
+const seoTitle = 'Migration irrégulière au Sénégal – Sources et données';
 const seoDescription = `Les rapports et jeux de données utilisés par l’${MIGRATIONS_NAME}, les organismes qui les produisent, la méthode de lecture des chiffres et un glossaire des sigles.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
@@ -213,7 +222,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
+  titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.resources}` }],
 });
 </script>
@@ -836,6 +845,13 @@ useHead({
                 <p>
                   Un zéro publié est une valeur ; un mois non publié n’en est pas une. Dans la série
                   mensuelle de Frontex, aucun point n’est tracé au-delà du dernier mois publié.
+                </p>
+                <!-- Décisions éditoriales sur un mois : lues dans l'instantané, jamais écrites ici -->
+                <p v-for="flag in frontexPending" :key="flag.mois">
+                  {{ flag.label }} est traité comme une donnée à confirmer. {{ flag.motif }} La
+                  valeur du fichier est conservée telle quelle, mais elle n’est ni tracée, ni
+                  additionnée, ni exportée. Aucun chiffre n’est déduit du communiqué, qui ne
+                  distingue pas les nationalités. Réexamen : {{ flag.reexamen.toLowerCase() }}.
                 </p>
                 <p>
                   Le gris est réservé aux données inconnues, par exemple une nationalité « non

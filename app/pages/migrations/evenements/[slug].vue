@@ -2,7 +2,12 @@
 import { truncateText } from '#shared/clean-text';
 import { formatNumber } from '#shared/format';
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_NAME, MIGRATIONS_PATHS, MIGRATIONS_SHARE_IMAGE } from '~/config/migrations';
+import {
+  MIGRATIONS_NAME,
+  MIGRATIONS_PATHS,
+  MIGRATIONS_SHARE_IMAGE,
+  MIGRATIONS_TITLE_TEMPLATE,
+} from '~/config/migrations';
 import type { MapPoint } from '~/components/Migrations/Map.vue';
 import type { MigrationsEvent, MigrationsFigureStatus } from '~~/types/migrations';
 
@@ -86,7 +91,7 @@ const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-pub
   '',
 );
 const pageUrl = `${siteUrl}${MIGRATIONS_PATHS.events}/${event.slug}`;
-const seoTitle = `${event.titre} (${event.lieu.nom}, ${formatDate(event.dateFait)})`;
+const seoTitle = event.titre;
 const seoDescription = truncateText(event.resume, 200);
 const shareImage = event.photo
   ? `${siteUrl}${event.photo.src}`
@@ -127,7 +132,7 @@ useSeoMeta({
   twitterImage: shareImage,
 });
 useHead({
-  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
+  titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: pageUrl }],
   script: [
     {

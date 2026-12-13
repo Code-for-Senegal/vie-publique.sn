@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_PATHS, MIGRATIONS_TITLE_TEMPLATE } from '~/config/migrations';
 
 /**
  * Annuaire des portraits — `/migrations/visages`.
@@ -39,7 +39,7 @@ const updatedLabel = updatedAt
 
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
-const seoTitle = 'Les visages du drame – Migrants disparus sur la route des Canaries';
+const seoTitle = 'Migrants disparus sur la route des Canaries';
 const seoDescription =
   'Des familles recherchent un proche parti vers les Canaries. Des portraits publiés avec leur accord : ce que l’on sait de chaque signalement, avec sa date.';
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
@@ -59,7 +59,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
+  titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.faces}` }],
 });
 </script>

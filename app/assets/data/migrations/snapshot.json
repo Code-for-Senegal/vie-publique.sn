@@ -168,6 +168,18 @@
       "provisoire": false,
       "url": "https://data.unhcr.org/en/documents/download/120563",
       "urlDocument": null
+    },
+    {
+      "id": "FRONTEX-CP",
+      "organisme": "Frontex",
+      "groupe": "Frontex",
+      "publication": "Communiqué · franchissements irréguliers, dix premiers mois de 2026",
+      "periode": "Janvier – octobre 2026",
+      "typePublication": "intermediaire",
+      "anneeReference": null,
+      "provisoire": true,
+      "url": "https://www.frontex.europa.eu/media-centre/news/news-release/frontex-irregular-border-crossings-into-the-eu-down-29-in-the-first-ten-months-of-2026-Yj3qp4",
+      "urlDocument": null
     }
   ],
   "observations": [
@@ -952,7 +964,20 @@
         0
       ]
     },
-    "dernierMois": "2026-10"
+    "dernierMois": "2026-10",
+    "statuts": [
+      {
+        "mois": "2026-10",
+        "statut": "a_confirmer",
+        "motif": "Dans l’édition du 2 décembre 2026 du fichier, octobre 2026 vaut zéro pour toutes les nationalités de la route ouest-africaine, alors que le communiqué de Frontex du 13 novembre 2026 fait état d’environ 5 100 détections sur cette route ce mois-là.",
+        "references": [
+          "FRONTEX",
+          "FRONTEX-CP"
+        ],
+        "decideLe": "2026-12-13",
+        "reexamen": "Au prochain rafraîchissement du fichier Frontex"
+      }
+    ]
   },
   "cartesOIM": {
     "repere": "Carte 1, page 1 de chaque bulletin",

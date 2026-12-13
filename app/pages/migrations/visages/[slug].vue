@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS, MIGRATIONS_TITLE_TEMPLATE } from '~/config/migrations';
 import type { MigrationsPortraitLinkType } from '~~/types/migrations';
 
 /**
@@ -98,7 +98,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
+  titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: pageUrl }],
 });
 </script>

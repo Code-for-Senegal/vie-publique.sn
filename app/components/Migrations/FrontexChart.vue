@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
-import { MONTH_NAMES } from '#shared/migrations';
+import { MONTH_NAMES, MONTH_STATUS_LABEL } from '#shared/migrations';
 import type { MigrationsFrontexYear } from '~~/types/migrations';
 
 /**
@@ -9,9 +9,10 @@ import type { MigrationsFrontexYear } from '~~/types/migrations';
  * - Axe unique partant de zéro ; une couleur fixe par rang d'année, nommée au
  *   bout de sa courbe (pas de légende à déchiffrer).
  * - Une courbe S'ARRÊTE au dernier mois publié : aucun point au-delà, aucun
- *   prolongement. Un zéro publié est un point sur l'axe.
+ *   prolongement. Un zéro OBSERVÉ est un point sur l'axe ; un mois « à confirmer »
+ *   n'a pas de point (la courbe s'arrête avant lui).
  * - Infobulle par mois, au survol, au toucher et au clavier (flèches gauche /
- *   droite) : mois, année, valeur, unité — « non publié » le cas échéant.
+ *   droite) : mois, année, valeur, unité — « non publié » ou « à confirmer » le cas échéant.
  */
 const props = defineProps<{
   /** Années tracées, de la plus ancienne à la plus récente (3 au plus). */
@@ -115,6 +116,7 @@ const readout = computed(() =>
         year: year.year,
         color: COLORS[i] ?? COLORS[2]!,
         value: year.months[active.value!] ?? null,
+        missing: MONTH_STATUS_LABEL[year.statuses[active.value!] ?? 'indisponible'],
       })),
 );
 const sentence = (month: number) =>
@@ -123,7 +125,7 @@ const sentence = (month: number) =>
     .reverse()
     .map((year) => {
       const value = year.months[month];
-      return `${year.year}, ${value === null || value === undefined ? 'non publié' : `${formatNumber(value)} ${props.unite}`}`;
+      return `${year.year}, ${value === null || value === undefined ? MONTH_STATUS_LABEL[year.statuses[month] ?? 'indisponible'] : `${formatNumber(value)} ${props.unite}`}`;
     })
     .join(' ; ');
 
@@ -275,7 +277,7 @@ const move = (event: KeyboardEvent, delta: number) => {
           <span class="block h-2 w-2 rounded-full" :style="{ background: row.color }" />
           <span class="obs-t2">{{ row.year }}</span>
           <span class="obs-num obs-t1 ml-auto pl-3 font-semibold">
-            {{ row.value === null ? 'non publié' : formatNumber(row.value) }}
+            {{ row.value === null ? row.missing : formatNumber(row.value) }}
           </span>
         </li>
       </ul>
@@ -341,6 +343,11 @@ const move = (event: KeyboardEvent, delta: number) => {
 }
 
 .obs-fx-end {
+  /* Liseré de la couleur du fond : l'année reste lisible si elle croise une courbe. */
+  paint-order: stroke;
+  stroke: var(--obs-surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
   fill: var(--obs-ink-2);
   font-size: 13px;
   font-weight: 500;

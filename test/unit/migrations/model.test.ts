@@ -9,6 +9,7 @@ import portraitsIndexJson from '../../../app/assets/data/migrations/portraits-in
 import portraitsJson from '../../../app/assets/data/migrations/portraits.json';
 import snapshotJson from '../../../app/assets/data/migrations/snapshot.json';
 import {
+  buildFrontexYears,
   buildMigrationsModel,
   buildPlacesCumul,
   expandMonths,
@@ -356,15 +357,68 @@ describe('Frontex : série mensuelle par nationalité', () => {
     expect(y2026.year).toBe(2026);
     expect(y2026.complete).toBe(false);
     expect(y2026.months.slice(10)).toEqual([null, null]);
-    // Octobre 2026 vaut zéro : une valeur publiée, pas une donnée absente.
-    expect(y2026.months[9]).toBe(0);
-    expect(model.frontex.lastMonthLabel).toBe('octobre 2026');
+    // Octobre 2026 : zéro dans le fichier, mais tenu pour « à confirmer » par décision
+    // éditoriale — ni tracé ni additionné. La valeur brute, elle, reste dans l'instantané.
+    expect(snapshot.frontex.mois['2026']![9]).toBe(0);
+    expect(y2026.statuses[9]).toBe('a_confirmer');
+    expect(y2026.months[9]).toBeNull();
+    expect(y2026.statuses.slice(10)).toEqual(['indisponible', 'indisponible']);
+    expect(y2026.total).toBe(1961);
+    expect(model.frontex.lastMonthLabel).toBe('septembre 2026');
     expect(model.frontex.years.filter((y) => !y.complete)).toHaveLength(1);
     expect(model.frontex.years[0]!.year).toBe(2009);
   });
 
-  it('n’exporte aucune ligne au-delà du dernier mois publié', () => {
-    expect(frontexRows(snapshot, 2026)).toHaveLength(10);
+  it('n’exporte aucune ligne au-delà du dernier mois retenu', () => {
+    const rows = frontexRows(snapshot, 2026);
+    expect(rows).toHaveLength(9);
+    expect(rows.at(-1)!.periode).toBe('septembre 2026');
+  });
+
+  it('ne met en doute aucun autre zéro du jeu de données', () => {
+    // Une décision éditoriale par mois, jamais une règle automatique sur les zéros.
+    expect(snapshot.frontex.statuts.map((f) => f.mois)).toEqual(['2026-10']);
+    const y2021 = model.frontex.years.find((y) => y.year === 2021)!;
+    expect(y2021.months.every((v) => v === 0)).toBe(true);
+    expect(y2021.statuses.every((st) => st === 'observe')).toBe(true);
+    expect(y2021.complete).toBe(true);
+  });
+
+  it('distingue zéro observé, valeur provisoire, à confirmer et indisponible', () => {
+    const flag = (statut: 'provisoire' | 'a_confirmer' | 'indisponible') => ({
+      mois: '2026-08',
+      statut,
+      motif: 'test',
+      references: ['FRONTEX'],
+      decideLe: '2026-12-13',
+      reexamen: 'prochain rafraîchissement',
+    });
+    const withFlag = (statut: 'provisoire' | 'a_confirmer' | 'indisponible') =>
+      buildFrontexYears({
+        ...snapshot,
+        frontex: { ...snapshot.frontex, statuts: [flag(statut)] },
+      }).at(-1)!;
+    // Provisoire : la valeur reste affichée et additionnée (octobre redevient un zéro observé).
+    expect(withFlag('provisoire').months[7]).toBe(15);
+    expect(withFlag('provisoire').months[9]).toBe(0);
+    expect(withFlag('provisoire').total).toBe(1961);
+    // À confirmer ou indisponible : la valeur sort de l'affichage et du total.
+    expect(withFlag('a_confirmer').months[7]).toBeNull();
+    expect(withFlag('a_confirmer').total).toBe(1961 - 15);
+    expect(withFlag('indisponible').months[7]).toBeNull();
+  });
+
+  it('refuse une décision éditoriale mal formée', () => {
+    const bad = {
+      ...snapshot,
+      frontex: {
+        ...snapshot.frontex,
+        statuts: [{ ...snapshot.frontex.statuts[0]!, mois: '2026-12', references: ['INCONNUE'] }],
+      },
+    };
+    const errors = validateMigrationsSnapshot(bad);
+    expect(errors.some((e) => e.includes('mois non publié'))).toBe(true);
+    expect(errors.some((e) => e.includes('INCONNUE'))).toBe(true);
   });
 
   it('retrouve les totaux annuels de contrôle', () => {

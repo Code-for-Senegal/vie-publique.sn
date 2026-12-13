@@ -24,6 +24,7 @@ import type {
   MigrationsSource,
   MigrationsTollPeriod,
   MigrationsValue,
+  MigrationsValueStatus,
   MigrationsYearValue,
 } from '../types/migrations';
 // Seul import de valeur du fichier. L'extension est requise par Node, qui exécute ce
@@ -227,32 +228,60 @@ function buildArrivals(observations: MigrationsObservation[]): MigrationsArrival
 function buildSenegalese(snapshot: MigrationsSnapshot): MigrationsSenegaleseYear[] {
   // On ne rapproche que les années pour lesquelles les DEUX mesures existent côté CILMI.
   const cilmi = snapshot.observations.filter((o) => o.indicateur === IND.senegalese);
+  const frontexYears = buildFrontexYears(snapshot);
   return cilmi
     .map((obs) => ({ obs, year: periodYear(obs.periode) }))
     .filter((c): c is { obs: MigrationsObservation; year: number } => c.year !== null)
     .sort((a, b) => b.year - a.year)
     .map(({ obs, year }) => {
-      const months = snapshot.frontex.mois[String(year)];
-      const complete = months?.length === 12;
+      // Année entière seulement, et sur les valeurs RETENUES (aucun mois à confirmer).
+      const fy = frontexYears.find((y) => y.year === year);
+      const months = fy?.complete ? (fy.months as number[]) : null;
       return {
         year,
         cilmi: toValue(obs),
-        frontexTotal: complete ? sum(months!) : null,
-        frontexJanNov: complete ? sum(months!.slice(0, 11)) : null,
-        frontexDec: complete ? months![11]! : null,
+        frontexTotal: months ? sum(months) : null,
+        frontexJanNov: months ? sum(months.slice(0, 11)) : null,
+        frontexDec: months ? months[11]! : null,
       };
     });
 }
 
-/** Série mensuelle Frontex : 12 cases par année, `null` pour un mois non publié. */
+/** Libellé d'un mois sans valeur retenue : jamais « 0 », jamais un tiret muet. */
+export const MONTH_STATUS_LABEL: Record<MigrationsValueStatus, string> = {
+  observe: '',
+  provisoire: 'provisoire',
+  a_confirmer: 'à confirmer',
+  indisponible: 'non publié',
+};
+
+/** Une valeur dans cet état est affichée et additionnée. */
+const isRetained = (status: MigrationsValueStatus) =>
+  status === 'observe' || status === 'provisoire';
+
+/**
+ * Série mensuelle Frontex : 12 cases par année. Une valeur n'est RETENUE que si
+ * elle est publiée et qu'aucune décision éditoriale ne la met en attente
+ * (`frontex.statuts`). La valeur brute reste dans l'instantané ; elle n'est ni
+ * tracée, ni additionnée, ni exportée tant qu'elle est « à confirmer ».
+ */
 export function buildFrontexYears(snapshot: MigrationsSnapshot): MigrationsFrontexYear[] {
+  const flags = new Map((snapshot.frontex.statuts ?? []).map((f) => [f.mois, f.statut]));
   return Object.entries(snapshot.frontex.mois)
-    .map(([year, published]) => ({
-      year: Number(year),
-      months: Array.from({ length: 12 }, (_, i) => (i < published.length ? published[i]! : null)),
-      total: sum(published),
-      complete: published.length === 12,
-    }))
+    .map(([year, published]) => {
+      const statuses = Array.from({ length: 12 }, (_, i): MigrationsValueStatus => {
+        if (i >= published.length) return 'indisponible';
+        return flags.get(`${year}-${String(i + 1).padStart(2, '0')}`) ?? 'observe';
+      });
+      const months = statuses.map((status, i) => (isRetained(status) ? published[i]! : null));
+      return {
+        year: Number(year),
+        months,
+        statuses,
+        total: sum(months.filter((v): v is number => v !== null)),
+        complete: statuses.every(isRetained),
+      };
+    })
     .sort((a, b) => a.year - b.year);
 }
 
@@ -572,11 +601,13 @@ export function buildMigrationsModel(snapshot: MigrationsSnapshot): MigrationsMo
       : null,
     frontex: (() => {
       const years = buildFrontexYears(snapshot);
-      const [y, m] = snapshot.frontex.dernierMois.split('-').map(Number);
+      // Dernier mois RETENU : un mois à confirmer ne clôt pas la série.
+      const last = [...years].reverse().find((fy) => fy.months.some((v) => v !== null));
+      const lastMonth = last ? last.months.findLastIndex((v) => v !== null) : -1;
       return {
         years,
         max: Math.max(...years.flatMap((fy) => fy.months.map((v) => v ?? 0)), 1),
-        lastMonthLabel: `${MONTH_NAMES[(m ?? 1) - 1]} ${y}`,
+        lastMonthLabel: last ? `${MONTH_NAMES[lastMonth]} ${last.year}` : '',
       };
     })(),
     sources: snapshot.sources.filter((s) => usedIds.has(s.id)),
@@ -599,20 +630,33 @@ export function observationToRow(obs: MigrationsObservation): MigrationsDataRow 
   };
 }
 
-/** Lignes mensuelles Frontex d'une année : mois PUBLIÉS seulement (un mois absent n'est pas une ligne). */
+/**
+ * Lignes mensuelles Frontex d'une année : mois dont la valeur est RETENUE seulement.
+ * Un mois absent ou à confirmer n'est pas une ligne (ni au tableau, ni au CSV).
+ */
 export function frontexRows(snapshot: MigrationsSnapshot, year: number): MigrationsDataRow[] {
   const { frontex } = snapshot;
-  return (frontex.mois[String(year)] ?? []).map((valeur, i) => ({
-    indicateur: 'Détections de franchissements irréguliers (non dédoublonnées)',
-    segment: 'Nationalité sénégalaise',
-    periode: `${MONTH_NAMES[i]} ${year}`,
-    valeur,
-    unite: frontex.unite,
-    perimetre: 'Route ouest-africaine, voie maritime',
-    idSource: frontex.idSource,
-    repere: frontex.repere,
-    statut: 'Extrait du fichier public de l’éditeur',
-  }));
+  const fy = buildFrontexYears(snapshot).find((y) => y.year === year);
+  return (fy?.months ?? []).flatMap((valeur, i) =>
+    valeur === null
+      ? []
+      : [
+          {
+            indicateur: 'Détections de franchissements irréguliers (non dédoublonnées)',
+            segment: 'Nationalité sénégalaise',
+            periode: `${MONTH_NAMES[i]} ${year}`,
+            valeur,
+            unite: frontex.unite,
+            perimetre: 'Route ouest-africaine, voie maritime',
+            idSource: frontex.idSource,
+            repere: frontex.repere,
+            statut:
+              fy!.statuses[i] === 'provisoire'
+                ? 'Extrait du fichier public de l’éditeur · valeur provisoire'
+                : 'Extrait du fichier public de l’éditeur',
+          },
+        ],
+  );
 }
 
 const CSV_COLUMNS = [
@@ -757,6 +801,23 @@ export function validateMigrationsSnapshot(snapshot: MigrationsSnapshot): string
     }
   }
   if (!ids.has(snapshot.frontex.idSource)) errors.push('Complément Frontex : source inconnue');
+  // Décisions éditoriales : un mois réellement publié, un motif, des sources connues.
+  for (const flag of snapshot.frontex.statuts ?? []) {
+    const [fy, fm] = flag.mois.split('-').map(Number);
+    const published = snapshot.frontex.mois[String(fy)];
+    if (!published || !fm || fm > published.length) {
+      errors.push(`Frontex ${flag.mois} : statut posé sur un mois non publié`);
+    }
+    if (!['provisoire', 'a_confirmer', 'indisponible'].includes(flag.statut)) {
+      errors.push(`Frontex ${flag.mois} : statut inconnu « ${flag.statut} »`);
+    }
+    if (!flag.motif || !flag.reexamen) {
+      errors.push(`Frontex ${flag.mois} : motif ou échéance de réexamen manquant`);
+    }
+    for (const ref of flag.references) {
+      if (!ids.has(ref)) errors.push(`Frontex ${flag.mois} : source « ${ref} » inconnue`);
+    }
+  }
 
   // Cartes OIM : les lieux VENTILENT le total du bulletin, ils doivent le retrouver.
   for (const period of snapshot.cartesOIM.periodes) {

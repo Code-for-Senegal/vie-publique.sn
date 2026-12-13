@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
-import { MONTH_NAMES } from '#shared/migrations';
+import { MONTH_NAMES, MONTH_STATUS_LABEL } from '#shared/migrations';
 import type { MigrationsFrontexYear } from '~~/types/migrations';
 
 /**
@@ -9,8 +9,9 @@ import type { MigrationsFrontexYear } from '~~/types/migrations';
  * du clair au foncé (échelle en racine carrée : un pic ne rend pas le reste blanc).
  *
  * Trois états à ne pas confondre :
- *   - valeur publiée (zéro compris : case blanche bordée, « 0 ») ;
- *   - mois non publié : case hachurée, « — », jamais un zéro.
+ *   - valeur retenue (zéro observé compris : case blanche bordée, « 0 ») ;
+ *   - mois non publié : case hachurée, « — », jamais un zéro ;
+ *   - valeur à confirmer : case hachurée, « ? », jamais un zéro non plus.
  */
 const props = defineProps<{
   /** Années affichées, de la plus récente à la plus ancienne. */
@@ -50,7 +51,8 @@ const compact = (value: number) =>
   <div>
     <table class="obs-mx w-full table-fixed border-separate text-center">
       <caption class="sr-only">
-        Détections mensuelles par année. Une case « non publié » n’est pas un zéro.
+        Détections mensuelles par année. Une case « non publié » ou « à confirmer » n’est pas un
+        zéro.
       </caption>
       <thead>
         <tr>
@@ -71,10 +73,13 @@ const compact = (value: number) =>
             :key="month"
             class="obs-mx-cell obs-num"
             :class="value === null ? 'is-missing' : value === 0 ? 'is-zero' : `is-l${level(value)}`"
-            :title="`${MONTH_NAMES[month]} ${year.year} : ${value === null ? 'non publié' : formatNumber(value)}`"
+            :title="`${MONTH_NAMES[month]} ${year.year} : ${value === null ? MONTH_STATUS_LABEL[year.statuses[month]!] : formatNumber(value)}`"
           >
             <template v-if="value === null">
-              <span aria-hidden="true">—</span><span class="sr-only">non publié</span>
+              <span aria-hidden="true">{{
+                year.statuses[month] === 'a_confirmer' ? '?' : '—'
+              }}</span>
+              <span class="sr-only">{{ MONTH_STATUS_LABEL[year.statuses[month]!] }}</span>
             </template>
             <template v-else>
               <span class="hidden sm:inline">{{ formatNumber(value) }}</span>
@@ -101,6 +106,12 @@ const compact = (value: number) =>
       </li>
       <li class="flex items-center gap-1.5">
         <span class="obs-mx-key is-missing" aria-hidden="true" /> — : mois non publié
+      </li>
+      <li
+        v-if="years.some((yr) => yr.statuses.includes('a_confirmer'))"
+        class="flex items-center gap-1.5"
+      >
+        <span class="obs-mx-key is-missing" aria-hidden="true" /> ? : donnée à confirmer
       </li>
       <li v-if="years.some((yr) => !yr.complete)" class="hidden sm:block">* année incomplète</li>
     </ul>

@@ -103,7 +103,9 @@ Règles qui ne se devinent pas dans le code :
   `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
   dans la page, jamais de lien Drive ni de note interne dans le rendu ou les exports.
 - **Ne jamais mélanger les sources** : pas de taux de mortalité, pas d'addition ni de moyenne
-  CILMI / Frontex, année complète ≠ cumul partiel, zéro ≠ donnée absente, pas d'effectif
+  CILMI / Frontex, année complète ≠ cumul partiel, zéro ≠ donnée absente ≠ donnée à confirmer
+  (`frontexStatutsMensuels` : décision saisie mois par mois, valeur brute intacte, jamais
+  automatique sur les zéros, à réexaminer à chaque nouveau fichier Frontex), pas d'effectif
   recalculé depuis un pourcentage.
 - **Périodes** : toute mise en forme passe par `shared/migrations-periods.ts` (court « 2025 »,
   intermédiaire « Janv. – mai 2026 », détaillé). Un bilan n'est « annuel » que si sa source le

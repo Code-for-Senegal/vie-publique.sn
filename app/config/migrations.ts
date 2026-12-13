@@ -42,6 +42,12 @@ export const MIGRATIONS_NAME = 'Observatoire des migrations irrégulières';
 export const MIGRATIONS_NAME_SHORT = 'Observatoire';
 
 /**
+ * Gabarit des titres `<title>` de la section : court, signé de la marque du site.
+ * Le nom complet de l'Observatoire reste dans l'interface, pas dans les titres.
+ */
+export const MIGRATIONS_TITLE_TEMPLATE = '%s | Vie Publique';
+
+/**
  * Image d'aperçu des liens partagés (WhatsApp, Facebook, X…) pour toute la section :
  * ouverture du tableau de bord, 1 200 × 630 px. Sans elle, c'est l'image par défaut du
  * site qui apparaît. À refaire si l'ouverture change (voir la doc du module).

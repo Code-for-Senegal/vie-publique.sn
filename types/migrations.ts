@@ -133,6 +133,35 @@ export interface MigrationsObservation {
   repere: string;
 }
 
+/**
+ * État d'une valeur. Quatre cas à ne jamais confondre :
+ *   - `observe`      : valeur publiée et retenue (un zéro observé en fait partie) ;
+ *   - `provisoire`   : valeur publiée, retenue, mais annoncée comme révisable ;
+ *   - `a_confirmer`  : valeur publiée mais contredite ou douteuse — conservée dans
+ *                      les données, NON affichée ni additionnée tant qu'elle n'est pas confirmée ;
+ *   - `indisponible` : aucune valeur publiée.
+ */
+export type MigrationsValueStatus = 'observe' | 'provisoire' | 'a_confirmer' | 'indisponible';
+
+/**
+ * Décision éditoriale sur UN mois d'une série, saisie dans `editorial.json`
+ * (jamais déduite : un zéro n'est pas mis en doute automatiquement). La valeur
+ * brute reste intacte dans `mois`.
+ */
+export interface MigrationsMonthFlag {
+  /** Mois concerné (AAAA-MM). */
+  mois: string;
+  statut: Exclude<MigrationsValueStatus, 'observe'>;
+  /** Raison, publiable. */
+  motif: string;
+  /** Sources qui fondent la décision (identifiants du catalogue). */
+  references: string[];
+  /** Date de la décision (AAAA-MM-JJ). */
+  decideLe: string;
+  /** Quand la décision doit être réexaminée. */
+  reexamen: string;
+}
+
 export interface MigrationsFrontexComplement {
   idSource: string;
   /** Date d'édition du fichier (AAAA-MM-JJ). */
@@ -151,6 +180,8 @@ export interface MigrationsFrontexComplement {
   mois: Record<string, number[]>;
   /** Dernier mois publié (AAAA-MM). */
   dernierMois: string;
+  /** Décisions éditoriales mois par mois (valeurs brutes inchangées dans `mois`). */
+  statuts: MigrationsMonthFlag[];
 }
 
 /** Un lieu de départ transcrit de la carte d'un bulletin OIM. */
@@ -344,10 +375,16 @@ export interface MigrationsDeparturePeriod {
 
 export interface MigrationsFrontexYear {
   year: number;
-  /** 12 cases : valeur publiée (zéro compris) ou `null` si le mois n'est pas publié. */
+  /**
+   * 12 cases : valeur RETENUE (zéro observé compris) ou `null` si le mois n'est pas
+   * publié ou si sa valeur est à confirmer. Voir `statuses` pour distinguer.
+   */
   months: (number | null)[];
+  /** État de chacun des 12 mois. */
+  statuses: MigrationsValueStatus[];
+  /** Somme des valeurs retenues. */
   total: number;
-  /** Les 12 mois sont publiés. */
+  /** Les 12 mois ont une valeur retenue. */
   complete: boolean;
 }
 
@@ -371,7 +408,7 @@ export interface MigrationsModel {
     years: MigrationsFrontexYear[];
     /** Plus forte valeur mensuelle de la série (échelle commune). */
     max: number;
-    /** Dernier mois publié, en clair (« octobre 2026 »). */
+    /** Dernier mois dont la valeur est RETENUE, en clair (« septembre 2026 »). */
     lastMonthLabel: string;
   };
   /** Chiffres clés de l'ouverture, de la période la plus récente à la plus ancienne. */

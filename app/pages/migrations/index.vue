@@ -163,7 +163,7 @@ const frontexChange =
 /** Année en cours, incomplète : son total est donné sans évolution. */
 const frontexCurrent = frontexLatest && !frontexLatest.complete ? frontexLatest : null;
 const frontexCurrentLabel = frontexCurrent
-  ? `${frontexCurrent.year} · Janvier à ${frontex.lastMonthLabel.split(' ')[0]} · Provisoire`
+  ? `Janvier – ${frontex.lastMonthLabel} · Provisoire`
   : '';
 
 // Une seule visualisation à la fois (paramètre d'URL `serie`).
@@ -722,7 +722,7 @@ useHead({
               <template #method>
                 <p>
                   Série « nationalité : Sénégal », route ouest-africaine, frontière maritime. « 0 »
-                  est une valeur publiée ; un mois non publié est laissé vide.
+                  est une valeur observée ; un mois non publié ou à confirmer est laissé vide.
                 </p>
               </template>
             </MigrationsFigure>

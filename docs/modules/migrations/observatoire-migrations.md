@@ -35,11 +35,11 @@ Six routes, **toutes** dans le layout `migrations` (même en-tête, même pied d
 | Route | Rôle | `<title>` |
 | --- | --- | --- |
 | `/migrations` | Tableau de bord : sept sections au défilement continu, centré sur les données | Migration irrégulière au Sénégal et route des Canaries \| Vie Publique (titre exact, sans suffixe) |
-| `/migrations/ressources` | « Sources et méthodologie » : bibliothèque, catalogue, méthodologie, glossaire | Migrations au Sénégal – Rapports, sources et méthodologie |
-| `/migrations/visages` | Annuaire des portraits publiés | Les visages du drame – Migrants disparus sur la route des Canaries |
-| `/migrations/visages/<slug>` | Fiche d'un portrait (404 si non publié) | nom public |
-| `/migrations/evenements` | Chronologie complète, filtres année + localité (`annee`, `localite`) | Chronologie des naufrages, secours et disparitions sur la route des Canaries |
-| `/migrations/evenements/<slug>` | Fiche d'un événement (404 si inconnu ou non publié) | titre (localité, date) |
+| `/migrations/ressources` | « Sources et méthodologie » : bibliothèque, catalogue, méthodologie, glossaire | Migration irrégulière au Sénégal – Sources et données \| Vie Publique |
+| `/migrations/visages` | Annuaire des portraits publiés | Migrants disparus sur la route des Canaries \| Vie Publique |
+| `/migrations/visages/<slug>` | Fiche d'un portrait (404 si non publié) | nom public · Les visages du drame \| Vie Publique |
+| `/migrations/evenements` | Chronologie complète, filtres année + localité (`annee`, `localite`) | Naufrages et secours en mer au Sénégal \| Vie Publique |
+| `/migrations/evenements/<slug>` | Fiche d'un événement (404 si inconnu ou non publié) | titre de l'événement \| Vie Publique |
 
 `/migrations/actualites` n'existe pas : l'entrée « Actualités » de l'en-tête mène à la section
 `#actualites` du tableau de bord, qui renvoie vers la chronologie complète.
@@ -164,6 +164,10 @@ Le site ne contacte **jamais** Google Sheets. Tout vit dans des fichiers version
    nouveau → une entrée dans `organismes` (`frequence: null` si elle n'est pas connue). `recupere: true` seulement si le document
    a été téléchargé et ouvert ; sa couverture (1re page, JPEG ≤ 440 px) va alors dans
    `public/migrations-media/couvertures/<id en minuscules>.jpg`.
+   Document utile au contrôle mais absent du classeur (communiqué, note) → `sourcesComplementaires`
+   dans `editorial.json` : il entre au catalogue sans alimenter aucun graphique.
+   **Fichier Frontex rafraîchi → réexaminer chaque entrée de `frontexStatutsMensuels`** (voir
+   « États d'une valeur »).
 3. Toponyme nouveau sur une carte OIM → une entrée dans `source/lieux.json`. L'import **refuse**
    un toponyme sans décision de placement. Voir « Lieux de départ ».
 4. L'import valide puis écrit `snapshot.json` **et `bibliotheque.json`** (les indicateurs de
@@ -267,6 +271,33 @@ Sources et méthodologie.
   n'apparaît qu'une fois par bloc.
 - Nouveau composant ou nouvelle figure : passer par `shortStatPeriod()` / `formatStatPeriod()`,
   pas de mise en forme locale.
+
+### États d'une valeur : observée, provisoire, à confirmer, indisponible
+
+`MigrationsValueStatus` (`types/migrations.ts`) distingue quatre états, à ne jamais confondre :
+
+| État | Sens | Affichage | Total, CSV |
+| --- | --- | --- | --- |
+| `observe` | valeur publiée et retenue — **un zéro observé en fait partie** | valeur (« 0 ») | comptée |
+| `provisoire` | valeur publiée, retenue, annoncée comme révisable | valeur | comptée, statut précisé au CSV |
+| `a_confirmer` | valeur publiée mais contredite ou douteuse | pas de point sur la courbe, « ? » dans la carte thermique, « à confirmer » au tableau et dans l'infobulle | exclue |
+| `indisponible` | aucune valeur publiée | « — », « non publié » | exclue |
+
+- La **valeur brute n'est jamais modifiée** : elle reste dans `annexe-v2.json` et dans
+  `snapshot.frontex.mois`. La **décision** vit à part, dans `frontexStatutsMensuels` de
+  `source/editorial.json` (mois, statut, motif publiable, sources, date, échéance de réexamen),
+  recopiée dans `snapshot.frontex.statuts`.
+- **Jamais automatique** : un zéro n'est mis en doute que par une décision saisie, mois par
+  mois (les zéros de 2010–2021 restent des zéros observés ; un test le vérifie).
+- `buildFrontexYears()` applique la décision une seule fois : courbe, carte thermique, tableau,
+  tableau « Données », CSV, PNG et mode présentation lisent tous `months` / `statuses`.
+  `lastMonthLabel` = dernier mois **retenu**.
+- L'import **rappelle** chaque décision en cours (`⚠ Frontex 2026-10 : « a_confirmer »…`) :
+  à chaque nouveau fichier Frontex, relire le mois concerné, puis retirer la décision si la
+  valeur est corrigée ou confirmée. Ne jamais déduire une valeur par nationalité d'un total de
+  communiqué.
+- L'explication destinée au public est dans la méthodologie (page Ressources, « données
+  manquantes »), générée depuis `statuts` — pas de paragraphe ajouté au tableau de bord.
 
 ### Section 03 « Bilan humain » : trois niveaux de lecture
 
@@ -606,7 +637,10 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Arbitrages de finition : synthèse Frontex en variante B (la A et `?synthese=b` sont supprimés), graphique Frontex plus haut sur téléphone avec graduations entières, « Observatoire » toujours visible dans l'en-tête, six réseaux sociaux au pied de page, conventions graphiques formalisées | Retour de validation de la direction artistique |
 | 13/12/2026 | Finition visuelle : pictogrammes d'indicateurs, drapeaux des nationalités, synthèse Frontex sur fond marine (variante A), menu mobile à trois barres, pied de page allégé avec réseaux sociaux | Repères de lecture et hiérarchie, sans toucher aux données ni à l'architecture |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
-| 13/12/2026 | Zéro d'octobre 2026 (Frontex) recontrôlé dans le classeur du 2 décembre 2026 : la cellule vaut bien 0, mais **toutes** les nationalités des routes ouest-africaine et de Méditerranée occidentale sont à 0 ce mois-là (2 064 et 2 404 en septembre), les autres routes étant renseignées | Très probablement un mois non encore transmis par l'Espagne, pas un zéro observé. **Arbitrage éditorial en attente** : afficher octobre comme « non publié » (dernier mois = septembre) ou garder le zéro avec une mention |
+| 13/12/2026 | Zéro d'octobre 2026 (Frontex) recontrôlé dans le classeur du 2 décembre 2026 : la cellule vaut bien 0, mais **toutes** les nationalités des routes ouest-africaine et de Méditerranée occidentale sont à 0 ce mois-là (2 064 et 2 404 en septembre), les autres routes étant renseignées | Très probablement un mois non encore transmis par l'Espagne, pas un zéro observé |
+| 13/12/2026 | **Octobre 2026 (Frontex) = « à confirmer »** : série arrêtée à septembre 2026 (« Janvier – septembre 2026 · Provisoire », total 1 961 inchangé), aucun point en octobre ; communiqué Frontex du 13/11/2026 ajouté au catalogue (`FRONTEX-CP`) | Le communiqué fait état d'environ 5 100 détections sur la route ouest-africaine en octobre (toutes nationalités, données préliminaires) : il contredit les zéros du fichier. **Aucun chiffre sénégalais n'en est déduit.** À réexaminer au prochain rafraîchissement du fichier |
+| 13/12/2026 | Titres `<title>` raccourcis et signés « \| Vie Publique » (`MIGRATIONS_TITLE_TEMPLATE`) ; le nom complet de l'Observatoire reste dans l'interface | Titres trop longs avec le nom complet en suffixe |
+| 13/12/2026 | Chaque figure est nommée par son titre (`aria-labelledby`, sous-titre en `aria-describedby`) ; le titre reste un paragraphe de `figcaption`, pas un titre de plan | Un contrôle navigateur cherchait un `h3`/`h4` : le titre n'en est pas un, et la figure n'avait pour nom que la légende entière |
 | 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données (voir ligne précédente) ; une année partielle ne se compare pas à une année entière |
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |
 | 13/12/2026 | Photos du littoral : uniquement des fichiers sous licence libre, crédit + licence affichés ; « Photo d'illustration » sur les fiches d'événement | Aucune photo d'un autre fait présentée comme documentaire |
@@ -720,6 +754,8 @@ ne sont pas repris ; PDF de l'OIM et du ministère espagnol de l'Intérieur (403
 - [ ] Dans `sitemap.exclude` (`nuxt.config.ts`), remplacer `/migrations` et `/migrations/**`
       par `/migrations/visages/**` (les fiches restent hors sitemap ; vérifier que l'annuaire
       `/migrations/visages` y figure bien).
+- [ ] Frontex : décision « à confirmer » sur octobre 2026 réexaminée avec le dernier fichier
+      (`frontexStatutsMensuels`), et levée si la valeur est corrigée.
 - [ ] Image de partage à refaire si l'ouverture a changé, JSON-LD (`Dataset` / `CollectionPage`,
       avec `key`), `buildLlmsSections()`, puce `CHANGELOG.md`.
 - [ ] Vérifier le HTML de production (`curl -A facebookexternalhit`), un seul `<h1>`, canonical.

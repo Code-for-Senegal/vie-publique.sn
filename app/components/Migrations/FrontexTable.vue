@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
-import { MONTH_NAMES } from '#shared/migrations';
+import { MONTH_NAMES, MONTH_STATUS_LABEL } from '#shared/migrations';
 import type { MigrationsFrontexYear } from '~~/types/migrations';
 
 /**
  * Vue « Tableau » de la série mensuelle : une ligne par mois, une colonne par
- * année, le total en pied. « 0 » est une valeur publiée ; « — » un mois non publié.
+ * année, le total en pied. « 0 » est une valeur observée ; « — » un mois non publié ;
+ * « à confirmer » une valeur publiée mais non retenue.
  */
 defineProps<{
   /** Années affichées, de la plus ancienne à la plus récente. */
@@ -16,7 +17,8 @@ defineProps<{
 <template>
   <table class="obs-fxt obs-t2 w-full text-right text-sm">
     <caption class="sr-only">
-      Détections mensuelles par année. Un tiret signale un mois non publié.
+      Détections mensuelles par année. Un tiret signale un mois non publié ; « à confirmer », une
+      valeur non retenue.
     </caption>
     <thead>
       <tr class="obs-rule border-b">
@@ -38,7 +40,15 @@ defineProps<{
         </th>
         <td v-for="year in years" :key="year.year" class="obs-num obs-t1 py-1.5 pl-3">
           <template v-if="year.months[month] === null || year.months[month] === undefined">
-            <span aria-hidden="true">—</span><span class="sr-only">non publié</span>
+            <span v-if="year.statuses[month] === 'a_confirmer'" class="obs-t3 text-[13px]">
+              à confirmer
+            </span>
+            <template v-else>
+              <span aria-hidden="true">—</span>
+              <span class="sr-only">{{
+                MONTH_STATUS_LABEL[year.statuses[month] ?? 'indisponible']
+              }}</span>
+            </template>
           </template>
           <template v-else>{{ formatNumber(year.months[month]!) }}</template>
         </td>

@@ -410,6 +410,31 @@
       "indicateurs": [],
       "recupere": false,
       "couverture": null
+    },
+    {
+      "id": "FRONTEX-CP",
+      "organisme": "Frontex",
+      "groupe": "Frontex",
+      "publication": "Communiqué · franchissements irréguliers, dix premiers mois de 2026",
+      "periode": "Janvier – octobre 2026",
+      "typePublication": "intermediaire",
+      "anneeReference": null,
+      "provisoire": true,
+      "url": "https://www.frontex.europa.eu/media-centre/news/news-release/frontex-irregular-border-crossings-into-the-eu-down-29-in-the-first-ten-months-of-2026-Yj3qp4",
+      "urlDocument": null,
+      "langue": "anglais",
+      "categorie": "Communiqué",
+      "nature": "Détections aux frontières",
+      "description": "Communiqué mensuel de l’agence. Il fait état d’environ 5 100 détections sur la route ouest-africaine en octobre 2026, toutes nationalités confondues, soit quatre fois plus qu’en octobre 2025, et cite les Sénégalais parmi les principales nationalités.",
+      "limites": "Données préliminaires, arrondies et toutes nationalités confondues : le communiqué ne donne pas le nombre de ressortissants sénégalais. Il sert à contrôler le jeu de données mensuel, pas à l’alimenter.",
+      "publieLe": "13 novembre 2026",
+      "tri": "2026-11",
+      "annees": [
+        2026
+      ],
+      "indicateurs": [],
+      "recupere": false,
+      "couverture": null
     }
   ],
   "organismes": [
@@ -589,7 +614,8 @@
         "Détections mensuelles · nationalité : Senegal"
       ],
       "documents": [
-        "FRONTEX"
+        "FRONTEX",
+        "FRONTEX-CP"
       ]
     },
     {
