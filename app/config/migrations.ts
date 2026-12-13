@@ -29,6 +29,19 @@ export const MIGRATIONS_PATHS = {
  */
 export const MIGRATIONS_INDEXABLE = false;
 
+/**
+ * Image d'aperçu des liens partagés (WhatsApp, Facebook, X…) pour toute la section :
+ * ouverture du tableau de bord, 1 200 × 630 px. Sans elle, c'est l'image par défaut du
+ * site qui apparaît. À refaire si l'ouverture change (voir la doc du module).
+ */
+export const MIGRATIONS_SHARE_IMAGE = {
+  path: '/migrations-media/partage/observatoire-migrations.jpg',
+  type: 'image/jpeg',
+  width: 1200,
+  height: 630,
+  alt: 'Observatoire des migrations : carte de la route atlantique, du Sénégal aux îles Canaries',
+} as const;
+
 /** Sommaire du tableau de bord. */
 export const MIGRATIONS_SECTIONS: MigrationsSectionDef[] = [
   { id: 'vue-ensemble', numero: '01', label: 'Vue d’ensemble' },

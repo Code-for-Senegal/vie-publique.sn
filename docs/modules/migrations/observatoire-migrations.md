@@ -359,7 +359,7 @@ Aucune image générée ; aucune photo de victime ou de famille sans validation 
 | Articles (grille de trois) | Image de couverture de chaque article | 1 200 × 800 px (3:2) | Directus, champ `cover_image` de `news` |
 | Événements de la chronologie (7) | Une photo par événement, de presse ou d'agence, avec autorisation | 1 200 × 800 px (3:2) | `evenements.csv` : `photo`, `photo_credit`, `photo_alt` |
 | Portraits | Photo fournie et autorisée par la famille | 800 × 1 000 px (4:5) | lot CSV : `photo`, `photo_credit` ; fichier dans `public/migrations-media/portraits/` |
-| Image de partage | Visuel de la section | 1 200 × 630 px | à créer à la publication |
+| Image de partage | Capture de l'ouverture du tableau de bord (sans en-tête ni boutons) — **en place** | 1 200 × 630 px, JPEG | `MIGRATIONS_SHARE_IMAGE` (`app/config/migrations.ts`), fichier `public/migrations-media/partage/observatoire-migrations.jpg`, posée par le layout pour toute la section |
 
 JPEG ou WebP, crédit et texte alternatif obligatoires.
 
@@ -490,7 +490,7 @@ ne sont pas repris ; PDF de l'OIM et du ministère espagnol de l'Intérieur (403
 - [ ] Dans `sitemap.exclude` (`nuxt.config.ts`), remplacer `/migrations` et `/migrations/**`
       par `/migrations/visages/**` (les fiches restent hors sitemap ; vérifier que l'annuaire
       `/migrations/visages` y figure bien).
-- [ ] Image de partage dédiée, `useSeoMeta` complet, JSON-LD (`Dataset` / `CollectionPage`,
+- [ ] Image de partage à refaire si l'ouverture a changé, JSON-LD (`Dataset` / `CollectionPage`,
       avec `key`), `buildLlmsSections()`, puce `CHANGELOG.md`.
 - [ ] Vérifier le HTML de production (`curl -A facebookexternalhit`), un seul `<h1>`, canonical.
 - [ ] Entrées vers la page : carte d'accueil (`app/pages/index.vue`), liens depuis les articles.

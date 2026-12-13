@@ -2,6 +2,7 @@
 import {
   MIGRATIONS_EXPLORE,
   MIGRATIONS_INDEXABLE,
+  MIGRATIONS_SHARE_IMAGE,
   MIGRATIONS_PATHS,
   MIGRATIONS_RESOURCE_SECTIONS,
   MIGRATIONS_SECTIONS,
@@ -137,6 +138,22 @@ watch(
 );
 
 const currentYear = new Date().getFullYear();
+
+// Image d'aperçu des liens partagés, commune à toutes les pages de la section : elle
+// remplace l'image par défaut du site (`nuxt.config.ts`).
+const shareSiteUrl = String(
+  useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn',
+).replace(/\/$/, '');
+const shareImage = `${shareSiteUrl}${MIGRATIONS_SHARE_IMAGE.path}`;
+useSeoMeta({
+  ogImage: shareImage,
+  ogImageType: MIGRATIONS_SHARE_IMAGE.type,
+  ogImageWidth: MIGRATIONS_SHARE_IMAGE.width,
+  ogImageHeight: MIGRATIONS_SHARE_IMAGE.height,
+  ogImageAlt: MIGRATIONS_SHARE_IMAGE.alt,
+  twitterImage: shareImage,
+  twitterImageAlt: MIGRATIONS_SHARE_IMAGE.alt,
+});
 
 useHead({
   htmlAttrs: { class: 'theme-migrations' },
