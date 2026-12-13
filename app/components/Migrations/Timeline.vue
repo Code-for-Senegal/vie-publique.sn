@@ -134,10 +134,7 @@ const brief = (event: MigrationsEvent) =>
                   height="320"
                 />
               </span>
-              <!-- Une photo du lieu, et non du fait, le dit toujours -->
-              <span v-if="event.photo.illustration" class="obs-t3 mt-1 block text-[11px]">
-                Photo d’illustration
-              </span>
+              <!-- La mention « Photo d’illustration » est portée par la fiche, avec la légende -->
             </span>
             <span class="min-w-0">
               <span

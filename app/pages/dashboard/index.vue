@@ -12,7 +12,7 @@ useSeoMeta({
 
 const dashboards = [
   {
-    title: 'Observatoire des migrations',
+    title: 'Observatoire des migrations irrégulières',
     description:
       'Route atlantique vers les Canaries : arrivées, départs signalés au Sénégal, bilan humain, carte et sources.',
     to: '/migrations',

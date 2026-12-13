@@ -2,7 +2,7 @@
 import { truncateText } from '#shared/clean-text';
 import { formatNumber } from '#shared/format';
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_PATHS, MIGRATIONS_SHARE_IMAGE } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS, MIGRATIONS_SHARE_IMAGE } from '~/config/migrations';
 import type { MapPoint } from '~/components/Migrations/Map.vue';
 import type { MigrationsEvent, MigrationsFigureStatus } from '~~/types/migrations';
 
@@ -127,7 +127,7 @@ useSeoMeta({
   twitterImage: shareImage,
 });
 useHead({
-  titleTemplate: '%s | Observatoire des migrations',
+  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
   link: [{ rel: 'canonical', href: pageUrl }],
   script: [
     {
@@ -157,7 +157,7 @@ useHead({
       <ol class="obs-t3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <li>
           <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-link">
-            Observatoire des migrations
+            {{ MIGRATIONS_NAME }}
           </MigrationsNavLink>
         </li>
         <li aria-hidden="true">›</li>

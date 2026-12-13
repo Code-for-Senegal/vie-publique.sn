@@ -6,6 +6,7 @@ import libraryJson from '~/assets/data/migrations/bibliotheque.json';
 import photosJson from '~/assets/data/migrations/photos.json';
 import {
   MIGRATIONS_METHODS,
+  MIGRATIONS_NAME,
   MIGRATIONS_PATHS,
   MIGRATIONS_RESOURCE_SECTIONS,
 } from '~/config/migrations';
@@ -194,8 +195,7 @@ useMigrationsSectionSpy(
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
 const seoTitle = 'Migrations au Sénégal – Rapports, sources et méthodologie';
-const seoDescription =
-  'Les rapports et jeux de données utilisés par l’Observatoire des migrations, les organismes qui les produisent, la méthode de lecture des chiffres et un glossaire des sigles.';
+const seoDescription = `Les rapports et jeux de données utilisés par l’${MIGRATIONS_NAME}, les organismes qui les produisent, la méthode de lecture des chiffres et un glossaire des sigles.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
   '',
@@ -213,7 +213,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: '%s | Observatoire des migrations',
+  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.resources}` }],
 });
 </script>

@@ -403,11 +403,11 @@
       "figures": [
         {
           "ancre": "fig-bilan-humain",
-          "libelle": "Bilan humain par route"
+          "libelle": "Bilan humain sur la route des Canaries"
         },
         {
-          "ancre": "fig-bilan-humain-partiel",
-          "libelle": "Bilan humain, période partielle"
+          "ancre": "fig-bilan-humain-routes",
+          "libelle": "Répartition par route, bilan provisoire compris"
         }
       ]
     },

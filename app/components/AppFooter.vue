@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { SOCIAL_LINKS } from '~/config/social-links';
+import { MAIN_FOOTER_SOCIAL_LINKS } from '~/config/social-links';
 
 const currentYear = new Date().getFullYear();
 
-const linksSocial = SOCIAL_LINKS;
+const linksSocial = MAIN_FOOTER_SOCIAL_LINKS;
 const links = [
   {
     label: 'À Propos',

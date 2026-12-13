@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
 import { toCsv } from '#shared/migrations';
-import { MIGRATIONS_PATHS, type MigrationsMethodId } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS, type MigrationsMethodId } from '~/config/migrations';
 import type { MigrationsDataRow } from '~~/types/migrations';
 
 /**
@@ -341,7 +341,7 @@ const exportPng = async () => {
       <!-- Signature : visible seulement dans l'image exportée -->
       <p class="obs-figure-signature obs-t3">
         Unité : {{ unite }} · Source : {{ citations.map((c) => c.organisme).join(' ; ') }} ·
-        Observatoire des migrations, Vie Publique Sénégal — vie-publique.sn/migrations
+        {{ MIGRATIONS_NAME }}, Vie Publique Sénégal — vie-publique.sn/migrations
       </p>
 
       <!-- Détail dépliable : méthode -->

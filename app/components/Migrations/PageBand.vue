@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
 
 /**
  * Bandeau d'ouverture d'une page secondaire de l'Observatoire (Ressources,
@@ -20,7 +20,7 @@ defineProps<{
         <ol class="obs-t3 flex flex-wrap items-center gap-x-2 gap-y-1">
           <li>
             <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-band-crumb obs-touch">
-              Observatoire des migrations
+              {{ MIGRATIONS_NAME }}
             </MigrationsNavLink>
           </li>
           <li aria-hidden="true">›</li>

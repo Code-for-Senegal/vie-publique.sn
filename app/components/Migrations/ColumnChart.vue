@@ -8,12 +8,16 @@ import { formatNumber } from '#shared/format';
 interface ColumnItem {
   label: string;
   value: number;
+  /** Précision donnée en infobulle et aux lecteurs d'écran (période exacte de collecte…). */
+  hint?: string;
 }
 
 const props = defineProps<{
   items: ColumnItem[];
   /** Graphique principal d'une section : plus haut sur grand écran. */
   tall?: boolean;
+  /** Couleur de la série : turquoise des données (défaut) ou bleu marine. */
+  tone?: 'data' | 'navy';
 }>();
 
 const max = computed(() => Math.max(...props.items.map((i) => i.value), 1));
@@ -32,15 +36,17 @@ const heightOf = (value: number) => `${(value / max.value) * 84}%`;
         v-for="item in items"
         :key="item.label"
         class="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+        :title="item.hint"
       >
         <span class="obs-num obs-t1 mb-1.5 text-sm font-semibold">
           {{ formatNumber(item.value) }}
         </span>
         <span
           class="obs-col block w-full"
-          :class="tall ? 'max-w-[120px]' : 'max-w-[72px]'"
+          :class="[tall ? 'max-w-[120px]' : 'max-w-[72px]', { 'is-navy': tone === 'navy' }]"
           :style="{ height: heightOf(item.value) }"
         />
+        <span v-if="item.hint" class="sr-only">{{ item.label }} — {{ item.hint }}</span>
       </li>
     </ul>
     <ul class="mt-2 flex gap-3" aria-hidden="true">
@@ -60,5 +66,9 @@ const heightOf = (value: number) => `${(value / max.value) * 84}%`;
   background: var(--obs-data-1);
   border-radius: 3px 3px 0 0;
   min-height: 2px;
+}
+
+.obs-col.is-navy {
+  background: var(--obs-navy);
 }
 </style>

@@ -3,6 +3,8 @@ import { SOCIAL_LINKS } from '~/config/social-links';
 import {
   MIGRATIONS_EXPLORE,
   MIGRATIONS_INDEXABLE,
+  MIGRATIONS_NAME,
+  MIGRATIONS_NAME_SHORT,
   MIGRATIONS_SHARE_IMAGE,
   MIGRATIONS_PATHS,
   MIGRATIONS_RESOURCE_SECTIONS,
@@ -194,12 +196,16 @@ useHead({
           :path="MIGRATIONS_PATHS.dashboard"
           :hash="onDashboard ? 'vue-ensemble' : undefined"
           class="obs-brand flex h-full min-w-0 shrink-0 items-center gap-2.5 text-[15px]"
-          aria-label="Observatoire des migrations, tableau de bord"
+          :aria-label="`${MIGRATIONS_NAME}, tableau de bord`"
         >
           <MigrationsLogo />
-          <span class="truncate max-[359px]:sr-only">
-            <span class="font-semibold">Observatoire</span>
-            <span class="hidden sm:inline lg:hidden xl:inline"> des migrations</span>
+          <!-- Toujours lisible : l’identité passe avant le nom de la section courante -->
+          <span class="whitespace-nowrap">
+            <span class="font-semibold">{{ MIGRATIONS_NAME_SHORT }}</span>
+            <!-- Téléphone : forme courte. Nom complet dès que la place existe. -->
+            <span class="hidden sm:inline lg:hidden xl:inline">{{
+              MIGRATIONS_NAME.slice(MIGRATIONS_NAME_SHORT.length)
+            }}</span>
           </span>
         </MigrationsNavLink>
 
@@ -418,12 +424,12 @@ useHead({
             <MigrationsNavLink
               :path="MIGRATIONS_PATHS.dashboard"
               class="obs-footer-home"
-              aria-label="Observatoire des migrations, tableau de bord"
+              :aria-label="`${MIGRATIONS_NAME}, tableau de bord`"
             >
               <MigrationsLogo :size="30" />
             </MigrationsNavLink>
             <p>
-              <span class="block font-semibold">Observatoire des migrations</span>
+              <span class="block font-semibold">{{ MIGRATIONS_NAME }}</span>
               <span class="obs-t2 block">
                 Une initiative de
                 <NuxtLink to="/" class="obs-link">Vie Publique Sénégal</NuxtLink>
@@ -464,7 +470,8 @@ html.theme-migrations {
   --obs-navy: #071d2b; /* ouverture, carte, séquence du bilan humain, en-tête */
   --obs-petrol: #103747; /* surfaces secondaires sur fond sombre */
   --obs-turquoise: #52d6c1; /* accent sur fond sombre */
-  --obs-sand: #ebc77d; /* second accent sur fond sombre */
+  --obs-sand: #ebc77d; /* mise en évidence éditoriale */
+  --obs-sand-soft: #faf5e9; /* sable clair : fonds secondaires */
 
   /* ── Sections analytiques : fond blanc, encre ── */
   --obs-surface: #ffffff;
@@ -649,6 +656,7 @@ html.theme-migrations body,
 
 .theme-migrations .obs-footer-social {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   margin-top: 0.9rem;
   margin-left: -0.625rem;

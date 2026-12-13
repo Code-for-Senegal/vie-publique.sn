@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import snapshotJson from '../../../app/assets/data/migrations/snapshot.json';
 import {
   annualReportLabel,
+  coverageEnd,
   formatStatPeriod,
   monthIndex,
+  monthRangeLabel,
   parseStatPeriod,
+  reportStatusLabel,
   shortStatPeriod,
   stopsBeforeYearEnd,
   yearEndCaveat,
 } from '../../../shared/migrations-periods';
+import { buildMigrationsModel, latestTollPeriod } from '../../../shared/migrations';
+import type { MigrationsSnapshot } from '../../../types/migrations';
 
 const ANNUAL = { typePublication: 'annuel' as const };
 
@@ -163,5 +168,53 @@ describe('périodes statistiques : données de l’Observatoire', () => {
       // Une période affichée ne perd jamais son année.
       expect(formatStatPeriod(period, 'court')).toContain(String(period.referenceYear));
     }
+  });
+});
+
+describe('bilan mis en avant (section 03)', () => {
+  const annual = parseStatPeriod('1er janvier – 15 décembre 2025', {
+    typePublication: 'annuel',
+    anneeReference: 2025,
+  });
+  const partial = parseStatPeriod('Janvier – mai 2026', {
+    typePublication: 'intermediaire',
+    provisoire: true,
+  });
+
+  it('écrit les mois en entier pour un bilan intermédiaire', () => {
+    expect(monthRangeLabel(partial)).toBe('Janvier – mai 2026');
+    expect(monthRangeLabel(annual)).toBe('2025');
+  });
+
+  it('ne dit jamais « annuel » un bilan intermédiaire', () => {
+    expect(reportStatusLabel(partial)).toBe('Bilan provisoire');
+    expect(reportStatusLabel(annual)).toBe('Bilan annuel 2025');
+    expect(reportStatusLabel({ ...partial, provisional: false })).toBe('Bilan intermédiaire');
+  });
+
+  it('classe les bilans par dernier jour couvert', () => {
+    expect(coverageEnd(partial) > coverageEnd(annual)).toBe(true);
+    expect(coverageEnd(annual)).toBe('2025-12-15');
+  });
+});
+
+describe('choix du bilan mis en avant, sur les données publiées', () => {
+  const snapshot = snapshotJson as unknown as MigrationsSnapshot;
+  const { toll } = buildMigrationsModel(snapshot);
+
+  it('retient le bilan dont la période couverte finit le plus tard', () => {
+    const lead = latestTollPeriod(toll)!;
+    const ends = toll.filter((t) => t.atlantic).map((t) => coverageEnd(t.period));
+    expect(coverageEnd(lead.period)).toBe(ends.sort().at(-1));
+  });
+
+  it('préfère le bilan annuel à un bilan partiel arrêté le même jour', () => {
+    const annual = toll.find((t) => !t.partial && t.atlantic)!;
+    const twin = { ...annual, partial: true, periode: 'copie' };
+    expect(latestTollPeriod([twin, annual])).toBe(annual);
+  });
+
+  it('ne rend rien sans bilan de la route atlantique', () => {
+    expect(latestTollPeriod(toll.map((t) => ({ ...t, atlantic: null })))).toBeNull();
   });
 });

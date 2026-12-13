@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
 
 /**
  * Annuaire des portraits — `/migrations/visages`.
@@ -59,7 +59,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: '%s | Observatoire des migrations',
+  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.faces}` }],
 });
 </script>

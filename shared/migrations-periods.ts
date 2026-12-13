@@ -247,3 +247,37 @@ export function yearEndCaveat(periods: StatPeriod[]): string | null {
 export function shortStatPeriod(raw: string, meta: StatPeriodMeta = {}): string {
   return formatStatPeriod(parseStatPeriod(raw, meta), 'intermediaire');
 }
+
+/**
+ * Période en mois écrits en entier, pour un intitulé : « Janvier – mai 2026 ».
+ * Un bilan annuel donne son année ; une borne en cours de mois, le format détaillé.
+ */
+export function monthRangeLabel(period: StatPeriod): string {
+  if (period.publication === 'annuel' && period.referenceYear !== null) {
+    return String(period.referenceYear);
+  }
+  if (!period.start || !period.end || !wholeMonths(period)) {
+    return formatStatPeriod(period, 'detaille');
+  }
+  const a = parts(period.start);
+  const b = parts(period.end);
+  const sameYear = a.y === b.y;
+  if (a.m === b.m && sameYear) return `${cap(MONTHS[a.m]!)} ${b.y}`;
+  return `${cap(MONTHS[a.m]!)}${sameYear ? '' : ` ${a.y}`} – ${MONTHS[b.m]} ${b.y}`;
+}
+
+/**
+ * Statut d'un bilan, en clair : « Bilan annuel 2025 », « Bilan provisoire »,
+ * « Bilan intermédiaire ». Une période partielle n'est jamais dite annuelle.
+ */
+export function reportStatusLabel(period: StatPeriod): string {
+  if (period.publication === 'annuel' && period.referenceYear !== null) {
+    return `Bilan annuel ${period.referenceYear}`;
+  }
+  return period.provisional ? 'Bilan provisoire' : 'Bilan intermédiaire';
+}
+
+/** Dernier jour couvert, pour classer des bilans par fraîcheur (AAAA-MM-JJ). */
+export function coverageEnd(period: StatPeriod): string {
+  return period.end ?? (period.referenceYear !== null ? `${period.referenceYear}-12-31` : '');
+}

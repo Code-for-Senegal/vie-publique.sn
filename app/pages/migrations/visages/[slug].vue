@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
-import { MIGRATIONS_PATHS } from '~/config/migrations';
+import { MIGRATIONS_NAME, MIGRATIONS_PATHS } from '~/config/migrations';
 import type { MigrationsPortraitLinkType } from '~~/types/migrations';
 
 /**
@@ -78,8 +78,8 @@ const seoTitle = `${portrait.nomPublic} · Les visages du drame`;
 const seoDescription = pending
   ? 'Fiche en cours de validation — prévisualisation privée.'
   : reported
-    ? `${situationLabel}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`
-    : `${PORTRAIT_SITUATION[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
+    ? `${situationLabel}. Portrait publié par l’${MIGRATIONS_NAME} avec l’accord de la famille.`
+    : `${PORTRAIT_SITUATION[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’${MIGRATIONS_NAME} avec l’accord de la famille.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
   '',
@@ -98,7 +98,7 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 useHead({
-  titleTemplate: '%s | Observatoire des migrations',
+  titleTemplate: `%s | ${MIGRATIONS_NAME}`,
   link: [{ rel: 'canonical', href: pageUrl }],
 });
 </script>
@@ -120,7 +120,7 @@ useHead({
       <ol class="obs-t3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <li>
           <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-link">
-            Observatoire des migrations
+            {{ MIGRATIONS_NAME }}
           </MigrationsNavLink>
         </li>
         <li aria-hidden="true">›</li>

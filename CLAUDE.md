@@ -70,7 +70,7 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 - ⚠️ Dans un layout, garder le `<div>` qui entoure `<AppHeader>` : c'est lui qui empêche
   l'en-tête `sticky` de recouvrir les barres collantes des pages.
 
-### Observatoire des migrations (`/migrations`) — LIRE AVANT D'Y TOUCHER
+### Observatoire des migrations irrégulières (`/migrations`) — LIRE AVANT D'Y TOUCHER
 
 > **Doc de référence, à lire en entier avant toute modification de la section :**
 > `docs/modules/migrations/observatoire-migrations.md` (état, fichiers, mise à jour des données,
@@ -78,6 +78,10 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 > que tout changement de règle, de structure ou de périmètre.
 
 Règles qui ne se devinent pas dans le code :
+
+- **Nom** : « Observatoire des migrations irrégulières », lu partout depuis `MIGRATIONS_NAME`
+  (`app/config/migrations.ts`) — ne jamais le réécrire en dur. Périmètre actuel : la seule route
+  atlantique vers les Canaries ; d'autres routes viendront plus tard, rien n'est développé pour elles.
 
 - **Quatre pages générales + les fiches**, toutes dans le layout `migrations` : `/migrations`
   (tableau de bord, 7 sections au défilement continu, centré sur les données),
@@ -89,7 +93,8 @@ Règles qui ne se devinent pas dans le code :
 - **Événements** : `validation = publie` dans `evenements.csv` → `evenements.json` (public) ;
   `brouillon` → `evenements-brouillons.json`, chargé **uniquement** en développement
   (`useMigrationsEvents`). Fiche en JSON-LD `Article`, jamais `Event`. Une photo qui montre le
-  lieu et non le fait = `photo_illustration = oui` (mention toujours affichée).
+  lieu et non le fait = `photo_illustration = oui` (mention « Photo d’illustration » toujours affichée
+  sur la fiche, avec légende et crédit ; pas sur les vignettes de la chronologie).
 - **Chaque route ne charge que ses données** : `bibliotheque.json` = Ressources seulement ;
   `portraits.json` (récits) = fiche seulement, par `import()` dans `useAsyncData` ; le tableau
   de bord ne reçoit que 8 cartes de `portraits-index.json`. Liens entre pages via
@@ -105,6 +110,10 @@ Règles qui ne se devinent pas dans le code :
   déclare (`typePublication` dans `editorial.json`), jamais parce qu'il finit en décembre ; un
   bilan arrêté au 15 décembre n'est jamais appelé année civile. Libellés d'origine intacts dans
   les données, tableaux, CSV et la page Ressources.
+- **Bilan humain (section 03)** : le bloc d'ouverture montre le bilan le plus récent par période
+  couverte (`latestTollPeriod`), avec sa période et son statut au-dessus du chiffre ; le graphique
+  d'évolution ne reçoit que les bilans **annuels** ; un bilan provisoire n'apparaît que dans la
+  répartition par route, à part. Jamais d'évolution calculée entre un bilan partiel et un annuel.
 - **Thème** : identité **bleu océan + blanc** (V2), forcée en clair. Couleurs en variables CSS
   `--obs-*` dans `app/layouts/migrations.vue` ; un bloc sombre = classe `obs-dark` (mêmes
   variables, autres valeurs). Gris réservé aux données inconnues. Les règles dark mode du site

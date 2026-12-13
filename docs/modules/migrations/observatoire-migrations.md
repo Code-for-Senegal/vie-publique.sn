@@ -1,4 +1,13 @@
-# Observatoire des migrations (`/migrations`)
+# Observatoire des migrations irrégulières (`/migrations`)
+
+> **Nom et périmètre (13/12/2026).** La plateforme s'appelle **« Observatoire des migrations
+> irrégulières »** (forme courte « Observatoire » dans l'en-tête sur téléphone) ; le nom vit à
+> un seul endroit, `MIGRATIONS_NAME` / `MIGRATIONS_NAME_SHORT` dans `app/config/migrations.ts`.
+> Le tableau de bord actuel reste consacré à **la route atlantique vers les Canaries** (H1 :
+> « Le drame migratoire sur la route des Canaries »). L'Observatoire pourra couvrir plus tard
+> d'autres routes — Méditerranée, Amériques — : **rien n'est développé pour elles**, et aucune
+> donnée d'une autre route ne doit entrer dans les figures actuelles (voir « Séparation des
+> données par route »). Les URL `/migrations/**` ne changent pas.
 
 > **État : V2.3 commitée, non déployée** (conférence du 21 décembre 2026). La **V2.3**
 > allège les textes du tableau de bord, supprime les séparateurs épais, donne une identité
@@ -25,7 +34,7 @@ Six routes, **toutes** dans le layout `migrations` (même en-tête, même pied d
 
 | Route | Rôle | `<title>` |
 | --- | --- | --- |
-| `/migrations` | Tableau de bord : sept sections au défilement continu, centré sur les données | Migrations au Sénégal – Chiffres et statistiques \| Observatoire des migrations |
+| `/migrations` | Tableau de bord : sept sections au défilement continu, centré sur les données | Migration irrégulière au Sénégal et route des Canaries \| Vie Publique (titre exact, sans suffixe) |
 | `/migrations/ressources` | « Sources et méthodologie » : bibliothèque, catalogue, méthodologie, glossaire | Migrations au Sénégal – Rapports, sources et méthodologie |
 | `/migrations/visages` | Annuaire des portraits publiés | Les visages du drame – Migrants disparus sur la route des Canaries |
 | `/migrations/visages/<slug>` | Fiche d'un portrait (404 si non publié) | nom public |
@@ -46,7 +55,7 @@ Six routes, **toutes** dans le layout `migrations` (même en-tête, même pied d
 
 **Depuis le 13/12/2026, les sept événements sont en `publie`** (décision de la rédaction) :
 chronologie et fiches sont dans le build public. Quatre portent une photo du lieu, signalée
-« Photo d’illustration » sur la fiche **et** sur l'aperçu de la chronologie. Un nouvel
+« Photo d’illustration » sur la fiche (pas sur les vignettes de la chronologie). Un nouvel
 événement entre en `brouillon`, puis passe en `publie` (`npm run migrations:evenements`).
 La fiche (`evenements/[slug].vue`) ne rend jamais une rubrique vide : récit, évolution du
 bilan, photos, vidéos (YouTube chargé au clic seulement), portraits liés (lien **établi** par
@@ -54,7 +63,7 @@ bilan, photos, vidéos (YouTube chargé au clic seulement), portraits liés (lie
 adresse), événements liés (`evenements_lies`, puis même localité). Données structurées :
 `Article` en JSON-LD brut (`key: 'ld-evenement'`) — **jamais `Event`**. Une photo qui montre le
 lieu et non le fait porte `photo_illustration = oui` : la mention « Photo d'illustration » est
-alors toujours affichée.
+alors toujours affichée sur la fiche, avec la légende et le crédit.
 
 **Tableau de bord** (`MIGRATIONS_SECTIONS`) :
 
@@ -62,7 +71,7 @@ alors toujours affichée.
 | --- | --- | --- |
 | `#vue-ensemble` | 01 Vue d'ensemble | Bandeau bleu océan : symbole + nom, H1, deux actions, carte interactive (courbes **schématiques**), sélecteur `[2026 · Provisoire] [2025] [2024] [2023]`, trois indicateurs datés et sourcés |
 | `#arrivees` | 02 Les arrivées aux Canaries | Années complètes (pleine largeur, titre calculé) ; cumul à date égale : personnes et embarcations côte à côte, évolutions calculées ; **« Les Sénégalais sur la route des Canaries »** : une figure `#fig-frontex-senegal` à trois vues (`serie=courbe\|chaleur\|tableau`) ; tableau unique CILMI / Frontex `#fig-ecarts-senegalais` |
-| `#bilan-humain` | 03 Le bilan humain des traversées | Bloc bleu océan (chiffre clé + photo `bilan-humain`) ; barres empilées route atlantique + autres routes ; période partielle à part |
+| `#bilan-humain` | 03 Le bilan humain des traversées | Trois niveaux : (1) bloc bleu océan = **dernier bilan documenté** (période et statut au-dessus du chiffre, photo `bilan-humain`) ; (2) `fig-bilan-humain` = colonnes des **bilans annuels** de la route des Canaries ; (3) `fig-bilan-humain-routes` = part de la route des Canaries, barres à 100 % par bilan, bilan provisoire à part |
 | `#profils` | 04 Qui part du Sénégal ? | Bloc sable (chiffres clés de la période + photo `profils`) ; sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
 | `#carte` | 05 Explorer les territoires | Une carte, trois vues : Route atlantique · Départs au Sénégal (par bulletin ou **cumul**) · Événements. Plein écran, classement, fiche par localité |
 | `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`) — **bloc masqué s'il n'y en a aucun** ; chronologie illustrée (`Timeline.vue`) : cinq derniers événements, lien vers `/migrations/evenements` |
@@ -126,7 +135,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Données par route : tableau de bord, annuaire, fiche | `app/composables/useMigrationsEditorial.ts`, `useMigrationsDirectory.ts`, `useMigrationsPortraitSheet.ts` |
 | Section active + arrivée sur une ancre ; lien de fiche et mode démo | `app/composables/useMigrationsSectionSpy.ts`, `useMigrationsPortraitLink.ts` |
 | Chemins, sections des deux pages, menu « Explorer », anciennes ancres, questions de méthode, `MIGRATIONS_INDEXABLE` | `app/config/migrations.ts` |
-| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollStack`, `Timeline` (chronologie illustrée), `FrontexTable`, `Portraits` (annuaire filtrable), `PortraitGrid`, `NavLink`, `PageBand`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
+| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollShare` (répartition par route du bilan humain), `Timeline` (chronologie illustrée), `FrontexTable`, `Portraits` (annuaire filtrable), `PortraitGrid`, `NavLink`, `PageBand`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
 | Instantané des données chiffrées (seul fichier de chiffres lu par le site) | `app/assets/data/migrations/snapshot.json` |
 | Bibliothèque documentaire, organismes, glossaire | `app/assets/data/migrations/bibliotheque.json` |
 | Fond de carte projeté (2 vues) | `app/assets/data/migrations/map.json` |
@@ -259,6 +268,27 @@ Sources et méthodologie.
 - Nouveau composant ou nouvelle figure : passer par `shortStatPeriod()` / `formatStatPeriod()`,
   pas de mise en forme locale.
 
+### Section 03 « Bilan humain » : trois niveaux de lecture
+
+1. **Bloc d'ouverture** — le bilan le plus récent **par période couverte**, annuel ou non
+   (`latestTollPeriod()` dans `shared/migrations.ts` ; à date de fin égale, l'annuel l'emporte).
+   Sa période et son statut sont écrits au-dessus du chiffre : « Janvier – mai 2026 · Bilan
+   provisoire » (`monthRangeLabel()` + `reportStatusLabel()`) ou « Bilan annuel 2025 ». Aucune
+   valeur ni année écrite dans la page ; « Selon … » lit le `groupe` de la source.
+2. **`fig-bilan-humain`** — une seule série (route atlantique), **bilans annuels seulement** :
+   un bilan intermédiaire n'entre jamais dans ce graphique. Axe à zéro, valeurs au-dessus,
+   période de collecte exacte en infobulle. Pas de phrase de hausse ou de baisse : les périodes
+   de collecte ne sont pas identiques (note « arrêtés au 15 décembre » sous le graphique).
+3. **`fig-bilan-humain-routes`** — part de la route des Canaries dans le total publié
+   (`TollShare.vue`). Le grand pourcentage porte sur le **dernier bilan annuel**. Le bilan
+   intermédiaire figure sous un filet, avec sa période et son statut ; valeurs absolues et
+   totaux dans l'infobulle, le tableau « Données » et le CSV.
+
+Interdits ici : évolution calculée entre un bilan intermédiaire et un bilan annuel,
+extrapolation d'une année en cours, rouge / vert / flèches, pictogrammes. L'ancienne figure
+`fig-bilan-humain-partiel` est renvoyée vers `fig-bilan-humain-routes`
+(`MIGRATIONS_LEGACY_FIGURES`).
+
 ### Repères visuels : pictogrammes, drapeaux, synthèse
 
 - **Pictogrammes** (`Migrations/Icon.vue`, SVG en ligne, contour fin) : `people`, `boat`
@@ -271,15 +301,39 @@ Sources et méthodologie.
   `shared/migrations-countries.ts` (`countryCodeOf`). Nationalité identifiée seulement ;
   « Non renseignée », catégorie agrégée ou pays sans dessin = aucun drapeau. Ajouter un pays :
   une ligne dans la table, un dessin dans `Flag.vue`.
-- **Synthèse Frontex** (`.obs-synth`) : bloc marine unique, volumes en blanc, évolution en
-  sable (variante A retenue). La variante B (deux cartes marine, une carte sable) reste
-  consultable en développement avec `?synthese=b`. Les cartes colorées ne sont pas à
-  généraliser aux autres sections.
+- **Synthèse Frontex** (`.obs-synth`) : deux cartes marine (volumes annuels, en blanc) et une
+  carte sable (évolution, en marine) — variante B retenue, même disposition sur ordinateur
+  (trois colonnes) et téléphone (deux cartes, puis l'évolution en pleine largeur). Traitement
+  réservé aux synthèses majeures : ne pas le généraliser aux autres sections.
+- **Courbes Frontex** (`FrontexChart.vue`) : deux tracés du même graphique choisis en CSS —
+  `large` dès 640 px, `compact` en dessous (30 % plus haut, traits et points plus épais).
+  Graduations rondes calculées sur les données (pas de 1, 2 ou 5 × 10ⁿ : 0, 1 000, 2 000,
+  3 000), toujours en chiffres entiers, jamais « 2,25k ».
+- **En-tête mobile** : ordre de priorité logo → « Observatoire » (toujours affiché, jamais
+  tronqué) → nom de la section courante (tronqué si la place manque) → bouton du menu.
 - **Menu mobile** : bouton à trois barres turquoise (croix à l'ouverture), 44 × 44 px,
   `aria-label` « Ouvrir / Fermer le menu », `aria-expanded`, Échap rend le focus au bouton.
-- **Pied de page** : logo cliquable vers `/migrations`, réseaux sociaux de Vie Publique lus
-  dans `app/config/social-links.ts` (source unique, partagée avec `AppFooter.vue`), trois liens
+- **Pied de page** : logo cliquable vers `/migrations`, les six réseaux officiels de Vie
+  Publique (Facebook, X, Instagram, YouTube, TikTok, LinkedIn) lus dans
+  `app/config/social-links.ts` (source unique, partagée avec `AppFooter.vue` qui n'en affiche
+  que trois ; adresses contrôlées par un test contre `server/data/liens.json`), trois liens
   secondaires (Sources et méthodologie, À propos, Contact).
+
+### Conventions graphiques retenues
+
+| Couleur | Variable | Rôle |
+| --- | --- | --- |
+| Bleu marine | `--obs-navy` | Identité (en-tête, pied de page) et synthèses majeures (ouverture, bilan humain, cartes Frontex) |
+| Jaune sable | `--obs-sand` | Mise en évidence éditoriale : un chiffre ou une carte par bloc, pas plus |
+| Turquoise | `--obs-accent`, `--obs-data-1`, `--obs-turquoise` (sur fond sombre) | Interactions (liens, boutons, focus) et visualisations |
+| Sable clair | `--obs-sand-soft` | Fonds secondaires (ouverture de « Qui part du Sénégal ? ») |
+| Blanc | `--obs-surface` | Espaces de lecture : texte, figures, tableaux |
+| Gris | `--obs-ink-2`, `--obs-ink-3`, `--obs-data-unknown` | Informations secondaires ; `--obs-data-unknown` = valeur inconnue, et rien d'autre |
+
+Règles : toute couleur passe par une variable `--obs-*` (aucune valeur écrite dans un
+composant) ; un bloc sombre = classe `obs-dark` ; pas de rouge ni de vert porteurs de jugement ;
+avant de créer une variante de composant, réutiliser `Figure`, `ColumnChart`, `BarRows`,
+`StackedBars`, `TollShare`, `.obs-synth`, `.obs-sequence`.
 
 ## Lieux : référentiel géographique
 
@@ -546,13 +600,19 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Les sept événements repassent en `brouillon` ; brouillons visibles en développement seulement | Brief V2.3 : respecter le statut éditorial ; rien n'est publié sans validation |
 | 13/12/2026 | Les sept événements passent en `publie` ; mention « Photo d’illustration » ajoutée aux aperçus de la chronologie | Validation de la rédaction ; une photo du lieu ne doit jamais passer pour une photo du fait |
 | 13/12/2026 | Périodes statistiques centralisées (`shared/migrations-periods.ts`) : bilan annuel affiché par son année de référence, type de publication déclaré par source | Alléger l'affichage sans perdre la période exacte ni présenter un bilan arrêté au 15 décembre comme une année civile |
+| 13/12/2026 | Nouveau nom « Observatoire des migrations irrégulières », H1 « Le drame migratoire sur la route des Canaries », nouvelle accroche, titre et description SEO du tableau de bord ; image de partage refaite | Positionnement éditorial retenu ; le nom n'enferme pas la plateforme dans la seule route atlantique |
+| 13/12/2026 | Second bouton de l'ouverture : « Découvrir les visages du drame » → `/migrations/visages` (à la place de « Voir les départs au Sénégal ») | Les portraits sont publiés : une entrée statistique et une entrée humaine |
+| 13/12/2026 | Mention « Photo d’illustration » retirée des vignettes de la chronologie ; conservée sur chaque fiche d'événement, avec légende et crédit | Arbitrage de la rédaction : répétée sous chaque vignette, elle alourdissait la liste |
+| 13/12/2026 | Arbitrages de finition : synthèse Frontex en variante B (la A et `?synthese=b` sont supprimés), graphique Frontex plus haut sur téléphone avec graduations entières, « Observatoire » toujours visible dans l'en-tête, six réseaux sociaux au pied de page, conventions graphiques formalisées | Retour de validation de la direction artistique |
 | 13/12/2026 | Finition visuelle : pictogrammes d'indicateurs, drapeaux des nationalités, synthèse Frontex sur fond marine (variante A), menu mobile à trois barres, pied de page allégé avec réseaux sociaux | Repères de lecture et hiérarchie, sans toucher aux données ni à l'architecture |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
-| 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données mais n'a pas pu être recontrôlé ; une année partielle ne se compare pas à une année entière |
+| 13/12/2026 | Zéro d'octobre 2026 (Frontex) recontrôlé dans le classeur du 2 décembre 2026 : la cellule vaut bien 0, mais **toutes** les nationalités des routes ouest-africaine et de Méditerranée occidentale sont à 0 ce mois-là (2 064 et 2 404 en septembre), les autres routes étant renseignées | Très probablement un mois non encore transmis par l'Espagne, pas un zéro observé. **Arbitrage éditorial en attente** : afficher octobre comme « non publié » (dernier mois = septembre) ou garder le zéro avec une mention |
+| 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données (voir ligne précédente) ; une année partielle ne se compare pas à une année entière |
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |
 | 13/12/2026 | Photos du littoral : uniquement des fichiers sous licence libre, crédit + licence affichés ; « Photo d'illustration » sur les fiches d'événement | Aucune photo d'un autre fait présentée comme documentaire |
 | 13/12/2026 | Photos de portraits récupérées dans un dossier **hors dépôt**, avec inventaire ; aucune dans `public/` | Non validées, autorisations à obtenir |
 | 13/12/2026 | Statut `signale` (« Signalé sans nouvelles en <mois> ») et récit facultatif ; premier lot de 24 portraits publié avec photos | Validation déclarée par la rédaction ; la situation actuelle n'étant pas vérifiée, seul le signalement daté est affirmé ; aucun récit inventé |
+| 13/12/2026 | Section 03 en trois niveaux : dernier bilan documenté en ouverture, colonnes annuelles de la route des Canaries, part de cette route par bilan ; figure « Bilan provisoire 2026 » supprimée | Une question par graphique ; les données 2026 restent dans la répartition, le tableau et le CSV, jamais dans la série annuelle |
 | 13/12/2026 | Anciennes ancres redirigées côté client | Un fragment d'URL n'est pas transmis au serveur : pas de 301 possible |
 | 13/12/2026 | Données découpées en `bibliotheque.json` et `portraits-index.json` ; liens entre pages préchargés à l'interaction seulement | Ne pas embarquer la bibliothèque ni les récits dans le tableau de bord |
 | 13/12/2026 | Un seul bouton de fichier par document (« Consulter ou télécharger le PDF »), et seulement s'il a été récupéré | Les fichiers restent chez l'éditeur ; deux boutons vers la même adresse seraient trompeurs |

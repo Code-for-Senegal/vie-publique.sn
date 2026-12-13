@@ -33,6 +33,15 @@ export const MIGRATIONS_PATHS = {
 export const MIGRATIONS_INDEXABLE = false;
 
 /**
+ * Nom de la plateforme — source UNIQUE (en-tête, pied de page, fils d'Ariane,
+ * métadonnées, signature des exports). Forme courte : en-tête sur téléphone.
+ * Le tableau de bord actuel couvre la route atlantique vers les Canaries ; le nom
+ * laisse la place à d'autres routes (voir « Périmètre » dans la doc du module).
+ */
+export const MIGRATIONS_NAME = 'Observatoire des migrations irrégulières';
+export const MIGRATIONS_NAME_SHORT = 'Observatoire';
+
+/**
  * Image d'aperçu des liens partagés (WhatsApp, Facebook, X…) pour toute la section :
  * ouverture du tableau de bord, 1 200 × 630 px. Sans elle, c'est l'image par défaut du
  * site qui apparaît. À refaire si l'ouverture change (voir la doc du module).
@@ -42,7 +51,7 @@ export const MIGRATIONS_SHARE_IMAGE = {
   type: 'image/jpeg',
   width: 1200,
   height: 630,
-  alt: 'Observatoire des migrations : carte de la route atlantique, du Sénégal aux îles Canaries',
+  alt: `${MIGRATIONS_NAME} : carte de la route atlantique, du Sénégal aux îles Canaries`,
 } as const;
 
 /** Sommaire du tableau de bord. */
@@ -94,6 +103,11 @@ export const MIGRATIONS_LEGACY_ANCHORS: Record<string, string> = {
   sources: 'sources',
   methodologie: 'methodologie',
   glossaire: 'glossaire',
+};
+
+/** Anciennes ancres de figures du tableau de bord → figure actuelle. */
+export const MIGRATIONS_LEGACY_FIGURES: Record<string, string> = {
+  'fig-bilan-humain-partiel': 'fig-bilan-humain-routes',
 };
 
 /**

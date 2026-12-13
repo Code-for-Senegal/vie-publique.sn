@@ -28,8 +28,10 @@ import type {
 } from '../types/migrations';
 // Seul import de valeur du fichier. L'extension est requise par Node, qui exécute ce
 // module tel quel depuis le script d'import ; tsc la refuse hors de ce cas.
+// La directive ne couvre que la ligne suivante : l'import reste donc sur une seule ligne.
+// prettier-ignore
 // @ts-expect-error TS5097 : extension `.ts` imposée par l'exécution directe sous Node
-import { annualReportLabel, formatStatPeriod, parseStatPeriod } from './migrations-periods.ts';
+import { annualReportLabel, coverageEnd, formatStatPeriod, parseStatPeriod } from './migrations-periods.ts';
 
 // ─── Intitulés du classeur (un seul endroit) ─────────────────────────────────
 
@@ -283,6 +285,23 @@ function buildToll(
       others: p.total && p.atlantic ? p.total.value - p.atlantic.value : null,
     }))
     .sort((a, b) => a.year - b.year);
+}
+
+/**
+ * Bilan humain à mettre en avant : le plus RÉCENT par période couverte sur la
+ * route atlantique, qu'il soit annuel ou intermédiaire. À date de fin égale, le
+ * bilan annuel l'emporte. Rien n'est extrapolé : la valeur reste celle publiée.
+ */
+export function latestTollPeriod(toll: MigrationsTollPeriod[]): MigrationsTollPeriod | null {
+  return (
+    toll
+      .filter((t) => t.atlantic)
+      .sort(
+        (a, b) =>
+          coverageEnd(b.period).localeCompare(coverageEnd(a.period)) ||
+          Number(a.partial) - Number(b.partial),
+      )[0] ?? null
+  );
 }
 
 /** Parts d'une répartition : classées par valeur, « non renseignée » toujours en dernier. */

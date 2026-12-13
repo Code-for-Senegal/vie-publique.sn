@@ -4,13 +4,21 @@ import {
   changePct,
   expandMonths,
   frontexRows,
+  latestTollPeriod,
   monthSpanLabel,
   observationToRow,
 } from '#shared/migrations';
 import { countryCodeOf } from '#shared/migrations-countries';
-import { shortStatPeriod, yearEndCaveat } from '#shared/migrations-periods';
+import {
+  monthRangeLabel,
+  reportStatusLabel,
+  shortStatPeriod,
+  yearEndCaveat,
+} from '#shared/migrations-periods';
 import {
   MIGRATIONS_LEGACY_ANCHORS,
+  MIGRATIONS_LEGACY_FIGURES,
+  MIGRATIONS_NAME,
   MIGRATIONS_MAP_VIEWS,
   MIGRATIONS_PATHS,
   MIGRATIONS_SECTIONS,
@@ -19,6 +27,7 @@ import {
 } from '~/config/migrations';
 import photosJson from '~/assets/data/migrations/photos.json';
 import type { BarRow } from '~/components/Migrations/BarRows.vue';
+import type { TollShareRow } from '~/components/Migrations/TollShare.vue';
 import type {
   MigrationsDataRow,
   MigrationsPhoto,
@@ -158,8 +167,6 @@ const frontexCurrentLabel = frontexCurrent
   : '';
 
 // Une seule visualisation à la fois (paramètre d'URL `serie`).
-/** Composition de la synthèse Frontex (comparaison A/B en développement : `?synthese=b`). */
-const synthVariant = import.meta.dev && queryValue('synthese') === 'b' ? 'b' : 'a';
 
 const FRONTEX_VIEWS = [
   { id: 'courbe', label: 'Courbe' },
@@ -196,16 +203,38 @@ const senegaleseYears = [...model.senegalese].sort((a, b) => a.year - b.year);
 // ─── 03 · Bilan humain ───────────────────────────────────────────────────────
 
 const tollAnnual = toll.filter((t) => !t.partial);
-const tollPartial = toll.filter((t) => t.partial);
+/** Bilans annuels de la route atlantique : la seule série du graphique d'évolution. */
+const tollAnnualAtlantic = tollAnnual.filter((t) => t.atlantic);
 /** « Les bilans 2024 et 2025 sont arrêtés au 15 décembre. » — si les périodes diffèrent. */
-const tollCaveat = yearEndCaveat(tollAnnual.map((t) => t.period));
-const tollMax = Math.max(...toll.map((t) => t.total?.value ?? 0), 1);
+const tollCaveat = yearEndCaveat(tollAnnualAtlantic.map((t) => t.period));
 const tollRows = (periods: typeof toll) => periods.flatMap((t) => rowsOf(t.total, t.atlantic));
-/** Part de la route atlantique dans le dernier bilan annuel (titre du graphique). */
+/** Bilan mis en avant : le plus récent par période couverte, annuel ou non. */
+const leadToll = latestTollPeriod(toll);
+/** « Janvier – mai 2026 · Bilan provisoire » ou « Bilan annuel 2025 » : jamais l'un pour l'autre. */
+const leadTollKicker = leadToll
+  ? leadToll.partial
+    ? `${monthRangeLabel(leadToll.period)} · ${reportStatusLabel(leadToll.period)}`
+    : reportStatusLabel(leadToll.period)
+  : '';
+const sourceGroup = (id: string) => snapshot.sources.find((s) => s.id === id)?.groupe ?? '';
+/** Part de la route atlantique dans le dernier bilan ANNUEL (jamais un bilan partiel). */
 const tollShare =
   latestToll?.atlantic && latestToll.total
     ? Math.round((latestToll.atlantic.value / latestToll.total.value) * 100)
     : null;
+/** Répartition par bilan : les annuels, puis le bilan intermédiaire, dit comme tel. */
+const tollShareRows: TollShareRow[] = toll
+  .filter((t) => t.atlantic && t.total && t.others !== null)
+  .map((t) => ({
+    key: t.periode,
+    label: t.shortLabel,
+    status: t.partial ? reportStatusLabel(t.period).toLowerCase() : undefined,
+    atlantic: t.atlantic!.value,
+    others: t.others!,
+    total: t.total!.value,
+    coverage: cap(t.label),
+    partial: t.partial,
+  }));
 
 // ─── 04 · Qui part du Sénégal ? — sélecteur LOCAL de période ─────────────────
 
@@ -310,6 +339,9 @@ onMounted(() => {
     '#fig-frontex-courbe': 'courbe',
     '#fig-frontex-matrice': 'chaleur',
   };
+  // Ancienne figure du bilan provisoire : ses données sont dans la répartition par route.
+  const moved = MIGRATIONS_LEGACY_FIGURES[window.location.hash.slice(1)];
+  if (moved) nextTick(() => document.getElementById(moved)?.scrollIntoView());
   const wanted = legacy[window.location.hash];
   if (wanted) {
     frontexView.value = wanted;
@@ -321,9 +353,9 @@ onMounted(() => {
 
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
-const seoTitle = 'Migrations au Sénégal – Chiffres et statistiques | Observatoire des migrations';
+const seoTitle = 'Migration irrégulière au Sénégal et route des Canaries | Vie Publique';
 const seoDescription =
-  'Arrivées aux Canaries, départs signalés au Sénégal, bilan humain de la route atlantique : les chiffres clés et leurs sources, par Vie Publique Sénégal.';
+  'Chiffres de la migration irrégulière au Sénégal, départs en pirogue, arrivées aux Canaries, naufrages et disparitions en mer. Données, cartes et témoignages.';
 
 // Capturé en setup : `@nuxtjs/seo` ne déduit pas seul l'og:url de cette route.
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
@@ -373,24 +405,25 @@ useHead({
               class="obs-accent flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em]"
             >
               <MigrationsLogo :size="22" class="obs-t1" />
-              Observatoire des migrations
+              {{ MIGRATIONS_NAME }}
             </p>
             <h1
               id="vue-ensemble-titre"
               tabindex="-1"
-              class="obs-serif obs-t1 mt-4 text-[33px] leading-[1.08] sm:mt-5 sm:text-[50px] xl:text-[60px]"
+              class="obs-serif obs-t1 mt-4 text-[33px] leading-[1.08] [text-wrap:balance] sm:mt-5 sm:text-[44px] xl:text-[50px]"
             >
-              La route atlantique vers les Canaries
+              Le drame migratoire sur la route des Canaries
             </h1>
             <p class="obs-t2 mt-4 max-w-xl text-[17px] leading-relaxed sm:mt-6 sm:text-xl">
-              Suivez les arrivées aux Canaries, les départs signalés au Sénégal et le bilan humain
-              des traversées.
+              Des côtes sénégalaises aux îles Canaries, explorez les chiffres des traversées, les
+              naufrages et les histoires des personnes disparues.
             </p>
             <p class="mt-6 flex flex-wrap gap-3 sm:mt-8">
               <a href="#arrivees" class="obs-cta is-primary">Explorer les données</a>
-              <a href="#carte" class="obs-cta" @click="showDepartures">
-                Voir les départs au Sénégal
-              </a>
+              <!-- Deux entrées : les chiffres, puis les personnes -->
+              <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta">
+                Découvrir les visages du drame
+              </MigrationsNavLink>
             </p>
           </div>
         </div>
@@ -620,11 +653,7 @@ useHead({
             </p>
 
             <!-- Synthèse : deux années complètes, puis l'évolution -->
-            <dl
-              v-if="frontexFull.length === 2"
-              class="obs-synth obs-dark mt-6"
-              :class="`is-${synthVariant}`"
-            >
+            <dl v-if="frontexFull.length === 2" class="obs-synth obs-dark mt-6">
               <div v-for="y in frontexFull" :key="y.year" class="obs-synth-cell">
                 <dt>Détections en {{ y.year }}</dt>
                 <dd class="obs-num">{{ formatNumber(y.total) }}</dd>
@@ -639,7 +668,7 @@ useHead({
               id="fig-frontex-senegal"
               method="detection"
               class="mt-10"
-              :title="`Détections mensuelles de ressortissants sénégalais, ${frontexShownYears[0]!.year}–${frontexShownYears.at(-1)!.year}`"
+              title="Détections mensuelles de Sénégalais"
               :subtitle="
                 frontexCurrent
                   ? `${frontexCurrentLabel} · ${formatNumber(frontexCurrent.total)} ${frontexUnit}`
@@ -774,20 +803,23 @@ useHead({
           kicker="Bilan humain"
           title="Le bilan humain des traversées"
         >
+          <!-- 1 · Le dernier bilan documenté, annuel ou intermédiaire : sa période d'abord -->
           <div
-            v-if="latestToll?.atlantic"
+            v-if="leadToll?.atlantic"
             class="obs-dark obs-sequence"
             :class="{ 'has-photo': photos['bilan-humain'] }"
           >
             <div class="obs-sequence-text">
+              <p class="obs-sequence-kicker">{{ leadTollKicker }}</p>
               <p class="obs-sequence-num obs-serif obs-num">
-                {{ formatNumber(latestToll.atlantic.value) }}
+                {{ formatNumber(leadToll.atlantic.value) }}
               </p>
               <p class="obs-t1 mt-4 max-w-md text-xl leading-snug sm:text-2xl">
-                Personnes mortes ou disparues sur la route atlantique vers les Canaries en
-                {{ latestToll.shortLabel }}
+                Personnes mortes ou disparues sur la route atlantique vers les Canaries
               </p>
-              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">Source : Caminando Fronteras</p>
+              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">
+                Selon {{ sourceGroup(leadToll.atlantic.obs.idSource) }}
+              </p>
               <p class="mt-7">
                 <a href="#visages" class="obs-cta">
                   Découvrir les visages du drame <span aria-hidden="true">&nbsp;→</span>
@@ -803,48 +835,66 @@ useHead({
             />
           </div>
 
-          <div class="mt-14 max-w-3xl space-y-14">
-            <MigrationsFigure
-              v-if="tollAnnual.length"
-              id="fig-bilan-humain"
-              method="bilan-humain"
-              :title="
-                tollShare !== null && latestToll
-                  ? `En ${latestToll.year}, la route des Canaries représente ${tollShare} % des décès et disparitions documentés sur les routes migratoires vers l’Espagne`
-                  : 'Décès et disparitions documentés sur les routes vers l’Espagne'
+          <!-- 2 · Une seule question : comment évolue le bilan sur la route des Canaries ? -->
+          <MigrationsFigure
+            v-if="tollAnnualAtlantic.length"
+            id="fig-bilan-humain"
+            method="bilan-humain"
+            class="mt-14"
+            title="Décès et disparitions sur la route des Canaries"
+            subtitle="Cas documentés sur la route atlantique, bilans annuels"
+            :periode="`${tollAnnualAtlantic[0]!.year}–${tollAnnualAtlantic.at(-1)!.year}`"
+            unite="personnes (décès et disparitions réunis)"
+            :rows="rowsOf(...tollAnnualAtlantic.map((t) => t.atlantic))"
+            csv-name="observatoire-migrations-bilan-humain"
+          >
+            <MigrationsColumnChart
+              :items="
+                tollAnnualAtlantic.map((t) => ({
+                  label: t.shortLabel,
+                  value: t.atlantic!.value,
+                  hint: `Période de collecte : ${t.label}`,
+                }))
               "
-              :periode="`${tollAnnual[0]!.year}–${tollAnnual.at(-1)!.year}`"
-              unite="personnes (décès et disparitions réunis)"
-              :rows="tollRows(tollAnnual)"
-              csv-name="observatoire-migrations-bilan-humain"
-            >
-              <MigrationsTollStack :periods="tollAnnual" :max="tollMax" />
-              <!-- Périodes de collecte inégales : la précision reste près du graphique -->
-              <p v-if="tollCaveat" class="obs-t3 mt-4 text-[13px] leading-relaxed">
-                {{ tollCaveat }} Les périodes exactes figurent dans les sources.
-              </p>
-              <template #method>
-                <p>
-                  « Autres routes vers l’Espagne » est calculé par différence : total publié moins
-                  route atlantique.
-                </p>
-              </template>
-            </MigrationsFigure>
-            <p v-else class="obs-empty">Le bilan humain n’est pas disponible.</p>
+              tone="navy"
+              tall
+            />
+            <!-- Périodes de collecte inégales : la précision reste près du graphique -->
+            <p v-if="tollCaveat" class="obs-t3 mt-4 text-[13px] leading-relaxed">
+              {{ tollCaveat }}
+            </p>
+          </MigrationsFigure>
+          <p v-else class="obs-empty mt-14">Le bilan humain n’est pas disponible.</p>
 
-            <MigrationsFigure
-              v-if="tollPartial.length"
-              id="fig-bilan-humain-partiel"
-              method="bilan-humain"
-              :title="`Bilan provisoire ${tollPartial.at(-1)!.year}`"
-              :periode="tollPartial.map((t) => t.periode).join(' ; ')"
-              unite="personnes (décès et disparitions réunis)"
-              :rows="tollRows(tollPartial)"
-              csv-name="observatoire-migrations-bilan-humain-periode-partielle"
-            >
-              <MigrationsTollStack :periods="tollPartial" :max="tollMax" no-legend />
-            </MigrationsFigure>
-          </div>
+          <!-- 3 · Le contexte : la route des Canaries parmi les routes vers l'Espagne -->
+          <MigrationsFigure
+            v-if="tollShareRows.length"
+            id="fig-bilan-humain-routes"
+            method="bilan-humain"
+            class="mt-16"
+            title="La route des Canaries parmi les routes migratoires vers l’Espagne"
+            :periode="tollShareRows.map((r) => r.label).join(' · ')"
+            unite="personnes (décès et disparitions réunis)"
+            :rows="tollRows(toll)"
+            csv-name="observatoire-migrations-bilan-humain-routes"
+          >
+            <div class="obs-share">
+              <p v-if="tollShare !== null && latestToll" class="obs-share-lead">
+                <strong class="obs-num">{{ tollShare }}&nbsp;%</strong>
+                <span>
+                  des décès et disparitions documentés sur les routes migratoires vers l’Espagne en
+                  {{ latestToll.shortLabel }} concernent la route des Canaries.
+                </span>
+              </p>
+              <MigrationsTollShare :rows="tollShareRows" />
+            </div>
+            <template #method>
+              <p>
+                « Autres routes vers l’Espagne » est calculé par différence : total publié moins
+                route atlantique.
+              </p>
+            </template>
+          </MigrationsFigure>
         </MigrationsSection>
 
         <!-- ══ 04 · Qui part du Sénégal ? — ouverture claire : chiffres et littoral ══ -->
@@ -1462,18 +1512,27 @@ useHead({
   text-transform: uppercase;
 }
 
-/* Synthèse Frontex : deux volumes annuels et leur évolution, sur fond marine.
-   Ordinateur : trois colonnes. Téléphone : les deux années côte à côte, puis
-   l'évolution sur toute la largeur. */
+/* Synthèse Frontex : deux cartes marine (volumes annuels) et une carte sable
+   (évolution, en marine). Ordinateur : trois colonnes. Téléphone : les deux années
+   côte à côte, puis l'évolution sur toute la largeur. Traitement réservé aux
+   synthèses majeures : ne pas le généraliser aux autres blocs. */
+/* `.obs-dark` pose un fond marine : ici ce sont les cartes qui le portent. */
+.theme-migrations .obs-synth.obs-dark {
+  background: transparent;
+}
+
 .theme-migrations .obs-synth {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
   max-width: 46rem;
 }
 
 .theme-migrations .obs-synth-cell {
   min-width: 0;
   padding: 1.15rem 1.15rem 1.25rem;
+  border-radius: 6px;
+  background: var(--obs-navy);
 }
 
 .theme-migrations .obs-synth dt {
@@ -1494,44 +1553,11 @@ useHead({
 
 .theme-migrations .obs-synth-cell.is-change {
   grid-column: 1 / -1;
-}
-
-/* Variante A : un seul bloc marine, l'évolution en sable. */
-.theme-migrations .obs-synth.is-a {
-  border-radius: 6px;
-  background: var(--obs-navy);
-}
-
-.theme-migrations .obs-synth.is-a .obs-synth-cell + .obs-synth-cell {
-  border-left: 1px solid var(--obs-rule);
-}
-
-.theme-migrations .obs-synth.is-a .obs-synth-cell.is-change {
-  border-top: 1px solid var(--obs-rule);
-  border-left: 0;
-}
-
-.theme-migrations .obs-synth.is-a .is-change dd {
-  color: var(--obs-sand);
-}
-
-/* Variante B : deux cartes marine, une carte sable. */
-.theme-migrations .obs-synth.is-b {
-  gap: 0.625rem;
-  background: transparent;
-}
-
-.theme-migrations .obs-synth.is-b .obs-synth-cell {
-  border-radius: 6px;
-  background: var(--obs-navy);
-}
-
-.theme-migrations .obs-synth.is-b .obs-synth-cell.is-change {
   background: var(--obs-sand);
 }
 
-.theme-migrations .obs-synth.is-b .is-change dt,
-.theme-migrations .obs-synth.is-b .is-change dd {
+.theme-migrations .obs-synth .is-change dt,
+.theme-migrations .obs-synth .is-change dd {
   color: var(--obs-navy);
 }
 
@@ -1546,11 +1572,6 @@ useHead({
 
   .theme-migrations .obs-synth-cell.is-change {
     grid-column: auto;
-  }
-
-  .theme-migrations .obs-synth.is-a .obs-synth-cell.is-change {
-    border-top: 0;
-    border-left: 1px solid var(--obs-rule);
   }
 }
 
@@ -1676,6 +1697,49 @@ useHead({
   padding: 0.5rem 1.25rem 0.75rem;
 }
 
+/* Période et statut du bilan, au-dessus du grand chiffre. */
+.theme-migrations .obs-sequence-kicker {
+  margin-bottom: 0.9rem;
+  color: var(--obs-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* Part de la route des Canaries : le pourcentage, puis la répartition par bilan. */
+.theme-migrations .obs-share {
+  display: grid;
+  gap: 2rem;
+}
+
+.theme-migrations .obs-share-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 24rem;
+  color: var(--obs-ink-2);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.theme-migrations .obs-share-lead strong {
+  color: var(--obs-navy);
+  font-size: clamp(3rem, 12vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+@media (min-width: 900px) {
+  .theme-migrations .obs-share {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 3.5rem;
+    align-items: start;
+  }
+}
+
 .theme-migrations .obs-sequence-num {
   color: var(--obs-sand);
   font-size: clamp(4rem, 14vw, 7.5rem);
@@ -1731,7 +1795,7 @@ useHead({
   display: grid;
   overflow: hidden;
   margin-inline: -1.25rem;
-  background: #faf5e9;
+  background: var(--obs-sand-soft);
 }
 
 .theme-migrations .obs-shore-text {
