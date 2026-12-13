@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   contractTypeLabel,
+  deadlineHint,
   employmentTypeMap,
   jobStateLabel,
   salaryUnitTextMap,
@@ -48,12 +49,14 @@ const { cleanCmsText, truncateText } = useCleanText();
  */
 const normalizeForJsonLd = (html?: string | null): string => (html ?? '').normalize('NFKC');
 
-const applyUrl = computed(() => {
+// Objet prérempli : les candidatures arrivent triables par poste.
+const mailtoUrl = computed(() => {
   const j = job.value;
-  if (!j) return undefined;
-  if (j.apply_url) return j.apply_url;
-  return j.apply_email ? `mailto:${j.apply_email}` : undefined;
+  if (!j?.apply_email) return undefined;
+  return `mailto:${j.apply_email}?subject=${encodeURIComponent(`Candidature – ${j.title}`)}`;
 });
+
+const applyUrl = computed(() => job.value?.apply_url || mailtoUrl.value);
 
 // ---- Schéma JSON-LD JobPosting ----
 
@@ -214,6 +217,24 @@ useHead({
             {{ job.title }}
           </h1>
 
+          <!-- Offre clôturée : annoncé AVANT la lecture, pas seulement en bas de page. -->
+          <div
+            v-if="job.job_status !== 'open'"
+            class="mt-4 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <span class="font-semibold text-gray-900 dark:text-white">
+              {{
+                job.job_status === 'filled' ? 'Ce poste est pourvu.' : 'Cette offre est clôturée.'
+              }}
+            </span>
+            Les candidatures ne sont plus acceptées.
+            <NuxtLink
+              to="/a-propos/recrutement"
+              class="font-medium text-sky-600 hover:underline dark:text-sky-400"
+              >Voir les offres ouvertes</NuxtLink
+            >
+          </div>
+
           <p class="mt-3 text-base leading-relaxed text-gray-600 dark:text-gray-300 sm:text-lg">
             {{ job.description }}
           </p>
@@ -222,25 +243,36 @@ useHead({
             class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-gray-400"
           >
             <span>Publié le {{ $dateformat(job.publish_date) }}</span>
-            <span v-if="job.deadline" class="text-gray-400 dark:text-gray-500">
-              · Candidatures jusqu'au {{ $dateformat(job.deadline) }}
-            </span>
           </div>
 
           <!-- Conditions : liste de définitions séparée par de fines bordures,
                plutôt qu'une grille d'icônes. Chaque entrée est conditionnelle
                (champs nullables en base). -->
           <dl
-            class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-100 py-4 dark:border-gray-700 sm:grid-cols-4"
+            class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-100 py-4 dark:border-gray-700 sm:flex sm:flex-wrap sm:gap-x-12"
           >
+            <div v-if="job.deadline">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Date limite
+              </dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ $dateformat(job.deadline) }}
+                <span
+                  v-if="job.job_status === 'open' && deadlineHint(job.deadline)"
+                  class="block text-amber-700 dark:text-amber-400"
+                >
+                  {{ deadlineHint(job.deadline) }}
+                </span>
+              </dd>
+            </div>
             <div v-if="job.location">
-              <dt class="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">Lieu</dt>
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Lieu</dt>
               <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
                 {{ job.location }}
               </dd>
             </div>
             <div v-if="job.contract_type">
-              <dt class="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Contrat
               </dt>
               <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
@@ -248,7 +280,7 @@ useHead({
               </dd>
             </div>
             <div v-if="job.duration">
-              <dt class="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Durée
               </dt>
               <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
@@ -256,7 +288,7 @@ useHead({
               </dd>
             </div>
             <div v-if="job.salary">
-              <dt class="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Rémunération
               </dt>
               <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
@@ -274,7 +306,8 @@ useHead({
           <div v-html="rewriteCmsContent(job.content)"></div>
         </div>
 
-        <!-- Candidature -->
+        <!-- Candidature : UNIQUEMENT ici, après l'offre (choix éditorial). Pas de bouton
+             « Postuler » en haut de page : on veut des candidats qui ont lu l'offre. -->
         <aside
           class="mt-10 rounded-2xl bg-gray-50 p-6 ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700"
         >
@@ -291,7 +324,7 @@ useHead({
             <template v-if="job.apply_email">
               Envoyez votre candidature à
               <a
-                :href="`mailto:${job.apply_email}`"
+                :href="mailtoUrl"
                 class="font-medium text-sky-600 hover:underline dark:text-sky-400"
                 >{{ job.apply_email }}</a
               >
