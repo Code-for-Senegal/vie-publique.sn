@@ -21,13 +21,9 @@ const links = [
     label: 'Règles de confidentialité',
     to: '/a-propos/confidentialite',
   },
-  // {
-  //   label: "Recrutement",
-  //   to: "/a-propos/recrutement",
-  // },
   {
-    label: 'Financement & indépendance',
-    to: '/a-propos/financement-independance',
+    label: 'Recrutement',
+    to: '/a-propos/recrutement',
   },
   {
     label: 'Flux RSS',

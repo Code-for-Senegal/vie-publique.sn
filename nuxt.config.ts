@@ -368,6 +368,11 @@ export default defineNuxtConfig({
       redirect: { to: '/a-propos/recrutement', statusCode: 301 },
       prerender: true,
     },
+    // URLs courtes à communiquer (réseaux, signatures de mail) → page Recrutement
+    '/recrutement': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
+    '/recrutement/**': { redirect: { to: '/a-propos/recrutement/**', statusCode: 301 } },
+    '/job': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
+    '/jobs': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
     '/conseil-des-ministres/conseil-des-ministres-*': {
       redirect: { to: '/conseil-des-ministres', statusCode: 301 },
     },

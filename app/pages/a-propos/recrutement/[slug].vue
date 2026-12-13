@@ -304,7 +304,12 @@ useHead({
           >
             Date limite : {{ $dateformat(job.deadline) }}
           </p>
-          <p v-else class="mt-1.5 text-sm text-gray-600 dark:text-gray-400">
+          <!-- `v-if` explicite, PAS `v-else` : le `v-else` se rattachait au bloc
+               « Date limite » et s'affichait à tort sur une offre ouverte sans date limite. -->
+          <p
+            v-if="job.job_status !== 'open'"
+            class="mt-1.5 text-sm text-gray-600 dark:text-gray-400"
+          >
             Les candidatures ne sont plus acceptées pour ce poste. Consultez les offres encore
             ouvertes.
           </p>
