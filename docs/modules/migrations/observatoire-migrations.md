@@ -1,6 +1,10 @@
 # Observatoire des migrations (`/migrations`)
 
-> **État : V2.2 en test local** (conférence du 21 décembre 2026). La direction artistique de la
+> **État : V2.3 commitée, non déployée** (conférence du 21 décembre 2026). La **V2.3**
+> allège les textes du tableau de bord, supprime les séparateurs épais, donne une identité
+> visuelle à chaque section (photographies du littoral), crée la **chronologie**
+> (`/migrations/evenements`) et les **fiches d'événement**, et recompose la page Ressources.
+> V2.2 (commitée) : La direction artistique de la
 > V2 (bleu océan + blanc) est validée et conservée. La V2.1 (commitée) a apporté l'ouverture à
 > sélecteur de période, l'explorateur de territoires, les premiers **événements réels**, la
 > chronologie, les **fiches de portrait**, le mode présentation. La **V2.2** restructure la
@@ -9,7 +13,7 @@
 > `/migrations/ressources` ; l'annuaire complet des portraits sur `/migrations/visages`.
 > Données consolidées le 12/12/2026. Section en `noindex`, hors sitemap, sans entrée sur
 > l'accueil. **Rien n'est déployé.**
-> Briefs d'origine (non versionnés) : V1, V2, V2.1, V2.2 — chaque brief remplace les règles
+> Briefs d'origine (non versionnés) : V1, V2, V2.1, V2.2, V2.3 — chaque brief remplace les règles
 > visuelles et de structure du précédent, **jamais** ses règles de lecture des données.
 >
 > Docs liés : [pistes pour le futur site dédié et chantiers P2](./site-dedie-pistes.md) ·
@@ -17,7 +21,7 @@
 
 ## Pages
 
-Quatre routes, **toutes** dans le layout `migrations` (même en-tête, même pied de page) :
+Six routes, **toutes** dans le layout `migrations` (même en-tête, même pied de page) :
 
 | Route | Rôle | `<title>` |
 | --- | --- | --- |
@@ -25,31 +29,51 @@ Quatre routes, **toutes** dans le layout `migrations` (même en-tête, même pie
 | `/migrations/ressources` | « Sources et méthodologie » : bibliothèque, catalogue, méthodologie, glossaire | Migrations au Sénégal – Rapports, sources et méthodologie |
 | `/migrations/visages` | Annuaire des portraits publiés | Les visages du drame – Migrants disparus sur la route des Canaries |
 | `/migrations/visages/<slug>` | Fiche d'un portrait (404 si non publié) | nom public |
+| `/migrations/evenements` | Chronologie complète, filtres année + localité (`annee`, `localite`) | Chronologie des naufrages, secours et disparitions sur la route des Canaries |
+| `/migrations/evenements/<slug>` | Fiche d'un événement (404 si inconnu ou non publié) | titre (localité, date) |
 
-`/migrations/actualites` est **prévue mais non créée** (décision du brief V2.2) : l'entrée
-« Actualités » de l'en-tête mène à la section `#actualites` du tableau de bord. `Chronology.vue`
-et la grille d'articles sont déjà des blocs réutilisables pour cette future page.
+`/migrations/actualites` n'existe pas : l'entrée « Actualités » de l'en-tête mène à la section
+`#actualites` du tableau de bord, qui renvoie vers la chronologie complète.
+
+**Événements (V2.3)** — un événement = une fiche, qui regroupe toutes ses sources. La colonne
+`validation` de `scripts/migrations/source/evenements.csv` décide de tout :
+
+- `publie` → `evenements.json`, seul fichier embarqué dans le build ;
+- `brouillon` → `evenements-brouillons.json`, chargé **uniquement** par le serveur de
+  développement (`import.meta.dev`, dans `useMigrationsEvents`) et signalé par un bandeau et une
+  étiquette « Brouillon ». En production, la fiche répond 404 et n'apparaît ni dans la
+  chronologie, ni sur la carte.
+
+**Au 13/12/2026, les sept événements sont en `brouillon`** : la chronologie publique est vide
+tant que la rédaction ne les a pas passés en `publie` (puis `npm run migrations:evenements`).
+La fiche (`evenements/[slug].vue`) ne rend jamais une rubrique vide : récit, évolution du
+bilan, photos, vidéos (YouTube chargé au clic seulement), portraits liés (lien **établi** par
+`evenement_id` dans le lot de portraits, jamais déduit), articles du site (ils gardent leur
+adresse), événements liés (`evenements_lies`, puis même localité). Données structurées :
+`Article` en JSON-LD brut (`key: 'ld-evenement'`) — **jamais `Event`**. Une photo qui montre le
+lieu et non le fait porte `photo_illustration = oui` : la mention « Photo d'illustration » est
+alors toujours affichée.
 
 **Tableau de bord** (`MIGRATIONS_SECTIONS`) :
 
 | Ancre | Section | Contenu |
 | --- | --- | --- |
 | `#vue-ensemble` | 01 Vue d'ensemble | Bandeau bleu océan : symbole + nom, H1, deux actions, carte interactive (courbes **schématiques**), sélecteur `[2026 · Provisoire] [2025] [2024] [2023]`, trois indicateurs datés et sourcés |
-| `#arrivees` | 02 Les arrivées aux Canaries | Années complètes ; cumul à date égale ; **Focus Sénégal** (courbe + matrice Frontex) ; « Pourquoi les chiffres diffèrent-ils ? » |
-| `#bilan-humain` | 03 Le bilan humain des traversées | Séquence bleu nuit ; barres empilées route atlantique + autres routes ; période partielle à part |
-| `#profils` | 04 Qui part du Sénégal ? | Sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
+| `#arrivees` | 02 Les arrivées aux Canaries | Années complètes (pleine largeur, titre calculé) ; cumul à date égale : personnes et embarcations côte à côte, évolutions calculées ; **« Les Sénégalais sur la route des Canaries »** : une figure `#fig-frontex-senegal` à trois vues (`serie=courbe\|chaleur\|tableau`) ; tableau unique CILMI / Frontex `#fig-ecarts-senegalais` |
+| `#bilan-humain` | 03 Le bilan humain des traversées | Bloc bleu océan (chiffre clé + photo `bilan-humain`) ; barres empilées route atlantique + autres routes ; période partielle à part |
+| `#profils` | 04 Qui part du Sénégal ? | Bloc sable (chiffres clés de la période + photo `profils`) ; sélecteur de période ; personnes et embarcations ; nationalités ; hommes/femmes/enfants ; opérations CILMI à part |
 | `#carte` | 05 Explorer les territoires | Une carte, trois vues : Route atlantique · Départs au Sénégal (par bulletin ou **cumul**) · Événements. Plein écran, classement, fiche par localité |
-| `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`), brèves ; chronologie dépliable, filtres année + localité |
-| `#visages` | 07 Les visages du drame | **Huit portraits au plus** (`PORTRAITS_ON_DASHBOARD`), lien « Découvrir tous les portraits → » ; état vide sobre tant qu'aucun lot n'est importé |
+| `#actualites` | 06 Actualités et chronologie des drames | Trois articles illustrés (Directus `news`, étiquette `migrations`) — **bloc masqué s'il n'y en a aucun** ; chronologie illustrée (`Timeline.vue`) : cinq derniers événements, lien vers `/migrations/evenements` |
+| `#visages` | 07 Les visages du drame | **Quatre portraits au plus** (`PORTRAITS_ON_DASHBOARD`), lien « Voir tous les portraits → » ; état vide sobre tant qu'aucun lot n'est importé |
 | _(sans numéro)_ | « D'où viennent ces données ? » | Bloc de fin (`.obs-origin`) : organismes réellement utilisés, date de consolidation, bouton vers Ressources, lien « Télécharger les rapports » (`/migrations/ressources#documents`) |
 
 **Ressources** (`MIGRATIONS_RESOURCE_SECTIONS`) :
 
 | Ancre | Section | Contenu |
 | --- | --- | --- |
-| `#documents` | 01 Bibliothèque documentaire | Recherche, filtres organisme / année / catégorie, tri par date de publication, compteur, réinitialisation. Carte `#doc-<ID>` : couverture réelle si récupérée, organisme, publication, période, description ; indicateurs, limites et langue dans un bloc dépliable. Bouton de fichier **seulement** si `recupere` et `urlDocument` |
-| `#sources` | 02 Catalogue des sources | Une entrée `#source-<id>` par organisme : nom complet, sigle, nature des données, périmètre, fréquence (« Non connue à ce jour. » si `null`), indicateurs repris, limites, site officiel, rapports liés, figures du tableau de bord |
-| `#methodologie` | 03 Méthodologie | Trois réserves essentielles + dix questions dépliables `#methode-<id>` (`MIGRATIONS_METHODS`) |
+| `#documents` | 01 Bibliothèque documentaire | Deux filtres seulement : organisme (tuiles) et année ; toujours du plus récent au plus ancien. Une ligne `#doc-<ID>` par document : vignette, titre, organisme, période, description (2 lignes), bloc « Détails » à la demande. Libellé du bouton selon le comportement réel (« Consulter le PDF », « Télécharger le fichier Excel », sinon « Consulter la publication »). Bouton de fichier **seulement** si `recupere` et `urlDocument` |
+| `#sources` | 02 Catalogue des sources | Une carte `#source-<id>` par organisme : logo **seulement s'il est librement réutilisable** (`photos.json` → `logos`), nom complet (sigle), présentation, données, périmètre, limites, « Voir les N documents » (filtre la bibliothèque), site officiel. Aucun organisme n'est présenté comme partenaire |
+| `#methodologie` | 03 Méthodologie | Onze questions dépliables `#methode-<id>` (`MIGRATIONS_METHODS`) |
 | `#glossaire` | 04 Glossaire et sigles | 26 entrées `#glossaire-<id>`, ordre alphabétique, recherche |
 
 Les identifiants d'ancre sont des **URL publiques** (`app/config/migrations.ts`) : ne pas les
@@ -61,9 +85,9 @@ est impossible.
 
 **Paramètres d'URL** (lus au setup, jamais écrits au clic ; produits par « Partager ») —
 tableau de bord : `periode`, `vue` (`route` \| `departs` \| `evenements`), `indicateur`
-(`pirogues`), `lieu`, `historique=1`, `localite` et `annee-chrono` (chronologie), `chiffres`,
+(`pirogues`), `lieu`, `historique=1`, `chiffres`,
 `cumul=1`, `presentation=1` (ouvre le mode présentation : c'est ce que fait l'entrée de
-l'en-tête depuis une autre page). Ressources : `q`, `organisme`, `annee`, `categorie`, `tri`.
+l'en-tête depuis une autre page). `serie` (`courbe` \| `chaleur` \| `tableau`). Ressources : `organisme`, `annee`. Chronologie : `annee`, `localite`.
 Annuaire : `q`, `annee`, `localite`, `situation`. L'ancien `fiche=<id>` (V2) redirige en 301
 vers l'annuaire.
 `demo=1` : **serveur de développement uniquement**, voir « Aperçu local ».
@@ -100,7 +124,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Données par route : tableau de bord, annuaire, fiche | `app/composables/useMigrationsEditorial.ts`, `useMigrationsDirectory.ts`, `useMigrationsPortraitSheet.ts` |
 | Section active + arrivée sur une ancre ; lien de fiche et mode démo | `app/composables/useMigrationsSectionSpy.ts`, `useMigrationsPortraitLink.ts` |
 | Chemins, sections des deux pages, menu « Explorer », anciennes ancres, questions de méthode, `MIGRATIONS_INDEXABLE` | `app/config/migrations.ts` |
-| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollStack`, `Chronology`, `Portraits` (annuaire filtrable), `PortraitGrid`, `NavLink`, `PageBand`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
+| Composants | `app/components/Migrations/` (`Figure`, `Map`, `Explorer`, `FrontexChart`, `FrontexMatrix`, `TollStack`, `Timeline` (chronologie illustrée), `FrontexTable`, `Portraits` (annuaire filtrable), `PortraitGrid`, `NavLink`, `PageBand`, `Photo`, `Logo`, `Sigle`, `Presenter`, `Sommaire`…) |
 | Instantané des données chiffrées (seul fichier de chiffres lu par le site) | `app/assets/data/migrations/snapshot.json` |
 | Bibliothèque documentaire, organismes, glossaire | `app/assets/data/migrations/bibliotheque.json` |
 | Fond de carte projeté (2 vues) | `app/assets/data/migrations/map.json` |
@@ -348,19 +372,41 @@ dès leur première ligne, nommés « Prénom I. (fiche fictive) », une image f
   fiches en `noindex, follow`.
 - **Tactile** : filtres, actions de figure et champs à 44 px de haut (`pointer: coarse`).
 
-### Photos attendues
+### Photos
 
-Aucune image générée ; aucune photo de victime ou de famille sans validation éditoriale.
+Aucune image générée ; aucune photo de victime ou de famille sans validation éditoriale ;
+aucune photo d'un autre fait présentée comme documentaire.
 
-| Emplacement | Sujet | Format minimal | Où la déclarer |
+**En place (V2.3)** — photographies du littoral sous licence libre (Wikimedia Commons), crédit,
+licence et lien vers la page d'origine affichés sous chaque image :
+
+| Emplacement | Fichier (`public/migrations-media/…`) | Sujet | Auteur, licence |
 | --- | --- | --- | --- |
-| Bilan humain (haut de section) | Panoramique du littoral ou d'un quai de pêche, sans personne identifiable | 2 400 × 1 030 px (21:9) | `photos.json` → `bilan-humain` |
-| Qui part du Sénégal ? | Vie quotidienne sur le littoral (pirogues à quai, retour de pêche), sans personne identifiable | 1 800 × 1 010 px (16:9) | `photos.json` → `profils` |
-| Articles (grille de trois) | Image de couverture de chaque article | 1 200 × 800 px (3:2) | Directus, champ `cover_image` de `news` |
-| Événements de la chronologie (7) | Une photo par événement, de presse ou d'agence, avec autorisation | 1 200 × 800 px (3:2) | `evenements.csv` : `photo`, `photo_credit`, `photo_alt` |
-| Portraits | Photo fournie et autorisée par la famille | 800 × 1 000 px (4:5) | lot CSV : `photo`, `photo_credit` ; fichier dans `public/migrations-media/portraits/` |
-| Image de partage | Capture de l'ouverture du tableau de bord (sans en-tête ni boutons) — **en place** | 1 200 × 630 px, JPEG | `MIGRATIONS_SHARE_IMAGE` (`app/config/migrations.ts`), fichier `public/migrations-media/partage/observatoire-migrations.jpg`, posée par le layout pour toute la section |
+| `photos.json` → `bilan-humain` | `photos/lompoul-pirogues-ocean.jpg` | Pirogues face à l'Atlantique, Lompoul, 2019 | Kateryna Serdiuk, CC BY-SA 4.0 |
+| `photos.json` → `profils` | `photos/kayar-pirogues-mouillage.jpg` | Pirogues au mouillage devant Kayar, 2022 | Sahm.diop, CC BY-SA 4.0 |
+| `photos.json` → `visages` (tant qu'aucun portrait n'est publié) | `photos/saint-louis-guet-ndar.jpg` | Guet Ndar, Saint-Louis, 2022 | Ibfal, CC BY-SA 4.0 |
+| `photos.json` → `chronologie` (`/migrations/evenements`) | `photos/kayar-vue-aerienne.jpg` | Plage et quai de pêche de Kayar, 2024 | Ibrahima khalilpro diop, CC BY-SA 4.0 |
+| Événement EVT-007 (illustration) | `evenements/saint-louis-langue-de-barbarie.jpg` | Embouchure du fleuve, Langue de Barbarie | 6artphotographie, CC BY-SA 4.0 |
+| Événement EVT-004 (illustration) | `evenements/lompoul-plage.jpg` | Plage de Lompoul, 2022 | Desiper, CC BY-SA 4.0 |
+| Événement EVT-002 (illustration) | `evenements/mboro-sur-mer-pirogues.jpg` | Pirogues à Mboro, 2020 | Patrice78500, CC BY-SA 4.0 |
+| Événement EVT-005 (illustration) | `evenements/toubab-dialaw-plage.jpg` | Toubab Dialaw, village **voisin** de Yenne (dit dans la légende) | Christian Pirkl, CC BY-SA 4.0 |
+| `photos.json` → `logos.frontex` | `logos/frontex.png` | Logo textuel de Frontex | Domaine public, marque déposée |
 
+Chaque photo de `photos/` a une variante `-900.jpg` pour les téléphones (`srcset` posé par
+`Photo.vue`). Les quatre photos d'événement portent `photo_illustration = oui`.
+
+**À fournir** (rien de réutilisable trouvé) : Fass Boye (EVT-001, EVT-003) et le littoral de
+Bargny (EVT-006) — aperçu typographique en attendant ; logos de l'OIM, du CILMI, du HCR, de
+Caminando Fronteras et du ministère espagnol de l'Intérieur (licence à confirmer auprès de
+chaque organisme : le catalogue affiche leur nom) ; couvertures des articles (Directus,
+`cover_image`) ; photos de presse des événements, avec autorisation ; portraits (800 × 1 000 px,
+4:5), fournis et autorisés par les familles.
+
+**Portraits** : les photographies repérées dans les publications d'origine sont rangées dans un
+dossier **privé, hors dépôt**, avec inventaire et page de relecture locale. Aucune n'est
+validée ni autorisée : aucune ne va dans `public/` ni dans le build.
+
+Image de partage : `MIGRATIONS_SHARE_IMAGE` (`public/migrations-media/partage/`), 1 200 × 630.
 JPEG ou WebP, crédit et texte alternatif obligatoires.
 
 ## Journal des décisions
@@ -407,6 +453,13 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Sigles : bouton + bulle (survol, clic, clavier) au lieu de `<abbr title>` | Lisible au toucher |
 | 13/12/2026 | **V2.2** : trois pages générales + fiches (remplace « une seule page longue, sans sous-pages ») | Page principale trop longue, surtout sur téléphone ; le tableau de bord reste centré sur les données |
 | 13/12/2026 | `/migrations/actualites` non créée ; « Actualités » mène à `#actualites` | Brief V2.2 : route prévue pour une itération ultérieure |
+| 13/12/2026 | **V2.3** : textes explicatifs réduits, précisions déplacées vers la méthodologie ; filets fins à la place des séparateurs épais | Brief V2.3 : comprendre sur le tableau de bord, vérifier sur Ressources |
+| 13/12/2026 | Les sept événements repassent en `brouillon` ; brouillons visibles en développement seulement | Brief V2.3 : respecter le statut éditorial ; rien n'est publié sans validation |
+| 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
+| 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données mais n'a pas pu être recontrôlé ; une année partielle ne se compare pas à une année entière |
+| 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |
+| 13/12/2026 | Photos du littoral : uniquement des fichiers sous licence libre, crédit + licence affichés ; « Photo d'illustration » sur les fiches d'événement | Aucune photo d'un autre fait présentée comme documentaire |
+| 13/12/2026 | Photos de portraits récupérées dans un dossier **hors dépôt**, avec inventaire ; aucune dans `public/` | Non validées, autorisations à obtenir |
 | 13/12/2026 | Anciennes ancres redirigées côté client | Un fragment d'URL n'est pas transmis au serveur : pas de 301 possible |
 | 13/12/2026 | Données découpées en `bibliotheque.json` et `portraits-index.json` ; liens entre pages préchargés à l'interaction seulement | Ne pas embarquer la bibliothèque ni les récits dans le tableau de bord |
 | 13/12/2026 | Un seul bouton de fichier par document (« Consulter ou télécharger le PDF »), et seulement s'il a été récupéré | Les fichiers restent chez l'éditeur ; deux boutons vers la même adresse seraient trompeurs |
@@ -416,6 +469,23 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
 ## Contrôles exécutés (13/12/2026) et limites
+
+**V2.3, 13/12/2026** — tests unitaires : 252 réussis ; `nuxi typecheck` : aucune
+erreur dans la section ; `npm run build` : réussi ; contrôles de bout en bout (Playwright +
+Chrome, script hors dépôt) : 127/127 sur le serveur de développement, 112/112 sur le build de
+production (routes, un seul `<h1>`, `noindex`, chiffres clés, vues Frontex, anciennes ancres,
+menu d'actions sur téléphone, filtres de la bibliothèque, chronologie → fiche → retour, mode
+présentation, absence de débordement à 320 / 375 / 430 / 768 px, aucun brouillon ni contenu
+fictif dans le build). Mesures sur téléphone, build de production, V2.2 → V2.3 : tableau de
+bord 16 031 → 12 299 px de haut, 2 094 → 1 766 nœuds, HTML 334 → 307 Ko ; Ressources 21 858 →
+14 932 px, 1 335 → 1 118 nœuds. Non contrôlé : rendu réel sur un téléphone physique, lecteurs
+d'écran, projection en salle.
+
+**Hors périmètre, à traiter à part** : le service worker du site (PWA) peut servir une ancienne
+version des pages après un déploiement, et les fichiers de build remplacés répondent alors 404
+jusqu'au rechargement — comportement du site entier, pas de la section ; les contrôles
+ci-dessus tournent service worker bloqué. Le plein écran du mode présentation dépend de la
+politique de sécurité globale (`Permissions-Policy`), volontairement inchangée.
 
 Exécutés sur la V2.2, avant son commit :
 

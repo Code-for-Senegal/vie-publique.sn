@@ -54,6 +54,10 @@ const top = computed(() => {
 });
 const ticks = computed(() => [0, 0.25, 0.5, 0.75, 1].map((k) => k * top.value));
 
+/** Écriture courte d'une graduation (2 500 → « 2,5k »). */
+const compact = (value: number) =>
+  value < 1000 ? String(value) : `${String(value / 1000).replace('.', ',')}k`;
+
 const x = (month: number) => M.left + ((month + 0.5) * plotW) / 12;
 const y = (value: number) => M.top + plotH - (value / top.value) * plotH;
 
@@ -149,8 +153,10 @@ const move = (delta: number) => {
             class="obs-fx-grid"
             :class="{ 'is-base': tick === 0 }"
           />
+          <!-- Téléphone : écriture courte (« 2,5k »), sinon la graduation sort du cadre -->
           <text :x="M.left - 8" :y="y(tick) + 4" text-anchor="end" class="obs-fx-tick">
-            {{ formatNumber(tick) }}
+            <tspan class="obs-fx-long">{{ formatNumber(tick) }}</tspan>
+            <tspan class="obs-fx-short">{{ compact(tick) }}</tspan>
           </text>
         </g>
         <text

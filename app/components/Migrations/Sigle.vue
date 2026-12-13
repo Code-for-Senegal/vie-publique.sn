@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Sigle avec sa définition : au survol, au clic (ou au toucher) et au clavier.
+ * Sigle (ou terme du glossaire) avec sa définition : au survol, au clic (ou au toucher) et au clavier.
  * La définition est aussi lue par les lecteurs d'écran. Glossaire complet :
  * /migrations/ressources#glossaire.
  */
+/** `s` = entrée du glossaire ; le contenu du composant, s'il y en a un, remplace le texte affiché (« détections »). */
 const props = defineProps<{ s: string }>();
 const { snapshot } = useMigrationsData();
 const definition = snapshot.sigles.find((x) => x.sigle === props.s)?.definition;
@@ -41,7 +42,7 @@ const toggle = () => {
       @blur="open = false"
       @keydown.esc="open = false"
     >
-      {{ s }}</button
+      <slot>{{ s }}</slot></button
     ><span
       :id="id"
       ref="tip"
@@ -52,7 +53,9 @@ const toggle = () => {
       >{{ definition }}</span
     >
   </span>
-  <template v-else>{{ s }}</template>
+  <template v-else
+    ><slot>{{ s }}</slot></template
+  >
 </template>
 
 <style scoped>

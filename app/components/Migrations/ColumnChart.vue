@@ -10,7 +10,11 @@ interface ColumnItem {
   value: number;
 }
 
-const props = defineProps<{ items: ColumnItem[] }>();
+const props = defineProps<{
+  items: ColumnItem[];
+  /** Graphique principal d'une section : plus haut sur grand écran. */
+  tall?: boolean;
+}>();
 
 const max = computed(() => Math.max(...props.items.map((i) => i.value), 1));
 
@@ -20,7 +24,10 @@ const heightOf = (value: number) => `${(value / max.value) * 84}%`;
 
 <template>
   <div>
-    <ul class="obs-baseline flex h-52 items-end gap-3 border-b sm:h-60">
+    <ul
+      class="obs-baseline flex h-52 items-end gap-3 border-b sm:h-60"
+      :class="{ 'lg:h-80': tall }"
+    >
       <li
         v-for="item in items"
         :key="item.label"
@@ -29,7 +36,11 @@ const heightOf = (value: number) => `${(value / max.value) * 84}%`;
         <span class="obs-num obs-t1 mb-1.5 text-sm font-semibold">
           {{ formatNumber(item.value) }}
         </span>
-        <span class="obs-col block w-full max-w-[72px]" :style="{ height: heightOf(item.value) }" />
+        <span
+          class="obs-col block w-full"
+          :class="tall ? 'max-w-[120px]' : 'max-w-[72px]'"
+          :style="{ height: heightOf(item.value) }"
+        />
       </li>
     </ul>
     <ul class="mt-2 flex gap-3" aria-hidden="true">

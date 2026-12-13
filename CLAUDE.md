@@ -79,12 +79,17 @@ L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** 
 
 Règles qui ne se devinent pas dans le code :
 
-- **Trois pages générales + les fiches**, toutes dans le layout `migrations` : `/migrations`
+- **Quatre pages générales + les fiches**, toutes dans le layout `migrations` : `/migrations`
   (tableau de bord, 7 sections au défilement continu, centré sur les données),
   `/migrations/ressources` (bibliothèque, catalogue des sources, méthodologie, glossaire),
-  `/migrations/visages` (annuaire) et `/migrations/visages/<slug>`. Ancres publiques stables
+  `/migrations/visages` (annuaire) et `/migrations/visages/<slug>`, `/migrations/evenements`
+  (chronologie) et `/migrations/evenements/<slug>`. Ancres publiques stables
   (`app/config/migrations.ts`) ; pas d'onglets qui remplacent une page, pas de défilement
-  capturé. `/migrations/actualites` est prévue, **pas encore créée**.
+  capturé. `/migrations/actualites` n'existe pas.
+- **Événements** : `validation = publie` dans `evenements.csv` → `evenements.json` (public) ;
+  `brouillon` → `evenements-brouillons.json`, chargé **uniquement** en développement
+  (`useMigrationsEvents`). Fiche en JSON-LD `Article`, jamais `Event`. Une photo qui montre le
+  lieu et non le fait = `photo_illustration = oui` (mention toujours affichée).
 - **Chaque route ne charge que ses données** : `bibliotheque.json` = Ressources seulement ;
   `portraits.json` (récits) = fiche seulement, par `import()` dans `useAsyncData` ; le tableau
   de bord ne reçoit que 8 cartes de `portraits-index.json`. Liens entre pages via

@@ -9,8 +9,10 @@
 import type {
   MigrationsEvent,
   MigrationsEventFigure,
+  MigrationsEventPhoto,
   MigrationsEventRevision,
   MigrationsEventSource,
+  MigrationsEventVideo,
   MigrationsFigureStatus,
   MigrationsPlaceNature,
   MigrationsPortrait,
@@ -36,6 +38,8 @@ const numberOrNull = (value: unknown): number | null =>
 
 /** Valeur de `validation` qui autorise la publication. Toute autre valeur = non publié. */
 export const PUBLISHED = 'publie';
+/** Fiche en cours de rédaction : prévisualisable en développement, jamais publiée. */
+export const DRAFT = 'brouillon';
 
 // ─── Portraits ───────────────────────────────────────────────────────────────
 
@@ -168,7 +172,7 @@ export function toPortraitCard(portrait: MigrationsPortrait): MigrationsPortrait
 }
 
 /** Nombre maximal de portraits présentés sur le tableau de bord. */
-export const PORTRAITS_ON_DASHBOARD = 8;
+export const PORTRAITS_ON_DASHBOARD = 4;
 
 export const PORTRAIT_COLUMNS = [
   'id',
@@ -285,18 +289,57 @@ const FIGURE_KEYS: MigrationsEventFigure['cle'][] = [
 const list = (value: unknown): Raw[] =>
   Array.isArray(value) ? value.filter((v): v is Raw => typeof v === 'object' && v !== null) : [];
 
+/** Identifiant d'une vidéo YouTube (adresses `watch?v=`, `youtu.be/`, `shorts/`, `embed/`). */
+export function youtubeIdOf(url: string): string | null {
+  const match = url.match(
+    /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?:[?&#/]|$)/,
+  );
+  return match ? match[1]! : null;
+}
+
+/**
+ * Photographie d'un événement. Sans crédit ni texte alternatif, elle n'est pas
+ * publiée. `illustration` : l'image montre le lieu, pas le fait — la mention est
+ * alors affichée avec le crédit.
+ */
+const eventPhoto = (value: unknown): MigrationsEventPhoto | null => {
+  const photo = (typeof value === 'object' && value !== null ? value : {}) as Raw;
+  const src = text(photo.src);
+  if (!/^\/migrations-media\/[\w./-]+$/.test(src) || !text(photo.credit) || !text(photo.alt)) {
+    return null;
+  }
+  return {
+    src,
+    credit: text(photo.credit),
+    alt: text(photo.alt),
+    legende: textOrNull(photo.legende),
+    illustration: photo.illustration === true || yes(photo.illustration),
+    source: textOrNull(photo.source),
+    sourceUrl: httpsOrNull(photo.source_url),
+  };
+};
+
 /**
  * Événements publiables. `placedKeys` = lieux réellement placés sur la carte :
  * une clé inconnue est ramenée à `null` (l'événement reste dans la chronologie,
  * sans repère), jamais à une position approximative.
  */
-export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): MigrationsEvent[] {
+export function toPublicEvents(
+  rows: Raw[],
+  placedKeys: string[] = [],
+  options: { drafts?: boolean } = {},
+): MigrationsEvent[] {
   const out: MigrationsEvent[] = [];
   const seen = new Set<string>();
+  const slugs = new Set<string>();
   for (const row of rows) {
     const id = text(row.id);
     if (!id || seen.has(id)) continue;
-    if (text(row.validation).toLowerCase() !== PUBLISHED) continue;
+    const validation = text(row.validation).toLowerCase();
+    // Un brouillon n'est rendu que si l'appelant le demande (prévisualisation en
+    // développement) ; tout autre statut est écarté.
+    const brouillon = validation === DRAFT;
+    if (validation !== PUBLISHED && !(brouillon && options.drafts)) continue;
 
     const titre = text(row.titre);
     const dateFait = text(row.date_fait);
@@ -316,17 +359,31 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
     if (!text(place.nom) || !NATURES.includes(nature) || !sources.length) continue;
 
     const key = text(place.cle);
-    const photo = (typeof row.photo === 'object' && row.photo !== null ? row.photo : {}) as Raw;
+    // Adresse de la fiche : colonne `slug`, sinon le titre ; un doublon reçoit l'identifiant.
+    let slug = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(text(row.slug)) ? text(row.slug) : slugify(titre);
+    if (!slug || slugs.has(slug)) slug = slugify(`${slug} ${id}`);
+    slugs.add(slug);
 
     seen.add(id);
     out.push({
       id,
+      slug,
+      brouillon,
       titre,
       type: textOrNull(row.type),
       resume: text(row.resume),
+      recitTexte: Array.isArray(row.recit_texte)
+        ? row.recit_texte.map(text).filter(Boolean)
+        : text(row.recit_texte)
+            .split(/\n{2,}/)
+            .map((paragraph) => paragraph.trim())
+            .filter(Boolean),
       dateFait,
       dateLibelle: textOrNull(row.date_libelle),
       dateMaj: text(row.date_maj) || dateFait,
+      datePublication: /^\d{4}-\d{2}-\d{2}$/.test(text(row.date_publication))
+        ? text(row.date_publication)
+        : null,
       attribution: textOrNull(row.attribution),
       lieu: { nom: text(place.nom), nature, cle: placedKeys.includes(key) ? key : null },
       chiffres: list(row.chiffres)
@@ -356,11 +413,24 @@ export function toPublicEvents(rows: Raw[], placedKeys: string[] = []): Migratio
         )
         .filter((r): r is MigrationsEventRevision => r !== null),
       sources,
-      // Une photo sans crédit ni texte alternatif n'est pas publiée.
-      photo:
-        text(photo.src) && text(photo.credit) && text(photo.alt)
-          ? { src: text(photo.src), credit: text(photo.credit), alt: text(photo.alt) }
-          : null,
+      photo: eventPhoto(row.photo),
+      photos: list(row.photos)
+        .map(eventPhoto)
+        .filter((p): p is MigrationsEventPhoto => p !== null),
+      videos: list(row.videos)
+        .map((v): MigrationsEventVideo | null => {
+          const url = httpsOrNull(v.url);
+          const youtubeId = url ? youtubeIdOf(url) : null;
+          return url && youtubeId && text(v.titre)
+            ? { titre: text(v.titre), youtubeId, url }
+            : null;
+        })
+        .filter((v): v is MigrationsEventVideo => v !== null),
+      // Articles du site : chemin interne seulement, jamais une adresse externe.
+      articles: list(row.articles)
+        .filter((a) => text(a.titre) && /^\/[\w/-]+$/.test(text(a.to)))
+        .map((a) => ({ titre: text(a.titre), to: text(a.to) })),
+      lies: Array.isArray(row.lies) ? row.lies.map(text).filter(Boolean) : [],
       recit: /^\/[\w/-]+$/.test(text(row.recit)) ? text(row.recit) : null,
       aLaUne: row.a_la_une === true,
     });
@@ -407,13 +477,16 @@ export function eventsFromCsv(rows: Raw[]): Raw[] {
     const photo = text(row.photo);
     return {
       id: row.id,
+      slug: row.slug,
       validation: row.validation,
       titre: row.titre,
       type: row.type,
       resume: row.resume,
+      recit_texte: row.recit_texte,
       date_fait: row.date_fait,
       date_libelle: row.date_libelle,
       date_maj: row.date_maj,
+      date_publication: row.date_publication,
       attribution: row.attribution_bilan,
       lieu: { nom: row.lieu_nom, nature: row.lieu_nature, cle: row.lieu_cle },
       chiffres,
@@ -430,8 +503,21 @@ export function eventsFromCsv(rows: Raw[]): Raw[] {
         date: cells[3] ?? null,
       })),
       photo: photo
-        ? { src: `/migrations/evenements/${photo}`, credit: row.photo_credit, alt: row.photo_alt }
+        ? {
+            src: `/migrations-media/evenements/${photo}`,
+            credit: row.photo_credit,
+            alt: row.photo_alt,
+            legende: row.photo_legende,
+            illustration: yes(row.photo_illustration),
+            source: row.photo_source,
+            source_url: row.photo_source_url,
+          }
         : null,
+      videos: lines(row.videos).map((cells) => ({ titre: cells[0], url: cells[1] })),
+      articles: lines(row.articles).map((cells) => ({ titre: cells[0], to: cells[1] })),
+      lies: text(row.evenements_lies)
+        .split(/[\s,|]+/)
+        .filter(Boolean),
       a_la_une: yes(row.a_la_une),
     };
   });

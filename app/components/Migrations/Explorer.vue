@@ -8,7 +8,11 @@ import {
   placesCoverage,
 } from '#shared/migrations';
 import mapJson from '~/assets/data/migrations/map.json';
-import { MIGRATIONS_MAP_VIEWS, type MigrationsMapView } from '~/config/migrations';
+import {
+  MIGRATIONS_MAP_VIEWS,
+  MIGRATIONS_PATHS,
+  type MigrationsMapView,
+} from '~/config/migrations';
 import type { MapPoint } from '~/components/Migrations/Map.vue';
 import type {
   MigrationsDataRow,
@@ -245,7 +249,16 @@ const eventPoints = computed<MapPoint[]>(() => {
     };
   });
 });
-const eventShown = computed(() => props.events.find((e) => e.id === shown.value) ?? null);
+const eventLink = useMigrationsEventLink();
+/** Événement présenté : celui qu'on a choisi ou survolé, sinon le plus récent. */
+const eventShown = computed(
+  () => props.events.find((e) => e.id === shown.value) ?? props.events[0] ?? null,
+);
+/** À côté de la fiche : quatre autres événements au plus, la suite est sur la chronologie. */
+const OTHER_EVENTS = 4;
+const otherEvents = computed(() =>
+  props.events.filter((e) => e.id !== eventShown.value?.id).slice(0, OTHER_EVENTS),
+);
 const naturesUsed = computed(() => [...new Set(props.events.map((e) => e.lieu.nature))]);
 
 /** Région du fond de carte qui porte le lieu sélectionné. */
@@ -432,7 +445,9 @@ const figure = computed(() => {
                 : `${eventPoints.length} événement(s) placé(s). La liste à côté de la carte donne les mêmes informations.`
             "
             :points="view === 'departs' ? departurePoints : eventPoints"
-            :selected="selected || null"
+            :selected="
+              selected || (view === 'evenements' ? (eventShown?.id ?? null) : null) || null
+            "
             :region="regionShown"
             @select="select"
             @hover="hovered = $event"
@@ -489,24 +504,34 @@ const figure = computed(() => {
             </template>
             <button
               type="button"
-              class="obs-accent ml-auto font-medium disabled:opacity-40"
+              class="obs-accent obs-touch ml-auto font-medium disabled:opacity-40"
               :disabled="!selected"
               @click="reset"
             >
               Réinitialiser
             </button>
           </div>
-          <p class="obs-t3 mt-2 text-xs leading-relaxed">
+          <div class="obs-t3 mt-2 text-xs leading-relaxed">
             <template v-if="view === 'route'">
-              Les courbes relient des pays, pas des lieux : elles ne figurent ni itinéraire, ni
-              volume, ni point de navigation. Fond de carte : Natural Earth.
+              Les courbes relient des pays : ni itinéraire, ni volume.
             </template>
-            <template v-else>
-              Chaque repère est posé au centre d’une localité, à des fins statistiques : il ne
-              désigne pas un point d’embarquement. Fond de carte : Natural Earth ; régions du
-              Sénégal. {{ snapshot.cartesOIM.attribution }}.
-            </template>
-          </p>
+            <template v-else
+              >Repère au centre de la localité, pas un point d’embarquement.</template
+            >
+            <details class="obs-map-credits">
+              <summary>Sources cartographiques</summary>
+              Fond de carte : Natural Earth<template v-if="view !== 'route'">
+                ; régions du Sénégal. {{ snapshot.cartesOIM.attribution }}</template
+              >.
+              <MigrationsNavLink
+                :path="MIGRATIONS_PATHS.resources"
+                hash="methode-lieux"
+                class="obs-link"
+              >
+                Comment les lieux sont situés
+              </MigrationsNavLink>
+            </details>
+          </div>
         </div>
 
         <!-- ── Panneau : fiche + alternative en liste ou tableau ── -->
@@ -626,7 +651,9 @@ const figure = computed(() => {
                     <p class="obs-t1 font-medium">Contenus vérifiés liés à ce lieu</p>
                     <ul class="mt-1 space-y-1">
                       <li v-for="event in eventsAt(placeShown)" :key="event.id">
-                        <a :href="`#evenement-${event.id}`" class="obs-link">{{ event.titre }}</a>
+                        <NuxtLink :to="eventLink(event.slug)" class="obs-link">
+                          {{ event.titre }}
+                        </NuxtLink>
                         · {{ formatDate(event.dateFait) }}
                       </li>
                       <li v-for="portrait in portraitsAt(placeShown)" :key="portrait.id">
@@ -791,81 +818,61 @@ const figure = computed(() => {
                     <dt class="obs-t2 text-xs">{{ figureItem.libelle.toLowerCase() }}</dt>
                   </div>
                 </dl>
-                <p class="mt-3 text-sm">
-                  <a :href="`#evenement-${eventShown.id}`" class="obs-link" @click="full = false">
-                    Lire dans la chronologie
-                  </a>
+                <p class="mt-4 text-sm">
+                  <NuxtLink :to="eventLink(eventShown.slug)" class="obs-link">
+                    Lire la fiche de l’événement <span aria-hidden="true">→</span>
+                  </NuxtLink>
                 </p>
               </div>
-              <ul class="obs-rule border-t" :class="{ 'mt-6': eventShown }" aria-label="Événements">
-                <li v-for="event in events" :key="event.id" class="obs-rule border-b">
+              <ul class="obs-rule mt-6 border-t" aria-label="Autres événements">
+                <li v-for="event in otherEvents" :key="event.id" class="obs-rule border-b">
                   <button
                     v-if="event.lieu.cle"
                     type="button"
                     class="obs-row"
-                    :class="{ 'is-on': selected === event.id }"
-                    :aria-pressed="selected === event.id"
+                    :aria-pressed="false"
                     @click="select(event.id)"
                   >
                     <span class="obs-t1 font-medium">{{ event.titre }}</span>
                     <span class="obs-t3 text-sm">
-                      {{ formatDate(event.dateFait) }} · {{ NATURE[event.lieu.nature].label }} :
-                      {{ event.lieu.nom }}
+                      {{ formatDate(event.dateFait) }} · {{ event.lieu.nom }}
                     </span>
                   </button>
-                  <a v-else :href="`#evenement-${event.id}`" class="obs-row" @click="full = false">
+                  <NuxtLink v-else :to="eventLink(event.slug)" class="obs-row">
                     <span class="obs-t1 font-medium">{{ event.titre }}</span>
                     <span class="obs-t3 text-sm">
-                      {{ formatDate(event.dateFait) }} · sans position publique fiable : non placé
-                      sur la carte
+                      {{ formatDate(event.dateFait) }} · {{ event.lieu.nom }} (non placé)
                     </span>
-                  </a>
+                  </NuxtLink>
                 </li>
               </ul>
+              <p class="mt-5 text-sm">
+                <MigrationsNavLink :path="MIGRATIONS_PATHS.events" class="obs-link">
+                  Voir toute la chronologie <span aria-hidden="true">→</span>
+                </MigrationsNavLink>
+              </p>
             </template>
-            <div v-else class="obs-detail">
-              <p class="obs-t1 text-lg font-semibold">Aucun événement n’est encore placé</p>
-              <p class="obs-t2 mt-2 text-[15px] leading-relaxed">
-                Un événement n’apparaît ici qu’après vérification par la rédaction, avec une date,
-                des sources publiques et un lieu dont la nature est précisée : lieu de départ, lieu
-                des dernières nouvelles, lieu de l’incident ou localité des personnes concernées.
-              </p>
-              <p class="mt-3 text-sm">
-                <a href="#actualites" class="obs-link" @click="full = false">
-                  Voir les actualités et la chronologie
-                </a>
-              </p>
-            </div>
+            <p v-else class="obs-detail obs-t2 text-[15px]">
+              Les premiers événements sont en cours de validation par la rédaction.
+            </p>
           </template>
         </div>
       </div>
 
       <template #method>
         <p v-if="view === 'departs'">
-          Chaque lieu reprend la carte 1 du bulletin de l’OIM pour la période. Les valeurs sont des
-          estimations de personnes à bord d’embarcations dont le départ a été signalé aux points
-          focaux ; la couverture du littoral est partielle. Aucune part nationale (nationalités,
-          hommes, femmes, enfants) n’est appliquée à un lieu.
-        </p>
-        <p v-if="view === 'departs'">
-          Un lieu est placé au centre de la localité que des référentiels géographiques ouverts
-          identifient sans ambiguïté. Quand la graphie du bulletin diffère ou qu’une seule source
-          atteste la localité, le repère est en pointillé : « position probable ». Une localité non
-          identifiée reste dans le classement, sans repère.
+          Lieux de la carte 1 du bulletin de l’OIM : estimations de personnes à bord d’embarcations
+          dont le départ a été signalé. Un repère en pointillé indique une position probable.
         </p>
         <p v-if="view === 'departs' && cumul">
-          Le cumul additionne des bulletins aux périodes disjointes, issus du même dispositif. Un
-          lieu cité sous deux graphies est réuni sous son nom normalisé.
+          Le cumul additionne des bulletins aux périodes disjointes.
         </p>
         <p v-if="view === 'route'">
-          Les pays sont ceux que la source cite comme pays d’embarquement. Aucun volume par pays et
-          aucun itinéraire ne sont publiés : les courbes sont un simple lien visuel entre un pays et
-          la destination.
+          Pays cités par la source comme pays d’embarquement. Le tracé des courbes est schématique.
         </p>
         <p v-if="view === 'evenements'">
-          Seuls les événements vérifiés par la rédaction sont placés, au centre d’une localité de
-          référence. La forme du repère dit ce que désigne le lieu ; un lieu de résidence n’est
-          jamais présenté comme un lieu de départ.
+          Chaque événement est placé au centre de la localité concernée ; la forme du repère indique
+          ce que désigne ce lieu.
         </p>
       </template>
     </MigrationsFigure>
@@ -873,6 +880,22 @@ const figure = computed(() => {
 </template>
 
 <style scoped>
+.obs-map-credits {
+  display: inline;
+}
+
+.obs-map-credits summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.obs-map-credits[open] {
+  display: block;
+  margin-top: 0.25rem;
+}
+
 /* Plein écran : la carte et son panneau occupent la fenêtre, au-dessus de l'en-tête. */
 .obs-explorer-shell.is-full {
   position: fixed;

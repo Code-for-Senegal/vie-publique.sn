@@ -75,40 +75,13 @@ useHead({
 
     <MigrationsPageBand title="Les visages du drame" crumb="Les visages du drame">
       <p>
-        Derrière les chiffres, des personnes. Des familles recherchent un proche parti vers les
-        Canaries et dont elles sont sans nouvelles. Ces portraits retracent leur histoire et les
-        dernières informations vérifiées.
+        Des familles recherchent un proche parti vers les Canaries. Ces portraits retracent leur
+        histoire et les dernières informations vérifiées.
       </p>
     </MigrationsPageBand>
 
     <div class="obs-wrap obs-directory">
-      <!-- Ce que cette rubrique est, et ce qu'elle n'est pas -->
-      <section aria-labelledby="rubrique-titre" class="obs-directory-intro">
-        <div class="min-w-0">
-          <h2 id="rubrique-titre" class="obs-block-title">Une rubrique, pas un bilan</h2>
-          <p class="obs-t2 mt-3 max-w-2xl text-[15px] leading-relaxed sm:text-base">
-            Chaque portrait est publié avec l’accord de la famille, après vérification de la
-            situation actuelle de la personne. Une disparition n’est pas un décès : la situation
-            vérifiée est toujours écrite.
-          </p>
-          <p class="obs-t2 mt-3 max-w-2xl text-[15px] leading-relaxed sm:text-base">
-            Cette galerie n’est pas une liste des personnes disparues : elle ne réunit que les
-            portraits publiés à ce jour, et ne s’ajoute à aucun décompte de l’Observatoire.
-          </p>
-        </div>
-
-        <!-- Présentation de l'initiative partenaire : affichée seulement après accord -->
-        <div v-if="attribution" class="min-w-0">
-          <h2 class="obs-block-title">L’initiative #PortésDisparus</h2>
-          <p class="obs-t2 mt-3 max-w-2xl text-[15px] leading-relaxed sm:text-base">
-            Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par le
-            journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus. L’Observatoire
-            n’en reprend que les portraits validés avec lui et avec les familles.
-          </p>
-        </div>
-      </section>
-
-      <section aria-labelledby="portraits-titre" class="mt-12">
+      <section aria-labelledby="portraits-titre">
         <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 id="portraits-titre" class="obs-t1 text-[24px] font-semibold tracking-tight">
             Les portraits
@@ -133,15 +106,21 @@ useHead({
             Les premiers portraits sont en cours de vérification.
           </p>
           <p class="obs-t2 mt-4 max-w-xl text-[15px] leading-relaxed">
-            Aucun portrait n’est mis en ligne automatiquement. Les premiers paraîtront ici dès que
-            la situation de chaque personne aura été vérifiée et que sa famille aura donné son
-            accord.
+            Chaque portrait paraît après vérification, avec l’accord de la famille.
           </p>
         </div>
       </section>
 
       <footer class="obs-rule obs-t2 mt-14 border-t pt-6 text-sm leading-relaxed">
         <p class="max-w-2xl">
+          Cette galerie ne réunit que les portraits publiés avec l’accord des familles. Elle n’est
+          pas une liste des personnes disparues et ne s’ajoute à aucun décompte.
+          <template v-if="attribution">
+            Elle s’appuie sur le travail de documentation mené depuis novembre 2023 par le
+            journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
+          </template>
+        </p>
+        <p class="mt-3 max-w-2xl">
           Vous êtes un proche d’une personne présentée ici, ou vous constatez une erreur ?
           <NuxtLink to="/contact" class="obs-link">Demander une correction ou un retrait</NuxtLink>.
           Un portrait peut être retiré à tout moment à la demande de la famille.
@@ -158,7 +137,7 @@ useHead({
 
 <style scoped>
 .obs-directory {
-  padding-block: 2.75rem 4rem;
+  padding-block: 2rem 4rem;
 }
 
 .obs-directory-demo {
@@ -169,21 +148,10 @@ useHead({
   text-align: center;
 }
 
-.obs-directory-intro {
-  display: grid;
-  gap: 2rem 4rem;
-}
-
-@media (min-width: 1024px) {
-  .obs-directory-intro {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 .obs-directory-empty {
   max-width: 44rem;
   margin-top: 1.5rem;
   padding: 2rem 0 0.5rem;
-  border-top: 2px solid var(--obs-ink);
+  border-top: 1px solid var(--obs-rule);
 }
 </style>

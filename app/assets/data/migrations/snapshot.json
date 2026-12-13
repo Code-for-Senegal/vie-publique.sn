@@ -1150,6 +1150,10 @@
     {
       "sigle": "SNLMI",
       "definition": "Stratégie nationale de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "Détection",
+      "definition": "Franchissement irrégulier de frontière enregistré par Frontex. Une même personne peut être comptée plusieurs fois."
     }
   ]
 }

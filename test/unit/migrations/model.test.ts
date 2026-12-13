@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import libraryJson from '../../../app/assets/data/migrations/bibliotheque.json';
+import draftsJson from '../../../app/assets/data/migrations/evenements-brouillons.json';
 import eventsJson from '../../../app/assets/data/migrations/evenements.json';
 import mapJson from '../../../app/assets/data/migrations/map.json';
 import portraitsIndexJson from '../../../app/assets/data/migrations/portraits-index.json';
@@ -591,6 +592,9 @@ describe('fichier de travail → lot à valider : rien n’est publiable', () =>
 describe('événements réels publiés', () => {
   const placed = Object.keys(mapJson.senegal.places);
   const published = toPublicEvents(eventsJson.evenements, placed);
+  // Fiches en attente de validation : relues en développement, jamais publiées.
+  const drafts = toPublicEvents(draftsJson.evenements, placed, { drafts: true });
+  const all = [...published, ...drafts];
 
   it('ont tous une date, un lieu qualifié et au moins une source de presse ou d’agence', () => {
     expect(published).toHaveLength(eventsJson.evenements.length);
@@ -604,18 +608,18 @@ describe('événements réels publiés', () => {
   });
 
   it('ne présentent jamais un lieu de résidence comme un lieu de départ', () => {
-    const fassBoye = published.find((e) => e.id === 'EVT-001')!;
+    const fassBoye = all.find((e) => e.id === 'EVT-001')!;
     expect(fassBoye.lieu.nature).toBe('residence');
-    expect(published.find((e) => e.id === 'EVT-006')!.lieu.nature).toBe('depart');
+    expect(all.find((e) => e.id === 'EVT-006')!.lieu.nature).toBe('depart');
   });
 
   it('gardent inconnu ce qui n’est pas publié, et provisoire ce qui n’est pas consolidé', () => {
-    const bargny = published.find((e) => e.id === 'EVT-006')!;
+    const bargny = all.find((e) => e.id === 'EVT-006')!;
     const figure = (cle: string) => bargny.chiffres.find((c) => c.cle === cle)!;
     expect(figure('deces')).toMatchObject({ valeur: null, statut: 'inconnu' });
     expect(figure('disparus').statut).toBe('provisoire');
     // Bilan évolutif de Lompoul : l'historique reste lisible.
-    expect(published.find((e) => e.id === 'EVT-004')!.revisions.length).toBeGreaterThan(1);
+    expect(all.find((e) => e.id === 'EVT-004')!.revisions.length).toBeGreaterThan(1);
   });
 
   it('sont reproduits à l’identique par l’import du fichier CSV', () => {
@@ -625,17 +629,34 @@ describe('événements réels publiés', () => {
     );
     const rows = eventsFromCsv(parseCsv(csv));
     expect(toPublicEvents(rows, placed)).toEqual(published);
+    expect(toPublicEvents(rows, placed, { drafts: true })).toEqual(all);
   });
 
-  it('ignorent un événement du CSV qui n’est pas marqué « publie »', () => {
+  it('ne publient jamais un brouillon : il n’existe que pour la relecture', () => {
     const csv = readFileSync(
       resolve(process.cwd(), 'scripts/migrations/source/evenements.csv'),
       'utf8',
     );
-    const rows = eventsFromCsv(parseCsv(csv)).map((row, i) =>
+    const rows = eventsFromCsv(parseCsv(csv));
+    const validated = rows.map((row) => ({ ...row, validation: 'publie' }));
+    expect(toPublicEvents(validated, placed)).toHaveLength(rows.length);
+    const oneDraft = validated.map((row, i) =>
       i === 0 ? { ...row, validation: 'brouillon' } : row,
     );
-    expect(toPublicEvents(rows, placed)).toHaveLength(published.length - 1);
+    expect(toPublicEvents(oneDraft, placed)).toHaveLength(rows.length - 1);
+    // Relecture : le brouillon revient, marqué comme tel.
+    const preview = toPublicEvents(oneDraft, placed, { drafts: true });
+    expect(preview.filter((e) => e.brouillon)).toHaveLength(1);
+    for (const event of drafts) expect(event.brouillon).toBe(true);
+    for (const event of published) expect(event.brouillon).toBe(false);
+  });
+
+  it('donnent à chaque fiche une adresse stable et unique', () => {
+    const slugs = all.map((e) => e.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(slugs).toContain('naufrage-lompoul-novembre-2026');
+    expect(slugs).toContain('pirogue-bargny-novembre-2026');
   });
 });
 
@@ -848,11 +869,11 @@ describe('architecture des pages : chaque route ne charge que ses données', () 
     for (const id of ids.slice(7)) expect(resources).toContain(`id="${id}"`);
   });
 
-  it('offre une ancre stable à chacune des dix questions de méthode', () => {
+  it('offre une ancre stable à chacune des questions de méthode', () => {
     const config = read('app/config/migrations.ts');
     const resources = read('app/pages/migrations/ressources.vue');
     const methods = [...config.matchAll(/\{ id: '([a-z-]+)', question:/g)].map((m) => m[1]);
-    expect(methods).toHaveLength(10);
+    expect(methods).toHaveLength(11);
     for (const id of methods) expect(resources).toContain(`id="methode-${id}"`);
     // Chaque graphique du tableau de bord renvoie vers une question existante.
     const dashboard = read('app/pages/migrations/index.vue');

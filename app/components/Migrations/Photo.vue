@@ -32,11 +32,17 @@ const isCms = computed(() => !!props.photo && !/^(\/|https?:|data:)/.test(props.
 const src = computed(() =>
   props.photo ? (isCms.value ? useCmsImage(props.photo.src, 75) : props.photo.src) : '',
 );
-const srcset = computed(() =>
-  props.photo && isCms.value
-    ? WIDTHS.map((w) => `${useCmsImage(props.photo!.src, 75)}&width=${w} ${w}w`).join(', ')
-    : undefined,
-);
+/** Photos locales de la section : une variante de 900 px accompagne chaque fichier (`<nom>-900.jpg`). */
+const LOCAL = /^\/migrations-media\/photos\/(.+)\.jpg$/;
+const srcset = computed(() => {
+  if (!props.photo) return undefined;
+  if (isCms.value)
+    return WIDTHS.map((w) => `${useCmsImage(props.photo!.src, 75)}&width=${w} ${w}w`).join(', ');
+  const width = 'width' in props.photo ? props.photo.width : null;
+  return LOCAL.test(props.photo.src) && width
+    ? `${props.photo.src.replace(/\.jpg$/, '-900.jpg')} 900w, ${props.photo.src} ${width}w`
+    : undefined;
+});
 const full = computed(() => (props.photo && 'legende' in props.photo ? props.photo : null));
 const showPlaceholder = import.meta.dev && !!props.placeholder;
 </script>
@@ -56,7 +62,7 @@ const showPlaceholder = import.meta.dev && !!props.placeholder;
       />
     </div>
     <figcaption v-if="!bare" class="obs-t3 mt-2 text-xs leading-relaxed">
-      <span v-if="full?.legende" class="obs-t2">{{ full.legende }} </span>
+      <span v-if="full?.legende" class="obs-t2 mr-1">{{ full.legende }}</span>
       <span>Photo : {{ photo.credit }}</span>
       <template v-if="full?.source">
         ·

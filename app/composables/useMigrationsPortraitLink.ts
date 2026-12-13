@@ -17,3 +17,12 @@ export function useMigrationsPortraitLink() {
     query: demo ? { demo: '1' } : undefined,
   });
 }
+
+/** Adresse de la fiche d'un événement (`/migrations/evenements/<slug>`), mêmes règles. */
+export const useMigrationsEventLink = () => {
+  const demo = useMigrationsDemo();
+  return (slug: string) => ({
+    path: `/migrations/evenements/${slug}`,
+    query: demo ? { demo: '1' } : undefined,
+  });
+};

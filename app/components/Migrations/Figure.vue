@@ -5,15 +5,18 @@ import { MIGRATIONS_PATHS, type MigrationsMethodId } from '~/config/migrations';
 import type { MigrationsDataRow } from '~~/types/migrations';
 
 /**
- * Cadre commun d'une figure : titre, graphique (slot), puis UNE ligne de pied —
- * « Organisme · période | Source | Méthode | Données | CSV | PNG | Partager ».
+ * Cadre commun d'une figure : titre, graphique (slot), puis UNE ligne de pied.
  *
- * Le détail (pages, définitions, sources multiples, limites, statut de
- * vérification) est dépliable : rien de répété sous chaque graphique, mais le
- * document d'origine reste à deux actions au plus (« Source » l'ouvre directement
- * quand la figure n'a qu'une source, sinon « Source » déplie la liste).
- * « Méthode » garde sur place les précautions propres au graphique, puis renvoie
- * à la question correspondante de la page Ressources (`method`).
+ *   Source : Frontex · janv. 2024 – oct. 2026          Méthode  Données  CSV  PNG  Partager
+ *
+ * Sur téléphone, le pied tient sur une ligne : la source à gauche, « Partager » et
+ * un bouton « ⋯ » à droite. Ce bouton ouvre le menu des autres actions (source
+ * d'origine, méthodologie, tableau des données, CSV, PNG) — les mêmes qu'à l'écran
+ * large, où elles restent visibles. Aucune fonction n'est retirée.
+ *
+ * Le détail (pages, définitions, sources multiples, statut de vérification) est
+ * dépliable. « Méthode » garde sur place les précisions propres au graphique, puis
+ * renvoie à la question correspondante de la page Ressources (`method`).
  * Aucune valeur ne dépend du survol.
  */
 interface Props {
@@ -81,9 +84,27 @@ const statuts = computed(() => [...new Set(props.rows.map((r) => r.statut))]);
 const formatValue = (row: MigrationsDataRow) =>
   row.valeur === null ? '—' : `${formatNumber(row.valeur)}${row.unite ? ` ${row.unite}` : ''}`;
 
+// Menu « ⋯ » du téléphone : se ferme au choix d'une action, à Échap, au clic ailleurs.
+const menuOpen = ref(false);
+
 // Un seul panneau ouvert à la fois : le pied reste court.
 const panel = ref<'methode' | 'donnees' | null>(null);
-const toggle = (name: 'methode' | 'donnees') => (panel.value = panel.value === name ? null : name);
+const toggle = (name: 'methode' | 'donnees') => {
+  panel.value = panel.value === name ? null : name;
+  menuOpen.value = false;
+};
+
+const tools = ref<HTMLElement | null>(null);
+const moreButton = ref<HTMLButtonElement | null>(null);
+const closeMenu = (restoreFocus = false) => {
+  menuOpen.value = false;
+  if (restoreFocus) moreButton.value?.focus();
+};
+const onDocumentClick = (event: MouseEvent) => {
+  if (menuOpen.value && !tools.value?.contains(event.target as Node)) menuOpen.value = false;
+};
+onMounted(() => document.addEventListener('click', onDocumentClick));
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
 // Le tableau des données n'est construit qu'à sa première ouverture : des centaines
 // de lignes masquées alourdiraient inutilement la page (HTML et nombre d'éléments).
 const tableBuilt = ref(false);
@@ -151,6 +172,7 @@ const freezeSvgStyles = (node: HTMLElement) => {
 };
 
 const exportPng = async () => {
+  menuOpen.value = false;
   if (!root.value || exporting.value) return;
   exporting.value = true;
   exportError.value = false;
@@ -199,63 +221,111 @@ const exportPng = async () => {
 
     <slot />
 
-    <!-- Ligne de pied -->
-    <div class="obs-rule obs-figure-foot mt-5 border-t pt-2.5 text-[13px]">
-      <p class="obs-t3 flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span class="obs-t2 mr-1.5">
+    <!-- Ligne de pied : source et période à gauche, actions à droite -->
+    <div class="obs-rule obs-figure-foot mt-5 border-t pt-2 text-[13px]">
+      <div class="flex flex-wrap items-center justify-between gap-x-4">
+        <p class="obs-t2 min-w-0 py-1 leading-snug">
           <template v-if="organismes.length">
-            <span class="font-medium">{{ organismes.join(' · ') }}</span>
-            <span aria-hidden="true"> · </span>
+            <span class="obs-t3">{{ organismes.length > 1 ? 'Sources' : 'Source' }} : </span>
+            <a
+              v-if="citations.length === 1"
+              :href="citations[0]!.url"
+              target="_blank"
+              rel="noopener"
+              class="obs-figure-source font-medium"
+            >
+              {{ organismes.join(' · ')
+              }}<span class="sr-only"> — {{ citations[0]!.publication }} (nouvel onglet)</span>
+            </a>
+            <span v-else class="font-medium">{{ organismes.join(' · ') }}</span>
+            <span class="obs-t3" aria-hidden="true"> · </span>
           </template>
-          {{ periode }}
-        </span>
-        <span class="obs-figure-actions flex flex-wrap items-center">
-          <a
-            v-if="citations.length === 1"
-            :href="citations[0]!.url"
-            target="_blank"
-            rel="noopener"
-            class="obs-figure-action"
+          <span class="obs-t3">{{ periode }}</span>
+        </p>
+
+        <div ref="tools" class="obs-figure-actions" @keydown.esc="closeMenu(true)">
+          <ul
+            :id="`${id}-actions`"
+            class="obs-figure-menu"
+            :class="{ 'is-open': menuOpen }"
+            aria-label="Actions de la figure"
           >
-            Source<span class="sr-only"> : {{ citations[0]!.publication }} (nouvel onglet)</span>
-          </a>
+            <li v-for="c in citations" :key="c.id" class="sm:hidden">
+              <a
+                :href="c.url"
+                target="_blank"
+                rel="noopener"
+                class="obs-figure-action"
+                @click="closeMenu()"
+              >
+                Consulter la source originale<template v-if="citations.length > 1">
+                  · {{ c.periode ?? c.publication }}</template
+                >
+              </a>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="obs-figure-action"
+                :aria-expanded="panel === 'methode'"
+                :aria-controls="`${id}-methode`"
+                @click="toggle('methode')"
+              >
+                <span class="sm:hidden">Comprendre la méthodologie</span>
+                <span class="hidden sm:inline">Méthode</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="obs-figure-action"
+                :aria-expanded="panel === 'donnees'"
+                :aria-controls="`${id}-donnees`"
+                @click="toggle('donnees')"
+              >
+                <span class="sm:hidden">Voir le tableau des données</span>
+                <span class="hidden sm:inline">Données</span>
+              </button>
+            </li>
+            <li>
+              <a
+                :href="csvHref"
+                :download="`${csvName}.csv`"
+                class="obs-figure-action"
+                @click="closeMenu()"
+              >
+                <span class="sm:hidden">Télécharger en CSV</span>
+                <span class="hidden sm:inline" aria-hidden="true">CSV</span>
+                <span class="sr-only"> : données de « {{ title }} »</span>
+              </a>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="obs-figure-action"
+                :disabled="exporting"
+                @click="exportPng"
+              >
+                <span class="sm:hidden">Télécharger en PNG</span>
+                <span class="hidden sm:inline" aria-hidden="true">PNG</span>
+                <span class="sr-only"> : « {{ title }} » en image</span>
+              </button>
+            </li>
+          </ul>
+          <MigrationsShareButton :hash="id" :query="shareQuery" class="obs-figure-share" />
           <button
-            v-else
+            ref="moreButton"
             type="button"
-            class="obs-figure-action"
-            :aria-expanded="panel === 'methode'"
-            :aria-controls="`${id}-methode`"
-            @click="panel = 'methode'"
+            class="obs-figure-more"
+            :aria-expanded="menuOpen"
+            :aria-controls="`${id}-actions`"
+            aria-label="Autres actions : source, méthodologie, données, exports"
+            @click="menuOpen = !menuOpen"
           >
-            Sources
+            <UIcon name="i-heroicons-ellipsis-horizontal-20-solid" class="h-5 w-5" />
           </button>
-          <button
-            type="button"
-            class="obs-figure-action"
-            :aria-expanded="panel === 'methode'"
-            :aria-controls="`${id}-methode`"
-            @click="toggle('methode')"
-          >
-            Méthode
-          </button>
-          <button
-            type="button"
-            class="obs-figure-action"
-            :aria-expanded="panel === 'donnees'"
-            :aria-controls="`${id}-donnees`"
-            @click="toggle('donnees')"
-          >
-            Données
-          </button>
-          <a :href="csvHref" :download="`${csvName}.csv`" class="obs-figure-action">
-            CSV<span class="sr-only"> : télécharger les données de « {{ title }} »</span>
-          </a>
-          <button type="button" class="obs-figure-action" :disabled="exporting" @click="exportPng">
-            PNG<span class="sr-only"> : exporter « {{ title }} » en image</span>
-          </button>
-          <MigrationsShareButton :hash="id" :query="shareQuery" class="obs-figure-action" />
-        </span>
-      </p>
+        </div>
+      </div>
       <p v-if="exportError" class="obs-t2 mt-1" role="status">
         L’export en image n’a pas abouti sur ce navigateur. Les données restent disponibles en CSV.
       </p>
@@ -355,33 +425,128 @@ const exportPng = async () => {
 </template>
 
 <style scoped>
-.obs-figure-action {
+.obs-figure-source {
+  color: var(--obs-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--obs-rule);
+  text-underline-offset: 3px;
+}
+
+.obs-figure-source:hover {
+  text-decoration-color: currentColor;
+}
+
+.obs-figure-actions {
+  position: relative;
+  display: flex;
+  margin-left: auto;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.obs-figure-action,
+.obs-figure-share {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.55rem;
-  border-left: 1px solid var(--obs-rule);
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
   color: var(--obs-accent);
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
-/* Écran tactile : chaque action offre une cible de 44 px de haut. */
-@media (pointer: coarse) {
-  .obs-figure-action {
-    min-height: 2.75rem;
-    padding-inline: 0.7rem;
-  }
-}
-
-.obs-figure-action:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.obs-figure-action:hover,
+.obs-figure-share:hover,
+.obs-figure-more:hover {
+  background: var(--obs-surface-2);
 }
 
 .obs-figure-action[aria-expanded='true'] {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  background: var(--obs-surface-2);
+  color: var(--obs-ink);
+}
+
+.obs-figure-more {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-right: -0.5rem;
+  border-radius: 999px;
+  color: var(--obs-accent);
+}
+
+/* Téléphone : les actions secondaires sont un menu, ouvert par « ⋯ ». */
+.obs-figure-menu {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + 0.25rem);
+  display: none;
+  min-width: 16rem;
+  padding: 0.35rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 8px;
+  background: var(--obs-surface);
+  box-shadow: 0 10px 28px rgb(7 29 43 / 0.18);
+}
+
+.obs-figure-menu.is-open {
+  display: block;
+}
+
+.obs-figure-menu .obs-figure-action {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.obs-figure-share {
+  min-height: 2.75rem;
+}
+
+/* Écran large : les mêmes actions, en ligne. */
+@media (min-width: 640px) {
+  .obs-figure-menu,
+  .obs-figure-menu.is-open {
+    position: static;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .obs-figure-menu .obs-figure-action {
+    display: inline-flex;
+    width: auto;
+    min-height: 0;
+    padding: 0.3rem 0.5rem;
+    font-size: inherit;
+  }
+
+  .obs-figure-share {
+    min-height: 0;
+  }
+
+  .obs-figure-more {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) and (pointer: coarse) {
+  .obs-figure-menu .obs-figure-action,
+  .obs-figure-share {
+    min-height: 2.75rem;
+  }
 }
 
 .obs-figure-panel {

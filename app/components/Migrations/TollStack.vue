@@ -52,6 +52,7 @@ const pct = (value: number) => `${(value / props.max) * 85}%`;
             {{ formatNumber(period.total.value) }}
           </span>
         </div>
+        <!-- Les deux parties, en chiffres : le total est déjà au bout de la barre. -->
         <p class="obs-t2 obs-num mt-1.5 text-sm">
           <template v-if="period.atlantic">
             Route atlantique :
@@ -60,7 +61,6 @@ const pct = (value: number) => `${(value / props.max) * 85}%`;
           <template v-if="period.others !== null">
             · autres routes : {{ formatNumber(period.others) }}
           </template>
-          <template v-if="period.total"> · total : {{ formatNumber(period.total.value) }}</template>
         </p>
       </li>
     </ul>

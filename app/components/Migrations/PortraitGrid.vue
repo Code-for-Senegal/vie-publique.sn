@@ -26,30 +26,29 @@ const situation = (p: MigrationsPortraitCard) =>
   p.statut === 'disparu'
     ? `Sans nouvelles depuis ${p.dernieresNouvelles}`
     : `${PORTRAIT_STATUS[p.statut]} · dernières nouvelles : ${p.dernieresNouvelles}`;
+/** « 23 ans · Thiaroye » : seulement ce qui est connu. */
+const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boolean).join(' · ');
 </script>
 
 <template>
   <div>
     <!-- Portraits avec photographie : un même cadre pour tous -->
-    <ul
-      v-if="withPhoto.length"
-      class="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4"
-    >
+    <ul v-if="withPhoto.length" class="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
       <li v-for="portrait in withPhoto" :key="portrait.id">
         <NuxtLink :to="portraitLink(portrait.slug)" class="group block">
           <MigrationsPhoto
             :photo="{ ...portrait.photo!, alt: `Portrait de ${portrait.nomPublic}` }"
             ratio="4/5"
-            sizes="(min-width: 1024px) 16rem, (min-width: 640px) 30vw, 46vw"
+            sizes="(min-width: 1024px) 16rem, 46vw"
             bare
           />
           <span class="obs-serif obs-t1 mt-3 block text-lg leading-snug group-hover:underline">
             {{ portrait.nomPublic }}
           </span>
-          <span class="obs-t2 mt-0.5 block text-sm">{{ situation(portrait) }}</span>
-          <span v-if="portrait.localite" class="obs-t3 block text-sm">
-            {{ portrait.localite }}
+          <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
+            {{ identity(portrait) }}
           </span>
+          <span class="obs-t3 block text-sm">{{ situation(portrait) }}</span>
         </NuxtLink>
       </li>
     </ul>
@@ -57,22 +56,18 @@ const situation = (p: MigrationsPortraitCard) =>
     <!-- Portraits sans photographie : cartes de texte, sans image de remplacement -->
     <ul
       v-if="withoutPhoto.length"
-      class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3"
+      class="grid grid-cols-2 gap-x-4 sm:gap-x-6 lg:grid-cols-4"
       :class="{ 'mt-10': withPhoto.length }"
     >
       <li v-for="portrait in withoutPhoto" :key="portrait.id">
         <NuxtLink :to="portraitLink(portrait.slug)" class="obs-portrait-text group">
           <span class="obs-serif obs-t1 block text-lg leading-snug group-hover:underline">
-            {{ portrait.nomPublic
-            }}<template v-if="portrait.age">
-              <span class="obs-t3 font-sans text-sm">, {{ portrait.age }}</span></template
-            >
+            {{ portrait.nomPublic }}
           </span>
-          <span class="obs-t2 mt-1 block text-sm">{{ situation(portrait) }}</span>
-          <span v-if="portrait.localite" class="obs-t3 block text-sm">
-            {{ portrait.localite }}
+          <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
+            {{ identity(portrait) }}
           </span>
-          <span class="obs-accent mt-2 block text-sm font-medium">Lire le portrait</span>
+          <span class="obs-t3 block text-sm">{{ situation(portrait) }}</span>
         </NuxtLink>
       </li>
     </ul>

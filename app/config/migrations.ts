@@ -14,12 +14,15 @@ export interface MigrationsSectionDef {
   id: string;
   numero: string;
   label: string;
+  /** Intitulé court, pour la barre du téléphone (jamais tronqué à 320 px). */
+  short?: string;
 }
 
 export const MIGRATIONS_PATHS = {
   dashboard: '/migrations',
   resources: '/migrations/ressources',
   faces: '/migrations/visages',
+  events: '/migrations/evenements',
 } as const;
 
 /**
@@ -45,20 +48,20 @@ export const MIGRATIONS_SHARE_IMAGE = {
 /** Sommaire du tableau de bord. */
 export const MIGRATIONS_SECTIONS: MigrationsSectionDef[] = [
   { id: 'vue-ensemble', numero: '01', label: 'Vue d’ensemble' },
-  { id: 'arrivees', numero: '02', label: 'Arrivées aux Canaries' },
+  { id: 'arrivees', numero: '02', label: 'Arrivées aux Canaries', short: 'Arrivées' },
   { id: 'bilan-humain', numero: '03', label: 'Bilan humain' },
-  { id: 'profils', numero: '04', label: 'Qui part du Sénégal ?' },
-  { id: 'carte', numero: '05', label: 'Explorer les territoires' },
-  { id: 'actualites', numero: '06', label: 'Actualités et chronologie' },
-  { id: 'visages', numero: '07', label: 'Les visages du drame' },
+  { id: 'profils', numero: '04', label: 'Qui part du Sénégal ?', short: 'Profils' },
+  { id: 'carte', numero: '05', label: 'Explorer les territoires', short: 'Carte' },
+  { id: 'actualites', numero: '06', label: 'Actualités et chronologie', short: 'Actualités' },
+  { id: 'visages', numero: '07', label: 'Les visages du drame', short: 'Portraits' },
 ];
 
 /** Sommaire de la page « Sources et méthodologie ». */
 export const MIGRATIONS_RESOURCE_SECTIONS: MigrationsSectionDef[] = [
-  { id: 'documents', numero: '01', label: 'Bibliothèque documentaire' },
-  { id: 'sources', numero: '02', label: 'Catalogue des sources' },
+  { id: 'documents', numero: '01', label: 'Bibliothèque documentaire', short: 'Documents' },
+  { id: 'sources', numero: '02', label: 'Catalogue des sources', short: 'Sources' },
   { id: 'methodologie', numero: '03', label: 'Méthodologie' },
-  { id: 'glossaire', numero: '04', label: 'Glossaire et sigles' },
+  { id: 'glossaire', numero: '04', label: 'Glossaire et sigles', short: 'Glossaire' },
 ];
 
 /** Menu « Explorer » : sections statistiques et cartographiques du tableau de bord. */
@@ -66,7 +69,7 @@ export const MIGRATIONS_EXPLORE: { id: string; label: string; hint: string }[] =
   {
     id: 'arrivees',
     label: 'Arrivées aux Canaries',
-    hint: 'Années complètes, cumul à date, focus Sénégal',
+    hint: 'Évolution annuelle, Sénégalais sur la route',
   },
   { id: 'bilan-humain', label: 'Bilan humain', hint: 'Décès et disparitions documentés' },
   {
@@ -98,16 +101,17 @@ export const MIGRATIONS_LEGACY_ANCHORS: Record<string, string> = {
  * Ressources (`#methode-<id>`), vers laquelle un graphique peut renvoyer.
  */
 export const MIGRATIONS_METHODS = [
-  { id: 'collecte', question: 'Comment les données sont-elles collectées ?' },
-  { id: 'verification', question: 'Comment sont-elles vérifiées ?' },
-  { id: 'arrivees-departs', question: 'Quelle différence entre arrivée, départ et interception ?' },
-  { id: 'nationalite', question: 'Quelle différence entre nationalité et pays de départ ?' },
-  { id: 'bilan-humain', question: 'Comment sont comptabilisés les décès et disparitions ?' },
-  { id: 'ecarts', question: 'Pourquoi les chiffres diffèrent-ils selon les organismes ?' },
-  { id: 'evolutions', question: 'Comment sont calculées les évolutions ?' },
-  { id: 'donnees-manquantes', question: 'Comment sont traitées les données manquantes ?' },
-  { id: 'lieux', question: 'Comment sont géolocalisés les lieux de départ ?' },
-  { id: 'actualisation', question: 'À quelle fréquence les données sont-elles actualisées ?' },
+  { id: 'collecte', question: 'D’où viennent les données ?' },
+  { id: 'arrivees-departs', question: 'Comment sont comptabilisés les arrivées et les départs ?' },
+  { id: 'detection', question: 'Qu’est-ce qu’une détection Frontex ?' },
+  { id: 'ecarts', question: 'Pourquoi les chiffres du CILMI et de Frontex diffèrent-ils ?' },
+  { id: 'nationalite', question: 'Nationalité ou pays de départ : quelle différence ?' },
+  { id: 'bilan-humain', question: 'Comment sont recensées les personnes mortes ou disparues ?' },
+  { id: 'lieux', question: 'Comment sont localisés les départs ?' },
+  { id: 'evolutions', question: 'Comment comparer deux périodes ?' },
+  { id: 'donnees-manquantes', question: 'Que signifie une donnée absente ?' },
+  { id: 'verification', question: 'Comment sont vérifiées les informations publiées ?' },
+  { id: 'actualisation', question: 'Quand les données sont-elles mises à jour ?' },
 ] as const;
 export type MigrationsMethodId = (typeof MIGRATIONS_METHODS)[number]['id'];
 

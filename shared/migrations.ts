@@ -131,6 +131,45 @@ export function rangeToSentence(range: string): string {
   return to ? `du ${from!.trim()} au ${to.trim()}` : expandMonths(range);
 }
 
+const MONTH_ABBR: Record<string, string> = {
+  janvier: 'janv.',
+  février: 'févr.',
+  mars: 'mars',
+  avril: 'avr.',
+  mai: 'mai',
+  juin: 'juin',
+  juillet: 'juil.',
+  août: 'août',
+  septembre: 'sept.',
+  octobre: 'oct.',
+  novembre: 'nov.',
+  décembre: 'déc.',
+};
+
+/**
+ * Période en bref, pour un chiffre clé : « du 1er janvier au 30 novembre 2026 » →
+ * « Janv. – nov. 2026 ». Si la période ne finit pas un dernier jour de mois, les
+ * jours sont gardés (« 1er janv. – 15 déc. 2025 ») : la borne exacte compte.
+ */
+export function shortPeriodLabel(sentence: string): string {
+  const m = sentence.match(/^du 1er (\S+) au (\d+) (\S+) (20\d{2})$/);
+  if (!m) return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  const [, from, day, to, year] = m as unknown as [string, string, string, string, string];
+  const monthIndex = MONTH_NAMES.indexOf(to);
+  const lastDay = new Date(Date.UTC(Number(year), monthIndex + 1, 0)).getUTCDate();
+  const a = MONTH_ABBR[from] ?? from;
+  const b = MONTH_ABBR[to] ?? to;
+  return monthIndex >= 0 && Number(day) === lastDay
+    ? `${a.charAt(0).toUpperCase()}${a.slice(1)} – ${b} ${year}`
+    : `1er ${a} – ${day} ${b} ${year}`;
+}
+
+/** « du 1er janvier au 30 novembre » → « janvier – novembre » (mois entiers seulement). */
+export function monthSpanLabel(range: string): string {
+  const m = range.match(/^du 1er (\S+) au \d+ (\S+)$/);
+  return m ? `${m[1]} – ${m[2]}` : range;
+}
+
 /** Libellé long d'une période : « 1er janv.–15 déc. 2024 » → « du 1er janvier au 15 décembre 2024 ». */
 export function periodToSentence(periode: string): string {
   const split = splitRange(periode);

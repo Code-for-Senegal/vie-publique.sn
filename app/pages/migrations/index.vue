@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { formatNumber } from '#shared/format';
-import { expandMonths, frontexRows, observationToRow } from '#shared/migrations';
+import {
+  changePct,
+  expandMonths,
+  frontexRows,
+  monthSpanLabel,
+  observationToRow,
+  shortPeriodLabel,
+} from '#shared/migrations';
 import {
   MIGRATIONS_LEGACY_ANCHORS,
   MIGRATIONS_MAP_VIEWS,
@@ -36,6 +43,9 @@ const { arrivals, toll, departures, sexAge, operations, embarkation, frontex } =
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const signedPct = (pct: number) => `${pct < 0 ? '−' : '+'}${Math.abs(Math.round(pct))} %`;
+/** Une décimale, pour les évolutions citées comme chiffre clé. */
+const signedPct1 = (pct: number) =>
+  `${pct < 0 ? '−' : '+'}${Math.abs(pct).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 const absPct = (pct: number) => `${Math.abs(Math.round(pct))} %`;
 const rowsOf = (...values: (MigrationsValue | null | undefined)[]): MigrationsDataRow[] =>
   values.filter((v): v is MigrationsValue => Boolean(v)).map((v) => observationToRow(v.obs));
@@ -60,19 +70,16 @@ const consolidation = formatDate(`${model.dateConsolidation}T00:00:00Z`);
 // ─── Contenus éditoriaux : événements et portraits ───────────────────────────
 
 // Validés (fichiers versionnés) ou, en développement avec `?demo=1`, fictifs.
-// Portraits : une sélection de huit au plus — l'annuaire a sa propre page.
-const { events, portraits, demo } = await useMigrationsEditorial();
+// Portraits : une sélection de quatre — l'annuaire a sa propre page. Événements :
+// les fiches validées ; sur le serveur de développement, les brouillons en plus.
+const { events, drafts, portraits, demo } = await useMigrationsEditorial();
 
 /** Photographies éditoriales validées, par emplacement (`null` = rien n'est rendu). */
 const photos = photosJson.emplacements as Record<string, MigrationsPhoto | null>;
-/** Repère de mise en page d'une photo attendue : démonstration seulement. */
-const slot = (text: string) => (demo ? text : '');
 
 // ─── 01 · Ouverture ──────────────────────────────────────────────────────────
 
 const latestToll = toll.filter((t) => !t.partial && t.atlantic).at(-1) ?? null;
-const partialPersons = arrivals.partial?.persons.at(-1) ?? null;
-const partialPersonsPrev = arrivals.partial?.persons.at(-2) ?? null;
 const lastDeparture = departures.at(-1) ?? null;
 
 // Chiffres clés : période au choix (paramètre d'URL `chiffres`). Par défaut, la plus
@@ -84,8 +91,21 @@ const headlineKey = ref(
 );
 const headline = computed(() => headlines.find((h) => h.key === headlineKey.value) ?? headlines[0]);
 
+/** Période d'un chiffre clé, en bref (« Janv. – nov. 2026 », « Année 2025 »). */
+const headlinePeriod = (periode: string, year: number) =>
+  periode === 'année complète' ? `Année ${year}` : shortPeriodLabel(periode);
+/** Base de comparaison de l'évolution (« Par rapport à janvier – novembre 2025 »). */
+const headlineBasis = computed(() => {
+  const h = headline.value;
+  if (!h?.change) return '';
+  return h.provisional && arrivals.partial
+    ? `Par rapport à ${monthSpanLabel(arrivals.partial.rangeLabel)} ${h.year - 1}`
+    : `Par rapport à ${h.year - 1}`;
+});
+
 // Carte de l'ouverture : le survol nomme le pays, le clic ouvre la carte détaillée.
 const heroHover = ref<string | null>(null);
+const heroNote = ref(false);
 const heroPlaceLabel = computed(() => {
   if (!heroHover.value) return null;
   if (heroHover.value === 'canaries') return 'Îles Canaries · destination';
@@ -103,31 +123,64 @@ const heroPlaceLabel = computed(() => {
 
 const arrivalsTitle =
   arrivals.latest && arrivals.previous && arrivals.changePct !== null
-    ? `En ${arrivals.latest.year}, les arrivées ont ${arrivals.changePct < 0 ? 'reculé' : 'augmenté'} de ${absPct(arrivals.changePct)} par rapport à ${arrivals.previous.year}`
+    ? `En ${arrivals.latest.year}, les arrivées aux Canaries ont ${arrivals.changePct < 0 ? 'diminué' : 'augmenté'} de ${absPct(arrivals.changePct)} par rapport à ${arrivals.previous.year}`
     : 'Arrivées par la mer aux îles Canaries';
 
-const partialTitle =
-  arrivals.partial && partialPersons && partialPersonsPrev && arrivals.partial.changePct !== null
-    ? `${cap(arrivals.partial.rangeLabel)} ${partialPersons.year} : ${absPct(arrivals.partial.changePct)} d’arrivées ${arrivals.partial.changePct > 0 ? 'de plus' : 'de moins'} qu’à la même période de ${partialPersonsPrev.year}`
-    : '';
+/** Cumul à date égale : une série (personnes ou embarcations), ses deux années, son évolution. */
+const partialSeries = (values: { year: number; value: number; obs: MigrationsValue['obs'] }[]) => {
+  const last = values.at(-1);
+  const prev = values.at(-2);
+  return last && prev ? { last, prev, pct: changePct(last.value, prev.value), values } : null;
+};
+const partialPersonsSeries = arrivals.partial ? partialSeries(arrivals.partial.persons) : null;
+const partialBoatsSeries = arrivals.partial ? partialSeries(arrivals.partial.boats) : null;
+const partialSpan = arrivals.partial ? monthSpanLabel(arrivals.partial.rangeLabel) : '';
 
 const yearBars = (values: { year: number; value: number }[]): BarRow[] =>
   values.map((v, i) => ({
     label: String(v.year),
     value: v.value,
     tone: i === values.length - 1 ? 'strong' : 'soft',
-    note: i === values.length - 1 ? 'provisoire' : undefined,
   }));
 
-// Focus Sénégal : détections Frontex par nationalité (série mensuelle).
+// Les Sénégalais sur la route des Canaries : détections Frontex (série mensuelle).
 const RECENT_LINES = 3;
 const RECENT_MATRIX = 4;
 const frontexLineYears = frontex.years.slice(-RECENT_LINES);
 const frontexLatest = frontex.years.at(-1) ?? null;
 const frontexUnit = snapshot.frontex.unite;
+/** Deux dernières années ENTIÈRES : les seules dont on compare les totaux. */
+const frontexFull = frontex.years.filter((y) => y.complete).slice(-2);
+const frontexChange =
+  frontexFull.length === 2 ? changePct(frontexFull[1]!.total, frontexFull[0]!.total) : null;
+/** Année en cours, incomplète : son total est donné sans évolution. */
+const frontexCurrent = frontexLatest && !frontexLatest.complete ? frontexLatest : null;
+const frontexCurrentLabel = frontexCurrent
+  ? `${frontexCurrent.year} · Janvier à ${frontex.lastMonthLabel.split(' ')[0]} · Provisoire`
+  : '';
+
+// Une seule visualisation à la fois (paramètre d'URL `serie`).
+const FRONTEX_VIEWS = [
+  { id: 'courbe', label: 'Évolution mensuelle' },
+  { id: 'chaleur', label: 'Carte de chaleur' },
+  { id: 'tableau', label: 'Tableau' },
+] as const;
+type FrontexView = (typeof FRONTEX_VIEWS)[number]['id'];
+const initialSerie = queryValue('serie');
 const showHistory = ref(queryValue('historique') === '1');
+const frontexView = ref<FrontexView>(
+  FRONTEX_VIEWS.some((v) => v.id === initialSerie)
+    ? (initialSerie as FrontexView)
+    : showHistory.value
+      ? 'chaleur'
+      : 'courbe',
+);
 const frontexMatrixYears = computed(() =>
   [...(showHistory.value ? frontex.years : frontex.years.slice(-RECENT_MATRIX))].reverse(),
+);
+/** Années de la vue affichée : elles alimentent aussi le tableau de données et le CSV. */
+const frontexShownYears = computed(() =>
+  frontexView.value === 'chaleur' ? [...frontexMatrixYears.value].reverse() : frontexLineYears,
 );
 const frontexRowsOf = (years: { year: number }[]) =>
   years.flatMap((y) => frontexRows(snapshot, y.year));
@@ -136,6 +189,8 @@ const senegaleseRows: MigrationsDataRow[] = model.senegalese.flatMap((y) => [
   ...rowsOf(y.cilmi),
   ...frontexRows(snapshot, y.year),
 ]);
+/** Années du tableau CILMI / Frontex, de la plus ancienne à la plus récente. */
+const senegaleseYears = [...model.senegalese].sort((a, b) => a.year - b.year);
 
 // ─── 03 · Bilan humain ───────────────────────────────────────────────────────
 
@@ -143,6 +198,11 @@ const tollAnnual = toll.filter((t) => !t.partial);
 const tollPartial = toll.filter((t) => t.partial);
 const tollMax = Math.max(...toll.map((t) => t.total?.value ?? 0), 1);
 const tollRows = (periods: typeof toll) => periods.flatMap((t) => rowsOf(t.total, t.atlantic));
+/** Part de la route atlantique dans le dernier bilan annuel (titre du graphique). */
+const tollShare =
+  latestToll?.atlantic && latestToll.total
+    ? Math.round((latestToll.atlantic.value / latestToll.total.value) * 100)
+    : null;
 
 // ─── 04 · Qui part du Sénégal ? — sélecteur LOCAL de période ─────────────────
 
@@ -160,6 +220,10 @@ const nationalityBars = computed<BarRow[]>(() =>
     value: n.value,
     tone: n.unknown ? 'unknown' : 'strong',
   })),
+);
+/** Part des ressortissants sénégalais, si le bulletin de la période la publie. */
+const senegaleseShare = computed(
+  () => departure.value?.nationalities.find((n) => /sénégal/i.test(n.label))?.value ?? null,
 );
 const departureBars = (pick: 'persons' | 'boats'): BarRow[] =>
   departures
@@ -190,10 +254,6 @@ const showDepartures = () => {
   mapCumul.value = false;
   mapSelected.value = '';
 };
-const locateEvent = (id: string) => {
-  mapView.value = 'evenements';
-  mapSelected.value = id;
-};
 /** Clic sur un pays de la carte d'ouverture : même pays, dans la carte détaillée. */
 const openRoutePlace = (id: string) => {
   mapView.value = 'route';
@@ -205,16 +265,16 @@ const openRoutePlace = (id: string) => {
 
 // Directus en lecture seule. Un échec ne casse rien : le bloc est simplement omis.
 // Seuls les articles voyagent dans la page : les documents liés sont sur Ressources.
-const { data: articles, error: relatedError } = await useAsyncData<MigrationsRelatedItem[]>(
+const { data: articles } = await useAsyncData<MigrationsRelatedItem[]>(
   'migrations-articles',
   () => $fetch<MigrationsRelatedContent>('/api/migrations/ressources').then((r) => r.articles),
   { default: () => [] },
 );
 /** Trois articles illustrés en tête de rubrique ; les suivants en brèves. */
 const leadArticles = computed(() => articles.value.slice(0, 3));
-const briefArticles = computed(() => articles.value.slice(3, 9));
-const chronoPlace = ref(queryValue('localite') ?? '');
-const chronoYear = ref(queryValue('annee-chrono') ?? '');
+/** Le tableau de bord montre les cinq événements les plus récents. */
+const EVENTS_ON_DASHBOARD = 5;
+const latestEvents = events.slice(0, EVENTS_ON_DASHBOARD);
 
 // ─── 07 · Les visages du drame ───────────────────────────────────────────────
 
@@ -240,6 +300,16 @@ useMigrationsSectionSpy(
 );
 
 onMounted(() => {
+  // Anciens liens partagés vers la courbe ou la matrice : même figure, bonne vue.
+  const legacy: Record<string, FrontexView> = {
+    '#fig-frontex-courbe': 'courbe',
+    '#fig-frontex-matrice': 'chaleur',
+  };
+  const wanted = legacy[window.location.hash];
+  if (wanted) {
+    frontexView.value = wanted;
+    nextTick(() => document.getElementById('fig-frontex-senegal')?.scrollIntoView());
+  }
   // « Mode présentation » demandé depuis une autre page de l'Observatoire.
   if (queryValue('presentation') === '1') nextTick(() => (presenting.value = true));
 });
@@ -248,7 +318,7 @@ onMounted(() => {
 
 const seoTitle = 'Migrations au Sénégal – Chiffres et statistiques | Observatoire des migrations';
 const seoDescription =
-  'Arrivées aux Canaries, départs signalés au Sénégal, bilan humain de la route atlantique : les chiffres, leurs sources et leurs limites, mis à jour par Vie Publique Sénégal.';
+  'Arrivées aux Canaries, départs signalés au Sénégal, bilan humain de la route atlantique : les chiffres clés et leurs sources, par Vie Publique Sénégal.';
 
 // Capturé en setup : `@nuxtjs/seo` ne déduit pas seul l'og:url de cette route.
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
@@ -276,11 +346,16 @@ useHead({
 
 <template>
   <div>
-    <!-- Aperçu de développement : rappelle que rien de ce qui suit n'est réel -->
+    <!-- Aperçu de développement : rappelle ce qui n'est pas en ligne -->
     <DevOnly>
       <p v-if="demo" class="obs-demo" role="status">
         Aperçu de développement · portraits et événements <strong>fictifs</strong>, absents du site
         public.
+      </p>
+      <p v-else-if="drafts" class="obs-demo" role="status">
+        Aperçu de développement · {{ drafts }} événement{{ drafts > 1 ? 's' : '' }} en
+        <strong>brouillon</strong>, absent{{ drafts > 1 ? 's' : '' }} du site public tant que la
+        rédaction ne les a pas validés.
       </p>
     </DevOnly>
 
@@ -331,18 +406,29 @@ useHead({
               @select="openRoutePlace"
             />
           </div>
-          <!-- Légende : dit ce que les courbes ne sont pas -->
-          <p class="obs-hero-legend" aria-live="polite">
-            <template v-if="heroPlaceLabel">
-              <strong class="obs-t1 font-semibold">{{ heroPlaceLabel }}</strong>
-              <span class="hidden lg:inline"> · cliquer pour ouvrir la carte détaillée</span>
-            </template>
+          <!-- Pays survolé, ou note sur le tracé (à la demande) -->
+          <div class="obs-hero-legend" :class="{ 'is-open': heroNote }">
+            <p v-if="heroPlaceLabel" class="obs-t1 font-semibold" aria-live="polite">
+              {{ heroPlaceLabel }}
+            </p>
             <template v-else>
-              <span class="obs-hero-legend-arc" aria-hidden="true" />
-              Courbes schématiques : elles relient les pays d’embarquement cités aux Canaries, sans
-              figurer d’itinéraire ni de volume.
+              <button
+                type="button"
+                class="obs-hero-info"
+                :aria-expanded="heroNote"
+                aria-controls="obs-hero-note"
+                @click="heroNote = !heroNote"
+                @keydown.esc="heroNote = false"
+              >
+                <UIcon name="i-heroicons-information-circle-20-solid" class="h-4 w-4" />
+                Tracé schématique
+              </button>
+              <p id="obs-hero-note" class="obs-hero-note" role="note">
+                Les courbes relient les pays d’embarquement cités aux Canaries. Elles ne figurent ni
+                itinéraire ni volume.
+              </p>
             </template>
-          </p>
+          </div>
         </div>
 
         <!-- Chiffres clés : période au choix, chaque chiffre mène à sa section -->
@@ -365,93 +451,63 @@ useHead({
                 {{ h.year }}<template v-if="h.provisional"> · Provisoire</template>
               </button>
             </div>
-            <p class="obs-t3 text-[13px]">Données actualisées le {{ consolidation }}</p>
+            <p class="obs-t3 text-[13px]">Mis à jour le {{ consolidation }}</p>
           </div>
 
           <ul class="obs-hero-stats" aria-live="polite">
             <li v-if="headline.arrivals">
-              <a href="#arrivees" class="obs-hero-stat group">
+              <a href="#arrivees" class="obs-hero-stat">
                 <span class="obs-hero-num obs-num">{{
                   formatNumber(headline.arrivals.value)
                 }}</span>
                 <span class="min-w-0">
-                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
-                    personnes arrivées par la mer aux Canaries
+                  <span class="obs-hero-label">Personnes arrivées aux Canaries</span>
+                  <span class="obs-hero-meta">
+                    {{ headlinePeriod(headline.arrivals.periode, headline.year) }}
                   </span>
-                  <span class="obs-t3 mt-1 block text-[13px] leading-snug first-letter:uppercase">
-                    {{ headline.arrivals.periode
-                    }}<template v-if="!headline.provisional"> {{ headline.year }}</template> ·
-                    toutes nationalités<template v-if="headline.boats !== null">
+                  <span class="obs-hero-meta">
+                    Toutes nationalités<template v-if="headline.boats !== null">
                       · {{ formatNumber(headline.boats) }} embarcations</template
                     >
                   </span>
-                  <span class="obs-t3 block text-[13px]"
-                    >Source : {{ headline.arrivals.source }}</span
-                  >
+                  <span class="obs-hero-meta">{{ headline.arrivals.source }}</span>
                 </span>
               </a>
             </li>
             <li>
-              <a href="#bilan-humain" class="obs-hero-stat group">
+              <a href="#bilan-humain" class="obs-hero-stat">
                 <span class="obs-hero-num obs-num">
                   {{ headline.toll ? formatNumber(headline.toll.value) : '—' }}
                 </span>
                 <span class="min-w-0">
-                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
-                    décès et disparitions documentés sur la route atlantique
-                  </span>
-                  <span
-                    v-if="headline.toll"
-                    class="obs-t3 mt-1 block text-[13px] leading-snug first-letter:uppercase"
+                  <span class="obs-hero-label">Décès et disparitions documentés</span>
+                  <template v-if="headline.toll">
+                    <span class="obs-hero-meta">
+                      Route atlantique ·
+                      {{ headlinePeriod(headline.toll.periode, headline.year) }}
+                    </span>
+                    <span class="obs-hero-meta">{{ headline.toll.source }}</span>
+                  </template>
+                  <span v-else class="obs-hero-meta"
+                    >Aucun bilan publié pour {{ headline.year }}</span
                   >
-                    {{ headline.toll.periode
-                    }}<template v-if="headline.toll.periode === 'année complète'">
-                      {{ headline.year }}</template
-                    >
-                  </span>
-                  <span v-else class="obs-t3 mt-1 block text-[13px] leading-snug">
-                    Aucun bilan publié pour cette période
-                  </span>
-                  <span v-if="headline.toll" class="obs-t3 block text-[13px]">
-                    Source : {{ headline.toll.source }}
-                  </span>
                 </span>
               </a>
             </li>
             <li>
-              <a href="#arrivees" class="obs-hero-stat group">
+              <a href="#arrivees" class="obs-hero-stat">
                 <span class="obs-hero-num obs-num">
                   {{ headline.change ? signedPct(headline.change.pct) : '—' }}
                 </span>
                 <span class="min-w-0">
-                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
-                    <template v-if="headline.change">
-                      d’arrivées {{ headline.change.basis }}
-                    </template>
-                    <template v-else>évolution des arrivées non calculée</template>
-                  </span>
-                  <span class="obs-t3 mt-1 block text-[13px] leading-snug">
-                    <template v-if="headline.change && headline.provisional">
-                      Comparaison à date égale, jamais avec une année complète
-                    </template>
-                    <template v-else-if="headline.change">Deux années civiles complètes</template>
-                    <template v-else>{{ headline.changeMissing }}</template>
+                  <span class="obs-hero-label">Évolution des arrivées</span>
+                  <span class="obs-hero-meta">
+                    {{ headline.change ? headlineBasis : headline.changeMissing }}
                   </span>
                 </span>
               </a>
             </li>
           </ul>
-          <p class="obs-t3 pb-7 pt-4 text-[13px] leading-relaxed">
-            <template v-if="headline.provisional && headline.arrivals && headline.toll">
-              <strong class="obs-t2 font-semibold"
-                >Chiffres provisoires, arrêtés à des dates différentes :</strong
-              >
-              arrivées {{ headline.arrivals.periode }}, victimes documentées
-              {{ headline.toll.periode }}.
-            </template>
-            Les victimes documentées ne sont pas un sous-ensemble des personnes arrivées : les deux
-            chiffres viennent de sources différentes.
-          </p>
         </div>
       </div>
     </section>
@@ -463,267 +519,291 @@ useHead({
       </aside>
 
       <div class="min-w-0 pb-16">
-        <!-- ══ 02 · Arrivées ══ -->
+        <!-- ══ 02 · Arrivées : de grands graphiques ══ -->
         <MigrationsSection
           id="arrivees"
           numero="02"
           kicker="Arrivées"
           title="Les arrivées aux Canaries"
-          lead="Le ministère espagnol de l’Intérieur compte les personnes arrivées par la mer, toutes nationalités confondues ; ce chiffre ne dit rien du pays de départ."
+          lead="Les autorités espagnoles recensent les personnes arrivées par voie maritime aux Canaries, toutes nationalités confondues."
         >
-          <div class="grid gap-x-14 gap-y-12 xl:grid-cols-2">
-            <MigrationsFigure
-              v-if="arrivals.years.length"
-              id="fig-arrivees-annuelles"
-              method="evolutions"
-              :title="arrivalsTitle"
-              subtitle="Personnes arrivées par la mer aux îles Canaries, années complètes"
-              :periode="`${arrivals.years[0]!.year}–${arrivals.latest!.year}`"
-              unite="personnes"
-              :rows="rowsOf(...arrivals.years)"
-              csv-name="observatoire-migrations-arrivees-annuelles"
-            >
-              <MigrationsColumnChart
-                :items="arrivals.years.map((y) => ({ label: String(y.year), value: y.value }))"
-              />
-              <template #method>
-                <p>Années civiles complètes. Les colonnes partent de zéro.</p>
-                <p v-if="arrivals.latest && arrivals.previous && arrivals.changePct !== null">
-                  Variation {{ arrivals.previous.year }}–{{ arrivals.latest.year }} :
-                  <span class="obs-num">
-                    ({{ formatNumber(arrivals.latest.value) }} −
-                    {{ formatNumber(arrivals.previous.value) }}) ÷
-                    {{ formatNumber(arrivals.previous.value) }}
-                  </span>
-                  = {{ signedPct(arrivals.changePct) }}, arrondi à l’unité.
+          <!-- Première ligne : les années complètes, sur toute la largeur -->
+          <MigrationsFigure
+            v-if="arrivals.years.length"
+            id="fig-arrivees-annuelles"
+            method="evolutions"
+            :title="arrivalsTitle"
+            subtitle="Personnes arrivées par la mer, années complètes"
+            :periode="`${arrivals.years[0]!.year}–${arrivals.latest!.year}`"
+            unite="personnes"
+            :rows="rowsOf(...arrivals.years)"
+            csv-name="observatoire-migrations-arrivees-annuelles"
+          >
+            <MigrationsColumnChart
+              :items="arrivals.years.map((y) => ({ label: String(y.year), value: y.value }))"
+              tall
+            />
+            <template #method>
+              <p v-if="arrivals.latest && arrivals.previous && arrivals.changePct !== null">
+                Variation {{ arrivals.previous.year }}–{{ arrivals.latest.year }} :
+                <span class="obs-num">
+                  ({{ formatNumber(arrivals.latest.value) }} −
+                  {{ formatNumber(arrivals.previous.value) }}) ÷
+                  {{ formatNumber(arrivals.previous.value) }}
+                </span>
+                = {{ signedPct(arrivals.changePct) }}, arrondi à l’unité.
+              </p>
+            </template>
+          </MigrationsFigure>
+          <p v-else class="obs-empty">Les arrivées annuelles ne sont pas disponibles.</p>
+
+          <!-- Deuxième ligne : la même période, deux années de suite -->
+          <div v-if="arrivals.partial && partialPersonsSeries" class="mt-16">
+            <h3 class="obs-block-title first-letter:uppercase">
+              {{ partialSpan }} : {{ partialPersonsSeries.last.year }} face à
+              {{ partialPersonsSeries.prev.year }}
+            </h3>
+            <div class="mt-6 grid gap-x-14 gap-y-12 md:grid-cols-2">
+              <MigrationsFigure
+                id="fig-arrivees-a-date"
+                method="evolutions"
+                title="Personnes arrivées"
+                :periode="`${cap(partialSpan)} ${partialPersonsSeries.prev.year} et ${partialPersonsSeries.last.year}`"
+                unite="personnes"
+                :rows="rowsOf(...arrivals.partial.persons)"
+                csv-name="observatoire-migrations-arrivees-janvier-novembre"
+              >
+                <p v-if="partialPersonsSeries.pct !== null" class="obs-delta">
+                  <strong class="obs-num">{{ signedPct(partialPersonsSeries.pct) }}</strong>
+                  <span>par rapport à {{ partialPersonsSeries.prev.year }}</span>
                 </p>
-              </template>
-            </MigrationsFigure>
-            <p v-else class="obs-empty">Les arrivées annuelles ne sont pas disponibles.</p>
+                <MigrationsBarRows :items="yearBars(arrivals.partial.persons)" />
+              </MigrationsFigure>
+
+              <MigrationsFigure
+                v-if="partialBoatsSeries"
+                id="fig-embarcations-a-date"
+                method="evolutions"
+                title="Embarcations arrivées"
+                :periode="`${cap(partialSpan)} ${partialBoatsSeries.prev.year} et ${partialBoatsSeries.last.year}`"
+                unite="embarcations"
+                :rows="rowsOf(...arrivals.partial.boats)"
+                csv-name="observatoire-migrations-embarcations-janvier-novembre"
+              >
+                <p v-if="partialBoatsSeries.pct !== null" class="obs-delta">
+                  <strong class="obs-num">{{ signedPct(partialBoatsSeries.pct) }}</strong>
+                  <span>par rapport à {{ partialBoatsSeries.prev.year }}</span>
+                </p>
+                <MigrationsBarRows :items="yearBars(arrivals.partial.boats)" />
+              </MigrationsFigure>
+            </div>
+          </div>
+
+          <!-- Les Sénégalais sur la route des Canaries : détections Frontex -->
+          <div v-if="frontexLatest" class="mt-16" aria-labelledby="senegalais-titre">
+            <h3 id="senegalais-titre" class="obs-block-title">
+              Les Sénégalais sur la route des Canaries
+            </h3>
+            <p class="obs-block-who">
+              <MigrationsSigle s="Frontex" /> recense chaque mois les
+              <MigrationsSigle s="Détection">détections</MigrationsSigle> de ressortissants
+              sénégalais sur la route maritime ouest-africaine.
+            </p>
+
+            <dl v-if="frontexFull.length === 2" class="obs-keys mt-6">
+              <div v-for="y in frontexFull" :key="y.year">
+                <dd class="obs-keys-num obs-num">{{ formatNumber(y.total) }}</dd>
+                <dt class="obs-keys-label">détections en {{ y.year }}</dt>
+              </div>
+              <div v-if="frontexChange !== null">
+                <dd class="obs-keys-num obs-num">{{ signedPct1(frontexChange) }}</dd>
+                <dt class="obs-keys-label">
+                  entre {{ frontexFull[0]!.year }} et {{ frontexFull[1]!.year }}
+                </dt>
+              </div>
+            </dl>
 
             <MigrationsFigure
-              v-if="arrivals.partial"
-              id="fig-arrivees-a-date"
-              method="evolutions"
-              :title="partialTitle"
-              subtitle="Comparaison à date égale : deux unités, deux échelles."
-              :periode="`janv.–nov. ${arrivals.partial.persons.map((p) => p.year).join(' et ')}`"
-              unite="personnes ; embarcations"
-              :rows="rowsOf(...arrivals.partial.persons, ...arrivals.partial.boats)"
-              csv-name="observatoire-migrations-arrivees-janvier-novembre"
+              id="fig-frontex-senegal"
+              method="detection"
+              class="mt-10"
+              :title="`Détections mensuelles de ressortissants sénégalais, ${frontexShownYears[0]!.year}–${frontexShownYears.at(-1)!.year}`"
+              :subtitle="
+                frontexCurrent
+                  ? `${frontexCurrentLabel} · ${formatNumber(frontexCurrent.total)} ${frontexUnit}`
+                  : undefined
+              "
+              :periode="`janv. ${frontexShownYears[0]!.year} – ${frontex.lastMonthLabel}`"
+              :unite="frontexUnit"
+              :rows="frontexRowsOf(frontexShownYears)"
+              :csv-name="`observatoire-migrations-frontex-senegal-${frontexView === 'chaleur' && showHistory ? 'historique' : 'mensuel'}`"
+              :share-query="{
+                serie: frontexView === 'courbe' ? '' : frontexView,
+                historique: frontexView === 'chaleur' && showHistory ? '1' : '',
+              }"
             >
-              <div class="grid gap-8 sm:grid-cols-2">
-                <div>
-                  <p class="obs-axis-title">Personnes</p>
-                  <MigrationsBarRows :items="yearBars(arrivals.partial.persons)" />
-                </div>
-                <div v-if="arrivals.partial.boats.length">
-                  <p class="obs-axis-title">Embarcations</p>
-                  <MigrationsBarRows :items="yearBars(arrivals.partial.boats)" />
-                </div>
+              <!-- Une lecture à la fois : courbes, carte de chaleur ou tableau -->
+              <div class="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Vue">
+                <button
+                  v-for="v in FRONTEX_VIEWS"
+                  :key="v.id"
+                  type="button"
+                  class="obs-chip is-small"
+                  :class="{ 'is-on': frontexView === v.id }"
+                  :aria-pressed="frontexView === v.id"
+                  @click="frontexView = v.id"
+                >
+                  {{ v.label }}
+                </button>
+                <button
+                  v-if="frontexView === 'chaleur'"
+                  type="button"
+                  class="obs-link ml-2 text-[13px]"
+                  :aria-pressed="showHistory"
+                  @click="showHistory = !showHistory"
+                >
+                  {{ showHistory ? 'Années récentes' : `Depuis ${frontex.years[0]!.year}` }}
+                </button>
               </div>
+
+              <MigrationsFrontexChart
+                v-if="frontexView === 'courbe'"
+                :years="frontexLineYears"
+                :unite="frontexUnit"
+              />
+              <MigrationsFrontexMatrix
+                v-else-if="frontexView === 'chaleur'"
+                :years="frontexMatrixYears"
+                :max="frontex.max"
+              />
+              <MigrationsFrontexTable v-else :years="frontexLineYears" />
+
               <template #method>
                 <p>
-                  Cumuls {{ arrivals.partial.rangeLabel }}, provisoires et révisables. Ils ne se
-                  comparent qu’entre eux, jamais aux années complètes.
+                  Série « nationalité : Sénégal », route ouest-africaine, frontière maritime. « 0 »
+                  est une valeur publiée ; un mois non publié est laissé vide.
                 </p>
               </template>
             </MigrationsFigure>
           </div>
 
-          <!-- Focus Sénégal : détections Frontex par nationalité -->
-          <div class="obs-block mt-16">
-            <h3 class="obs-block-title">Focus Sénégal</h3>
-            <p class="obs-block-who">
-              Détections de personnes de nationalité sénégalaise sur la route ouest-africaine, par
-              voie maritime, enregistrées chaque mois par <MigrationsSigle s="Frontex" />. Une même
-              personne peut être comptée plus d’une fois. Cette série ne mesure ni les départs du
-              Sénégal, ni les arrivées toutes nationalités.
-            </p>
-
-            <div class="mt-8 space-y-12">
-              <MigrationsFigure
-                v-if="frontexLatest"
-                id="fig-frontex-courbe"
-                method="ecarts"
-                :title="`Détections mensuelles de ressortissants sénégalais, ${frontexLineYears.map((y) => y.year).join(', ')}`"
-                :subtitle="`La courbe ${frontexLatest.year} s’arrête à ${frontex.lastMonthLabel}, dernier mois publié ; ses valeurs sont révisables.`"
-                :periode="`janv. ${frontexLineYears[0]!.year} – ${frontex.lastMonthLabel}`"
-                :unite="frontexUnit"
-                :rows="frontexRowsOf(frontexLineYears)"
-                csv-name="observatoire-migrations-frontex-senegal-mensuel"
-              >
-                <MigrationsFrontexChart :years="frontexLineYears" :unite="frontexUnit" />
-                <template #method>
-                  <p>
-                    Série « nationalité : Sénégal », route ouest-africaine (Western African Route),
-                    frontière maritime. Les détections ne sont pas dédoublonnées. Aucun mois n’est
-                    interpolé : un mois non publié n’a pas de point.
-                  </p>
-                </template>
-              </MigrationsFigure>
-
-              <MigrationsFigure
-                id="fig-frontex-matrice"
-                method="donnees-manquantes"
-                title="La saisonnalité, mois par mois"
-                :subtitle="
-                  showHistory
-                    ? `Toutes les années publiées, de ${frontex.years[0]!.year} à ${frontexLatest!.year}`
-                    : `Les ${frontexMatrixYears.length} dernières années. Chaque case porte sa valeur.`
-                "
-                :periode="`${frontexMatrixYears.at(-1)!.year} – ${frontex.lastMonthLabel}`"
-                :unite="frontexUnit"
-                :rows="frontexRowsOf([...frontexMatrixYears].reverse())"
-                :csv-name="`observatoire-migrations-frontex-senegal-${showHistory ? 'historique' : 'recent'}`"
-                :share-query="{ historique: showHistory ? '1' : '' }"
-              >
-                <!-- Au-dessus de la matrice : déplier l’historique ne déplace pas ce qu’on lit -->
-                <p class="mb-4">
-                  <button
-                    type="button"
-                    class="obs-chip is-small"
-                    :aria-pressed="showHistory"
-                    @click="showHistory = !showHistory"
-                  >
-                    {{
-                      showHistory
-                        ? 'Revenir aux années récentes'
-                        : `Afficher l’historique depuis ${frontex.years[0]!.year}`
-                    }}
-                  </button>
-                </p>
-                <MigrationsFrontexMatrix :years="frontexMatrixYears" :max="frontex.max" />
-                <template #method>
-                  <p>
-                    Même série que la courbe. La teinte suit la racine carrée de la valeur, sur une
-                    échelle commune à toutes les années. « 0 » est une valeur publiée ; « — »
-                    signale un mois non publié.
-                  </p>
-                </template>
-              </MigrationsFigure>
-            </div>
-          </div>
-
-          <!-- Pourquoi les chiffres diffèrent-ils ? -->
-          <div class="obs-block mt-16" aria-labelledby="ecarts-titre">
-            <h3 id="ecarts-titre" class="obs-block-title">Pourquoi les chiffres diffèrent-ils ?</h3>
-            <p class="obs-block-who">
-              Deux organismes comptent les Sénégalais arrivés aux Canaries, sans mesurer la même
-              chose : le <MigrationsSigle s="CILMI" /> annonce des personnes (chiffres du
-              <MigrationsSigle s="CCADM" /> rapportés par l’<MigrationsSigle s="APS" />), Frontex
-              des détections.
-            </p>
-
-            <div class="mt-6 grid gap-x-12 gap-y-8 md:grid-cols-2">
-              <div v-for="y in model.senegalese" :key="y.year">
-                <p class="obs-t1 obs-num text-sm font-semibold">{{ y.year }}</p>
-                <dl class="obs-rule mt-2 border-t">
-                  <div
-                    v-if="y.cilmi"
-                    class="obs-rule flex items-baseline justify-between gap-4 border-b py-2.5"
-                  >
-                    <dt class="obs-t2 text-sm">CILMI, via l’APS</dt>
-                    <dd class="obs-t1 obs-num text-xl font-semibold">
-                      {{ formatNumber(y.cilmi.value) }}
-                      <span class="obs-t2 text-sm font-normal">personnes</span>
-                    </dd>
-                  </div>
-                  <div
-                    v-if="y.frontexTotal !== null"
-                    class="obs-rule flex items-baseline justify-between gap-4 border-b py-2.5"
-                  >
-                    <dt class="obs-t2 text-sm">Frontex</dt>
-                    <dd class="obs-t1 obs-num text-xl font-semibold">
-                      {{ formatNumber(y.frontexTotal) }}
-                      <span class="obs-t2 text-sm font-normal">détections</span>
-                    </dd>
-                  </div>
-                </dl>
-                <p
-                  v-if="y.cilmi && y.frontexTotal !== null"
-                  class="obs-t2 mt-3 text-sm leading-relaxed"
-                >
-                  <template v-if="y.frontexJanNov === y.cilmi.value">
-                    De janvier à novembre, Frontex enregistre exactement
-                    <span class="obs-num">{{ formatNumber(y.frontexJanNov) }}</span> détections,
-                    puis <span class="obs-num">{{ formatNumber(y.frontexDec!) }}</span> en décembre.
-                    La date d’arrêté des chiffres du CCADM reste à confirmer.
-                  </template>
-                  <template v-else>
-                    Écart de
-                    <span class="obs-num">{{
-                      formatNumber(Math.abs(y.frontexTotal - y.cilmi.value))
-                    }}</span
-                    >, non résolu à ce jour.
-                  </template>
-                </p>
-              </div>
-            </div>
-
+          <!-- CILMI et Frontex : un seul tableau -->
+          <div v-if="senegaleseYears.length" class="mt-16" aria-labelledby="ecarts-titre">
+            <h3 id="ecarts-titre" class="obs-block-title">
+              Les chiffres publiés par les autorités sénégalaises et européennes
+            </h3>
             <MigrationsFigure
               id="fig-ecarts-senegalais"
               method="ecarts"
-              class="mt-6"
-              title="Les deux mesures ne s’additionnent pas et ne se moyennent pas"
-              subtitle="Le HCR reprend les données de Frontex pour les nationalités : ce n’est pas une confirmation indépendante."
-              :periode="
-                model.senegalese
-                  .map((y) => y.year)
-                  .reverse()
-                  .join(' et ')
-              "
+              class="mt-5 max-w-3xl"
+              title="Sénégalais arrivés aux Canaries, selon la source"
+              :periode="senegaleseYears.map((y) => y.year).join(' et ')"
               unite="personnes (CILMI) ; détections (Frontex)"
               :rows="senegaleseRows"
               csv-name="observatoire-migrations-ressortissants-senegalais"
-            />
+            >
+              <table class="obs-compare obs-num w-full text-right">
+                <caption class="sr-only">
+                  Sénégalais arrivés aux Canaries selon le CILMI et selon Frontex, par année
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="text-left">Source</th>
+                    <th v-for="y in senegaleseYears" :key="y.year" scope="col">{{ y.year }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" class="text-left">
+                      <MigrationsSigle s="CILMI" /> / <MigrationsSigle s="CCADM" />
+                      <span class="obs-t3 font-normal"> · Personnes</span>
+                    </th>
+                    <td v-for="y in senegaleseYears" :key="y.year">
+                      {{ y.cilmi ? formatNumber(y.cilmi.value) : '—' }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" class="text-left">
+                      Frontex<span class="obs-t3 font-normal"> · Détections</span>
+                    </th>
+                    <td v-for="y in senegaleseYears" :key="y.year">
+                      {{ y.frontexTotal !== null ? formatNumber(y.frontexTotal) : '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">
+                Le CILMI communique un nombre de personnes arrivées aux Canaries. Frontex
+                comptabilise les franchissements détectés.
+              </p>
+              <p class="mt-2 text-[15px]">
+                <MigrationsNavLink
+                  :path="MIGRATIONS_PATHS.resources"
+                  hash="methode-ecarts"
+                  class="obs-link"
+                >
+                  Comprendre les différences méthodologiques <span aria-hidden="true">→</span>
+                </MigrationsNavLink>
+              </p>
+              <template #method>
+                <p>
+                  Chiffres du CCADM communiqués par le CILMI et rapportés par l’Agence de presse
+                  sénégalaise (APS).
+                </p>
+              </template>
+            </MigrationsFigure>
           </div>
         </MigrationsSection>
 
-        <!-- ══ 03 · Bilan humain ══ -->
+        <!-- ══ 03 · Bilan humain : un chiffre, une image, puis le détail ══ -->
         <MigrationsSection
           id="bilan-humain"
           numero="03"
           kicker="Bilan humain"
           title="Le bilan humain des traversées"
-          lead="Caminando Fronteras recense les personnes mortes ou disparues sur les routes vers l’Espagne, à partir des alertes reçues et des familles."
         >
-          <MigrationsPhoto
-            :photo="photos['bilan-humain'] ?? null"
-            ratio="21/9"
-            sizes="(min-width: 1280px) 60rem, 100vw"
-            class="mb-8"
-            :placeholder="
-              slot(
-                'Panoramique du littoral ou d’un quai de pêche, sans personne identifiable. 2 400 × 1 030 px minimum (21:9), JPEG ou WebP.',
-              )
-            "
-          />
-          <!-- Séquence courte, bleu profond : composition typographique -->
-          <div v-if="latestToll?.atlantic" class="obs-dark obs-sequence">
-            <p class="obs-sequence-num obs-serif obs-num">
-              {{ formatNumber(latestToll.atlantic.value) }}
-            </p>
-            <p class="obs-t1 mt-4 max-w-xl text-xl leading-snug sm:text-2xl">
-              personnes mortes ou disparues sur la route atlantique vers les Canaries,
-              {{ latestToll.label }}.
-            </p>
-            <p class="obs-t2 mt-4 max-w-xl text-[15px] leading-relaxed">
-              Décès et disparitions réunis, comme dans la publication de Caminando Fronteras. Ce
-              recensement ne compte que les cas dont le collectif a eu connaissance.
-            </p>
-            <p class="mt-6 text-[15px]">
-              <a href="#visages" class="obs-link">Derrière ces chiffres : les visages du drame</a>
-            </p>
+          <div
+            v-if="latestToll?.atlantic"
+            class="obs-dark obs-sequence"
+            :class="{ 'has-photo': photos['bilan-humain'] }"
+          >
+            <div class="obs-sequence-text">
+              <p class="obs-sequence-num obs-serif obs-num">
+                {{ formatNumber(latestToll.atlantic.value) }}
+              </p>
+              <p class="obs-t1 mt-4 max-w-md text-xl leading-snug sm:text-2xl">
+                Personnes mortes ou disparues sur la route atlantique vers les Canaries
+              </p>
+              <p class="obs-t2 mt-4 text-[15px] leading-relaxed">
+                <span class="block first-letter:uppercase">{{ latestToll.label }}</span>
+                Selon Caminando Fronteras
+              </p>
+              <p class="mt-7">
+                <a href="#visages" class="obs-cta">
+                  Découvrir les visages du drame <span aria-hidden="true">&nbsp;→</span>
+                </a>
+              </p>
+            </div>
+            <MigrationsPhoto
+              v-if="photos['bilan-humain']"
+              :photo="photos['bilan-humain']"
+              ratio="4/3"
+              sizes="(min-width: 1024px) 34rem, 100vw"
+              class="obs-sequence-photo"
+            />
           </div>
 
-          <div class="mt-12 max-w-3xl space-y-12">
+          <div class="mt-14 max-w-3xl space-y-14">
             <MigrationsFigure
               v-if="tollAnnual.length"
               id="fig-bilan-humain"
               method="bilan-humain"
-              title="La route atlantique concentre l’essentiel des victimes documentées"
-              subtitle="Chaque barre part de zéro : route atlantique, puis autres routes vers l’Espagne, total au bout. Les périodes n’ont pas toutes la même durée."
+              :title="
+                tollShare !== null && latestToll
+                  ? `En ${latestToll.year}, la route des Canaries représente ${tollShare} % des décès et disparitions documentés sur les routes migratoires vers l’Espagne`
+                  : 'Décès et disparitions documentés sur les routes vers l’Espagne'
+              "
+              :subtitle="latestToll ? cap(latestToll.label) : undefined"
               :periode="`${tollAnnual[0]!.year}–${tollAnnual.at(-1)!.year}`"
               unite="personnes (décès et disparitions réunis)"
               :rows="tollRows(tollAnnual)"
@@ -733,11 +813,7 @@ useHead({
               <template #method>
                 <p>
                   « Autres routes vers l’Espagne » est calculé par différence : total publié moins
-                  route atlantique. Les bilans 2024 et 2025 sont arrêtés au 15 décembre.
-                </p>
-                <p>
-                  Aucun taux de mortalité ni de létalité n’est calculé : rapporter ces victimes aux
-                  arrivées mélangerait des sources et des périmètres différents.
+                  route atlantique.
                 </p>
               </template>
             </MigrationsFigure>
@@ -747,8 +823,8 @@ useHead({
               v-if="tollPartial.length"
               id="fig-bilan-humain-partiel"
               method="bilan-humain"
-              :title="`À part : ${tollPartial.map((t) => t.label).join(', ')}`"
-              subtitle="Cinq mois seulement : à ne pas comparer aux bilans ci-dessus. Même échelle."
+              :title="`Bilan provisoire ${tollPartial.at(-1)!.year}`"
+              :subtitle="tollPartial.map((t) => shortPeriodLabel(t.label)).join(' ; ')"
               :periode="tollPartial.map((t) => t.periode).join(' ; ')"
               unite="personnes (décès et disparitions réunis)"
               :rows="tollRows(tollPartial)"
@@ -759,195 +835,181 @@ useHead({
           </div>
         </MigrationsSection>
 
-        <!-- ══ 04 · Qui part du Sénégal ? ══ -->
+        <!-- ══ 04 · Qui part du Sénégal ? — ouverture claire : chiffres et littoral ══ -->
         <MigrationsSection
           id="profils"
           numero="04"
-          kicker="Départs observés"
+          kicker="Départs signalés"
           title="Qui part du Sénégal ?"
           :share-query="{ periode: periodKeySelected }"
         >
-          <template #lead>
-            Les points focaux de l’<MigrationsSigle s="OIM" /> signalent des départs sur le littoral
-            sénégalais ; ces observations sont partielles et ne décrivent pas les personnes arrivées
-            aux Canaries.
-          </template>
-
-          <MigrationsPhoto
-            :photo="photos['profils'] ?? null"
-            ratio="16/9"
-            sizes="(min-width: 1280px) 48rem, 100vw"
-            class="mb-8 max-w-3xl"
-            :placeholder="
-              slot(
-                'Vie quotidienne sur le littoral (pirogues à quai, retour de pêche), sans personne identifiable. 1 800 × 1 010 px minimum (16:9), JPEG ou WebP.',
-              )
-            "
-          />
-
-          <!-- Sélecteur local : ne recharge rien, ne déplace pas la page -->
-          <div
-            v-if="departures.length > 1"
-            class="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Période des départs signalés"
-          >
-            <span class="obs-t3 mr-1 text-sm">Période</span>
-            <button
-              v-for="d in departures"
-              :key="d.key"
-              type="button"
-              class="obs-chip"
-              :class="{ 'is-on': d.key === periodKeySelected }"
-              :aria-pressed="d.key === periodKeySelected"
-              @click="periodKeySelected = d.key"
-            >
-              {{ expandMonths(d.periode) }}
-            </button>
-          </div>
-
-          <div v-if="departure" class="mt-10 grid gap-x-14 gap-y-14 xl:grid-cols-2">
-            <!-- Personnes et embarcations -->
-            <MigrationsFigure
-              id="fig-departs-signales"
-              method="arrivees-departs"
-              :title="`${formatNumber(departure.persons ?? 0)} personnes à bord de ${formatNumber(departure.boats ?? 0)} embarcations signalées en ${expandMonths(departure.periode).toLowerCase()}`"
-              subtitle="Période choisie en foncé, les autres en clair"
-              :periode="expandMonths(departure.periode)"
-              unite="personnes ; embarcations"
-              :rows="departures.flatMap((d) => d.rows)"
-              csv-name="observatoire-migrations-departs-signales"
-              :share-query="{ periode: periodKeySelected }"
-            >
-              <div class="grid gap-8 sm:grid-cols-2">
-                <div>
-                  <p class="obs-axis-title">Personnes à bord</p>
-                  <MigrationsBarRows :items="departureBars('persons')" />
+          <template v-if="departure">
+            <div class="obs-shore" :class="{ 'has-photo': photos['profils'] }">
+              <div class="obs-shore-text">
+                <p class="obs-t2 text-[15px] leading-relaxed">
+                  Départs signalés sur le littoral suivi par l’<MigrationsSigle s="OIM" />.
+                </p>
+                <!-- Sélecteur local : ne recharge rien, ne déplace pas la page -->
+                <div
+                  v-if="departures.length > 1"
+                  class="mt-4 flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label="Période des départs signalés"
+                >
+                  <button
+                    v-for="d in departures"
+                    :key="d.key"
+                    type="button"
+                    class="obs-chip is-small"
+                    :class="{ 'is-on': d.key === periodKeySelected }"
+                    :aria-pressed="d.key === periodKeySelected"
+                    @click="periodKeySelected = d.key"
+                  >
+                    {{ expandMonths(d.periode) }}
+                  </button>
                 </div>
-                <div>
-                  <p class="obs-axis-title">Embarcations</p>
-                  <MigrationsBarRows :items="departureBars('boats')" />
-                </div>
+                <dl class="obs-keys mt-7" aria-live="polite">
+                  <div v-if="departure.persons !== null">
+                    <dd class="obs-keys-num obs-num">{{ formatNumber(departure.persons) }}</dd>
+                    <dt class="obs-keys-label">personnes</dt>
+                  </div>
+                  <div v-if="departure.boats !== null">
+                    <dd class="obs-keys-num obs-num">{{ formatNumber(departure.boats) }}</dd>
+                    <dt class="obs-keys-label">embarcation{{ departure.boats > 1 ? 's' : '' }}</dt>
+                  </div>
+                  <div v-if="senegaleseShare !== null">
+                    <dd class="obs-keys-num obs-num">{{ senegaleseShare }} %</dd>
+                    <dt class="obs-keys-label">de ressortissants sénégalais</dt>
+                  </div>
+                </dl>
+                <p class="mt-6 text-[15px]">
+                  <a href="#carte" class="obs-link" @click="showDepartures">
+                    Voir ces départs sur la carte <span aria-hidden="true">→</span>
+                  </a>
+                </p>
               </div>
-              <p class="mt-5 text-sm">
-                <a href="#carte" class="obs-link" @click="showDepartures">
-                  Voir ces départs sur la carte
-                </a>
-              </p>
-              <template #method>
-                <p>
-                  Embarcations dont le départ a été signalé aux points focaux de l’OIM (outil
-                  <MigrationsSigle s="DAMT" />). Les départs empêchés ne sont pas comptés ; la
-                  couverture du littoral est partielle. Ces chiffres ne donnent ni le total des
-                  départs, ni le nombre d’arrivées.
-                </p>
-                <p v-if="departures.some((d) => d.totalsFromMap)">
-                  Pour
-                  {{
-                    departures
-                      .filter((d) => d.totalsFromMap)
-                      .map((d) => expandMonths(d.periode).toLowerCase())
-                      .join(', ')
-                  }}, le total est la somme des lieux de la carte du bulletin.
-                </p>
-              </template>
-            </MigrationsFigure>
-
-            <!-- Nationalités -->
-            <MigrationsFigure
-              v-if="nationalityBars.length"
-              id="fig-nationalites"
-              method="nationalite"
-              :title="`Nationalité des personnes observées au départ, ${expandMonths(departure.periode).toLowerCase()}`"
-              subtitle="Part des personnes observées, de 0 à 100 %. « Non renseignée » en gris, en dernier."
-              :periode="expandMonths(departure.periode)"
-              unite="% des personnes observées"
-              :rows="departure.nationalities.map((n) => observationToRow(n.obs))"
-              :csv-name="`observatoire-migrations-nationalites-${departure.key}`"
-              :share-query="{ periode: periodKeySelected }"
-            >
-              <MigrationsBarRows :items="nationalityBars" :max="100" suffix="%" track />
-              <template #method>
-                <p>
-                  Personnes à bord des embarcations observées au départ du Sénégal. Une nationalité
-                  absente de la liste n’a pas été publiée pour cette période : elle ne vaut pas
-                  zéro. Aucun effectif n’est recalculé à partir de ces pourcentages arrondis.
-                </p>
-              </template>
-            </MigrationsFigure>
-            <div v-else class="obs-emptybox">
-              <p class="obs-t1 font-semibold">
-                Pas de répartition par nationalité pour
-                {{ expandMonths(departure.periode).toLowerCase() }}
-              </p>
-              <p class="obs-t2 mt-2 text-[15px] leading-relaxed">
-                Le bulletin de cette période ne publie pas de ventilation exploitable. Elle n’est ni
-                estimée, ni reprise d’une autre période.
-              </p>
+              <MigrationsPhoto
+                v-if="photos['profils']"
+                :photo="photos['profils']"
+                ratio="3/2"
+                sizes="(min-width: 1024px) 30rem, 100vw"
+                class="obs-shore-photo"
+              />
             </div>
 
-            <!-- Hommes, femmes, enfants -->
-            <MigrationsFigure
-              v-if="sexAge.length"
-              id="fig-hommes-femmes-enfants"
-              method="donnees-manquantes"
-              title="Hommes, femmes et enfants parmi les personnes observées"
-              subtitle="Chaque barre totalise 100 %. Les valeurs sont écrites sous la barre."
-              :periode="
-                sexAge.length > 1
-                  ? `${expandMonths(sexAge[0]!.periode)} à ${expandMonths(sexAge.at(-1)!.periode).toLowerCase()}`
-                  : expandMonths(sexAge[0]!.periode)
-              "
-              unite="% des personnes observées"
-              :rows="sexAge.flatMap((p) => p.segments.map((s) => observationToRow(s.obs)))"
-              csv-name="observatoire-migrations-hommes-femmes-enfants"
-              :share-query="{ periode: periodKeySelected }"
-            >
-              <MigrationsStackedBars
-                :periods="sexAge.map((p) => ({ ...p, periode: expandMonths(p.periode) }))"
-                :current="expandMonths(departure.periode)"
-              />
-              <template #method>
-                <p>
-                  Trois catégories publiées par l’OIM. La ventilation est partielle : elle ne dit ni
-                  le sexe des enfants, ni l’âge des adultes.
-                </p>
-              </template>
-            </MigrationsFigure>
-
-            <!-- Opérations, à part -->
-            <MigrationsFigure
-              v-if="operations.arrested || operations.boats"
-              id="fig-operations"
-              method="arrivees-departs"
-              :title="`À part : opérations recensées par le CILMI en ${operations.year}`"
-              subtitle="Ces opérations des autorités sénégalaises ne s’ajoutent pas aux départs signalés."
-              :periode="operations.year"
-              unite="personnes ; embarcations"
-              :rows="rowsOf(operations.arrested, operations.boats)"
-              csv-name="observatoire-migrations-operations-senegal"
-            >
-              <dl class="grid grid-cols-2 gap-6">
-                <div v-if="operations.arrested">
-                  <dd class="obs-t1 obs-num text-3xl font-semibold">
-                    {{ formatNumber(operations.arrested.value) }}
-                  </dd>
-                  <dt class="obs-t2 mt-1 text-sm">personnes interpellées</dt>
-                </div>
-                <div v-if="operations.boats">
-                  <dd class="obs-t1 obs-num text-3xl font-semibold">
-                    {{ formatNumber(operations.boats.value) }}
-                  </dd>
-                  <dt class="obs-t2 mt-1 text-sm">embarcations arraisonnées</dt>
-                </div>
-              </dl>
-              <p class="obs-warning mt-5">
-                <strong>À lire avec prudence.</strong> Valeurs relevées sur les compteurs du site
-                officiel du CILMI ; le rapport complet n’a pas encore été obtenu.
+            <div class="mt-14 grid gap-x-14 gap-y-14 xl:grid-cols-2">
+              <!-- Nationalités -->
+              <MigrationsFigure
+                v-if="nationalityBars.length"
+                id="fig-nationalites"
+                method="nationalite"
+                title="Nationalité des personnes observées"
+                :periode="expandMonths(departure.periode)"
+                unite="% des personnes observées"
+                :rows="departure.nationalities.map((n) => observationToRow(n.obs))"
+                :csv-name="`observatoire-migrations-nationalites-${departure.key}`"
+                :share-query="{ periode: periodKeySelected }"
+              >
+                <MigrationsBarRows :items="nationalityBars" :max="100" suffix="%" track />
+              </MigrationsFigure>
+              <p v-else class="obs-empty self-start">
+                Le bulletin de {{ expandMonths(departure.periode).toLowerCase() }} ne publie pas de
+                répartition par nationalité.
               </p>
-            </MigrationsFigure>
-          </div>
-          <p v-else class="obs-empty mt-6">Aucun départ signalé n’est disponible.</p>
+
+              <!-- Hommes, femmes, enfants -->
+              <MigrationsFigure
+                v-if="sexAge.length"
+                id="fig-hommes-femmes-enfants"
+                method="donnees-manquantes"
+                title="Hommes, femmes et enfants"
+                :periode="
+                  sexAge.length > 1
+                    ? `${expandMonths(sexAge[0]!.periode)} à ${expandMonths(sexAge.at(-1)!.periode).toLowerCase()}`
+                    : expandMonths(sexAge[0]!.periode)
+                "
+                unite="% des personnes observées"
+                :rows="sexAge.flatMap((p) => p.segments.map((s) => observationToRow(s.obs)))"
+                csv-name="observatoire-migrations-hommes-femmes-enfants"
+                :share-query="{ periode: periodKeySelected }"
+              >
+                <MigrationsStackedBars
+                  :periods="sexAge.map((p) => ({ ...p, periode: expandMonths(p.periode) }))"
+                  :current="expandMonths(departure.periode)"
+                />
+              </MigrationsFigure>
+
+              <!-- Évolution par période -->
+              <MigrationsFigure
+                id="fig-departs-signales"
+                method="arrivees-departs"
+                title="Départs signalés, par période"
+                :periode="`${expandMonths(departures[0]!.periode)} à ${expandMonths(departures.at(-1)!.periode).toLowerCase()}`"
+                unite="personnes ; embarcations"
+                :rows="departures.flatMap((d) => d.rows)"
+                csv-name="observatoire-migrations-departs-signales"
+                :share-query="{ periode: periodKeySelected }"
+              >
+                <div class="grid gap-8 sm:grid-cols-2">
+                  <div>
+                    <p class="obs-axis-title">Personnes à bord</p>
+                    <MigrationsBarRows :items="departureBars('persons')" />
+                  </div>
+                  <div>
+                    <p class="obs-axis-title">Embarcations</p>
+                    <MigrationsBarRows :items="departureBars('boats')" />
+                  </div>
+                </div>
+                <template #method>
+                  <p>
+                    Embarcations dont le départ a été signalé aux points focaux de l’OIM (outil
+                    <MigrationsSigle s="DAMT" />). Les départs empêchés ne sont pas comptés.
+                  </p>
+                  <p v-if="departures.some((d) => d.totalsFromMap)">
+                    Pour
+                    {{
+                      departures
+                        .filter((d) => d.totalsFromMap)
+                        .map((d) => expandMonths(d.periode).toLowerCase())
+                        .join(', ')
+                    }}, le total est la somme des lieux de la carte du bulletin.
+                  </p>
+                </template>
+              </MigrationsFigure>
+
+              <!-- Opérations des autorités : une autre mesure, à part -->
+              <MigrationsFigure
+                v-if="operations.arrested || operations.boats"
+                id="fig-operations"
+                method="arrivees-departs"
+                :title="`Opérations des autorités sénégalaises en ${operations.year}`"
+                subtitle="Interceptions recensées par le CILMI, distinctes des départs signalés"
+                :periode="operations.year"
+                unite="personnes ; embarcations"
+                :rows="rowsOf(operations.arrested, operations.boats)"
+                csv-name="observatoire-migrations-operations-senegal"
+              >
+                <dl class="obs-keys">
+                  <div v-if="operations.arrested">
+                    <dd class="obs-keys-num obs-num">
+                      {{ formatNumber(operations.arrested.value) }}
+                    </dd>
+                    <dt class="obs-keys-label">personnes interpellées</dt>
+                  </div>
+                  <div v-if="operations.boats">
+                    <dd class="obs-keys-num obs-num">
+                      {{ formatNumber(operations.boats.value) }}
+                    </dd>
+                    <dt class="obs-keys-label">embarcations arraisonnées</dt>
+                  </div>
+                </dl>
+                <template #method>
+                  <p>Valeurs relevées sur le site officiel du CILMI.</p>
+                </template>
+              </MigrationsFigure>
+            </div>
+          </template>
+          <p v-else class="obs-empty">Aucun départ signalé n’est disponible.</p>
         </MigrationsSection>
 
         <!-- ══ 05 · Explorer les territoires : séquence bleu nuit ══ -->
@@ -956,7 +1018,6 @@ useHead({
           numero="05"
           kicker="Carte"
           title="Explorer les territoires"
-          lead="Une carte, trois lectures : la route atlantique, les lieux de départ signalés sur le littoral sénégalais et les événements documentés."
           :share-query="{
             vue: mapView,
             periode: mapView === 'departs' && !mapCumul ? periodKeySelected : '',
@@ -983,12 +1044,10 @@ useHead({
           id="actualites"
           numero="06"
           kicker="Actualités"
-          title="Actualités et chronologie des drames"
-          lead="Les articles de la rédaction, puis les drames documentés, un par un, avec leur bilan et leurs sources."
-          :share-query="{ localite: chronoPlace, 'annee-chrono': chronoYear }"
+          title="Actualités et chronologie"
         >
-          <!-- Articles de Vie-Publique.sn étiquetés « migrations » : trois en tête, illustrés -->
-          <ul v-if="leadArticles.length" class="grid gap-x-8 gap-y-10 md:grid-cols-3">
+          <!-- Articles de Vie-Publique.sn étiquetés « migrations » : absents = bloc absent -->
+          <ul v-if="leadArticles.length" class="mb-14 grid gap-x-8 gap-y-10 md:grid-cols-3">
             <li v-for="item in leadArticles" :key="item.id">
               <NuxtLink :to="item.to" class="group block">
                 <MigrationsPhoto
@@ -998,7 +1057,6 @@ useHead({
                   sizes="(min-width: 768px) 30vw, 100vw"
                   bare
                 />
-                <span v-else class="obs-article-nocover" aria-hidden="true" />
                 <span class="obs-t3 mt-3 block text-xs font-semibold uppercase tracking-wider">
                   {{ item.kind
                   }}<template v-if="item.date"> · {{ formatDate(item.date) }}</template>
@@ -1011,107 +1069,58 @@ useHead({
                 <span v-if="item.excerpt" class="obs-t2 mt-2 block text-[15px] leading-relaxed">
                   {{ item.excerpt }}
                 </span>
-                <span class="obs-accent mt-2 block text-sm font-medium">
-                  Lire sur Vie-Publique.sn
-                </span>
               </NuxtLink>
             </li>
           </ul>
-          <p v-else class="obs-empty max-w-2xl">
-            <template v-if="relatedError">
-              Les articles de Vie-Publique.sn ne sont pas disponibles pour le moment.
-            </template>
-            <template v-else>
-              Aucun article de Vie-Publique.sn n’est encore rattaché à cette rubrique. Les faits
-              documentés figurent dans la chronologie ci-dessous, avec leurs sources.
-            </template>
-          </p>
 
-          <!-- Brèves : les articles suivants -->
-          <div v-if="briefArticles.length" class="mt-10">
-            <h3 class="obs-block-title">Aussi sur Vie-Publique.sn</h3>
-            <ul class="obs-rule mt-4 grid border-t sm:grid-cols-2 sm:gap-x-12">
-              <li v-for="item in briefArticles" :key="item.id" class="obs-rule border-b">
-                <NuxtLink :to="item.to" class="group block py-3.5">
-                  <span class="obs-t1 block text-[15px] font-medium group-hover:underline">
-                    {{ item.title }}
-                  </span>
-                  <span class="obs-t3 mt-0.5 block text-xs">
-                    {{ item.kind
-                    }}<template v-if="item.date"> · {{ formatDate(item.date) }}</template>
-                  </span>
-                </NuxtLink>
-              </li>
-            </ul>
-          </div>
-
-          <!-- Chronologie -->
-          <div class="mt-14">
-            <h3 class="obs-block-title">Chronologie des drames</h3>
-            <p class="obs-t2 mt-2 max-w-2xl text-[15px] leading-relaxed">
-              Chaque événement est daté, situé et sourcé. Un bilan peut évoluer : ses versions
-              successives restent lisibles. Ces chiffres ne s’ajoutent à aucun total de la page.
+          <!-- Chronologie illustrée : les cinq événements les plus récents -->
+          <template v-if="latestEvents.length">
+            <MigrationsTimeline :events="latestEvents" />
+            <p class="mt-10">
+              <MigrationsNavLink :path="MIGRATIONS_PATHS.events" class="obs-cta is-primary">
+                Voir toute la chronologie <span aria-hidden="true">&nbsp;→</span>
+              </MigrationsNavLink>
             </p>
-            <MigrationsChronology
-              v-if="events.length"
-              v-model:place="chronoPlace"
-              v-model:year="chronoYear"
-              class="mt-6"
-              :events="events"
-              :portraits="portraits.linked"
-              @locate="locateEvent"
-            />
-            <div v-else class="obs-emptybox mt-4">
-              <p class="obs-t1 font-semibold">La chronologie est en cours de constitution</p>
-              <p class="obs-t2 mt-2 max-w-2xl text-[15px] leading-relaxed">
-                Chaque drame y sera daté, situé et sourcé : date du fait, lieu et nature de ce lieu,
-                bilan confirmé, provisoire ou inconnu, et ses révisions. Un événement n’est publié
-                qu’après vérification par la rédaction ; aucun bilan n’y est déduit par calcul, ni
-                ajouté aux totaux officiels.
-              </p>
-            </div>
-          </div>
+          </template>
+          <p v-else-if="!leadArticles.length" class="obs-empty">
+            Les premiers événements sont en cours de validation par la rédaction.
+          </p>
         </MigrationsSection>
 
-        <!-- ══ 07 · Les visages du drame : une sélection, l'annuaire a sa page ══ -->
+        <!-- ══ 07 · Les visages du drame : quatre portraits, l'annuaire a sa page ══ -->
         <MigrationsSection
           id="visages"
           numero="07"
           kicker="Portraits"
           title="Les visages du drame"
-          lead="Des familles recherchent un proche dont elles sont sans nouvelles. Ces portraits retracent leur histoire et les dernières informations vérifiées."
+          lead="Des familles recherchent un proche parti vers les Canaries et dont elles sont sans nouvelles."
         >
+          <!-- Tant qu'aucun portrait n'est publié : le littoral, jamais un visage -->
+          <MigrationsPhoto
+            v-if="photos['visages'] && !portraits.selection.length"
+            :photo="photos['visages']"
+            ratio="21/9"
+            sizes="(min-width: 1024px) 60rem, 100vw"
+            class="mb-8"
+          />
           <template v-if="portraits.selection.length">
             <MigrationsPortraitGrid :portraits="portraits.selection" />
             <p class="mt-10">
               <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta is-primary">
-                Découvrir tous les portraits <span aria-hidden="true">&nbsp;→</span>
+                Voir tous les portraits <span aria-hidden="true">&nbsp;→</span>
               </MigrationsNavLink>
+            </p>
+            <!-- Mention du journaliste partenaire : affichée seulement après son accord -->
+            <p
+              v-if="portraits.attribution"
+              class="obs-t3 mt-8 max-w-2xl text-[13px] leading-relaxed"
+            >
+              Avec le travail de documentation du journaliste Ayoba Faye, initiative
+              #PortésDisparus.
             </p>
           </template>
-          <!-- État vide : dit ce qui sera publié, sans rien simuler -->
-          <div v-else class="obs-portrait-empty">
-            <p class="obs-serif obs-t1 text-2xl leading-snug sm:text-[28px]">
-              Les premiers portraits sont en cours de vérification.
-            </p>
-            <p class="obs-t2 mt-4 max-w-xl text-[15px] leading-relaxed">
-              Chaque portrait est publié avec l’accord de la famille, après vérification de la
-              situation actuelle de la personne. Aucun n’est mis en ligne automatiquement.
-            </p>
-            <p class="mt-5 text-[15px]">
-              <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
-                En savoir plus sur cette rubrique
-              </MigrationsNavLink>
-            </p>
-          </div>
-          <p class="obs-t3 mt-10 max-w-2xl text-[13px] leading-relaxed">
-            <!-- Mention du journaliste partenaire : affichée seulement après son accord -->
-            <template v-if="portraits.attribution">
-              Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par
-              le journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
-            </template>
-            Ces portraits ne sont ni un bilan, ni une liste complète : ils ne s’ajoutent à aucun
-            décompte de cette page.
+          <p v-else class="obs-empty">
+            Les premiers portraits sont en cours de vérification avec les familles.
           </p>
         </MigrationsSection>
       </div>
@@ -1125,16 +1134,10 @@ useHead({
             D’où viennent ces données ?
           </h2>
           <p class="obs-t2 mt-4 max-w-2xl text-[15px] leading-relaxed sm:text-base">
-            L’Observatoire croise les données du ministère espagnol de l’Intérieur, du Comité
-            interministériel de lutte contre la migration irrégulière (<MigrationsSigle
-              s="CILMI"
-            />, Sénégal), de l’Organisation internationale pour les migrations (<MigrationsSigle
-              s="OIM"
-            />), de <MigrationsSigle s="Frontex" /> et du collectif Caminando Fronteras.
-          </p>
-          <p class="obs-t2 mt-3 max-w-2xl text-[15px] leading-relaxed sm:text-base">
-            Les méthodes de recensement et les périodes couvertes varient selon les organismes.
-            Certaines données restent partielles.
+            Du ministère espagnol de l’Intérieur, du Comité interministériel de lutte contre la
+            migration irrégulière (<MigrationsSigle s="CILMI" />, Sénégal), de l’Organisation
+            internationale pour les migrations (<MigrationsSigle s="OIM" />), de
+            <MigrationsSigle s="Frontex" /> et du collectif Caminando Fronteras.
           </p>
           <p class="obs-t3 mt-3 text-[13px]">Données consolidées le {{ consolidation }}.</p>
         </div>
@@ -1176,26 +1179,56 @@ useHead({
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.25rem 1.25rem 2rem;
+  padding: 0.25rem 1.25rem 1.5rem;
 }
 
+/* Sous la carte : le pays survolé, ou un bouton discret qui dit ce que sont les courbes. */
 .theme-migrations .obs-hero-legend {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
   max-width: 21rem;
-  margin-top: 0.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   color: var(--obs-ink-3);
   font-size: 0.75rem;
   line-height: 1.45;
   text-align: center;
 }
 
-.theme-migrations .obs-hero-legend-arc {
-  display: inline-block;
-  width: 1.4rem;
-  height: 0.5rem;
-  margin-right: 0.35rem;
-  border-top: 1.5px solid var(--obs-map-arc);
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  vertical-align: -0.1rem;
+.theme-migrations .obs-hero-info {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--obs-ink-3);
+}
+
+.theme-migrations .obs-hero-info:hover,
+.theme-migrations .obs-hero-info[aria-expanded='true'] {
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-hero-note {
+  display: none;
+  max-width: 17rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 6px;
+  background: var(--obs-surface-2);
+  color: var(--obs-ink-2);
+  text-align: left;
+}
+
+.theme-migrations .obs-hero-legend.is-open .obs-hero-note {
+  display: block;
+}
+
+@media (hover: hover) {
+  .theme-migrations .obs-hero-info:hover + .obs-hero-note {
+    display: block;
+  }
 }
 
 .theme-migrations .obs-demo {
@@ -1251,11 +1284,20 @@ useHead({
   .theme-migrations .obs-hero-legend {
     /* Dans l'océan, à gauche des côtes : la légende ne recouvre aucun pays. */
     position: absolute;
-    bottom: 1.25rem;
+    bottom: 1rem;
     left: 4%;
-    max-width: clamp(9.5rem, 15vw, 12.5rem);
-    margin: 0;
+    max-width: 15rem;
+    align-items: flex-start;
+    justify-content: flex-end;
     text-align: left;
+  }
+
+  /* La note s'ouvre au-dessus du bouton, sans rien déplacer. */
+  .theme-migrations .obs-hero-note {
+    position: absolute;
+    bottom: calc(100% - 0.25rem);
+    left: 0;
+    width: 15rem;
   }
 
   .theme-migrations .obs-hero-map {
@@ -1302,20 +1344,30 @@ useHead({
 
 .theme-migrations .obs-hero-stats {
   display: grid;
+  padding-bottom: 1.25rem;
   border-top: 1px solid var(--obs-rule);
 }
 
-.theme-migrations .obs-hero-stats > li {
-  border-bottom: 1px solid var(--obs-rule);
+.theme-migrations .obs-hero-stats > li + li {
+  border-top: 1px solid var(--obs-rule);
 }
 
-/* Téléphone : chiffre à gauche, lecture à droite — trois lignes compactes. */
+/* Chaque indicateur est un lien vers sa section : pas de soulignement permanent,
+   un fond discret au survol et au focus. Téléphone : chiffre à gauche, lecture à droite. */
 .theme-migrations .obs-hero-stat {
   display: grid;
   grid-template-columns: 6.6rem minmax(0, 1fr);
   gap: 0.9rem;
   align-items: start;
-  padding: 0.95rem 0;
+  margin-inline: -0.6rem;
+  padding: 0.95rem 0.6rem;
+  border-radius: 6px;
+  transition: background-color 0.15s;
+}
+
+.theme-migrations .obs-hero-stat:hover,
+.theme-migrations .obs-hero-stat:focus-visible {
+  background: rgb(255 255 255 / 0.06);
 }
 
 .theme-migrations .obs-hero-num {
@@ -1327,47 +1379,54 @@ useHead({
   letter-spacing: -0.02em;
 }
 
+.theme-migrations .obs-hero-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--obs-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.theme-migrations .obs-hero-meta {
+  display: block;
+  color: var(--obs-ink-3);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
 @media (min-width: 768px) {
   .theme-migrations .obs-hero-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-bottom: 1px solid var(--obs-rule);
+    gap: 1.5rem;
+    padding-block: 0.75rem 1.75rem;
   }
 
-  .theme-migrations .obs-hero-stats > li {
-    border-bottom: 0;
+  .theme-migrations .obs-hero-stats > li + li {
+    border-top: 0;
   }
 
   .theme-migrations .obs-hero-stat {
     display: block;
-    padding: 1.6rem 2rem 1.6rem 0;
-  }
-
-  .theme-migrations .obs-hero-stats > li + li .obs-hero-stat {
-    padding-left: 2rem;
-  }
-
-  .theme-migrations .obs-hero-stats > li + li {
-    border-left: 1px solid var(--obs-rule);
+    height: 100%;
+    margin-inline: -1rem;
+    padding: 1rem;
   }
 
   .theme-migrations .obs-hero-num {
-    margin-bottom: 0.55rem;
+    margin-bottom: 0.6rem;
     font-size: 2.75rem;
     line-height: 1;
   }
 }
 
 /* ── Sections ── */
-.theme-migrations .obs-block {
-  padding-top: 1.25rem;
-  border-top: 2px solid var(--obs-ink);
-}
-
+/* Sous-titres : la hiérarchie typographique et l'espace suffisent, sans filet. */
 .theme-migrations .obs-block-who {
   max-width: 44rem;
   margin-top: 0.5rem;
   color: var(--obs-ink-2);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.6;
 }
 
@@ -1380,58 +1439,211 @@ useHead({
   text-transform: uppercase;
 }
 
-/* Avertissement : filet + texte, lisible sans la couleur */
-.theme-migrations .obs-warning {
-  padding-left: 0.875rem;
-  border-left: 2px solid var(--obs-data-2);
-  color: var(--obs-ink-2);
-  font-size: 0.875rem;
-  line-height: 1.55;
+/* Chiffres clés d'un bloc : deux ou trois valeurs, sans cadre. */
+.theme-migrations .obs-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2.75rem;
 }
 
-.theme-migrations .obs-warning strong {
+.theme-migrations .obs-keys-num {
   color: var(--obs-ink);
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.theme-migrations .obs-keys-label {
+  margin-top: 0.4rem;
+  color: var(--obs-ink-2);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+/* Évolution entre deux périodes, au-dessus des barres. */
+.theme-migrations .obs-delta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  color: var(--obs-ink-2);
+  font-size: 0.875rem;
+}
+
+.theme-migrations .obs-delta strong {
+  color: var(--obs-ink);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* Tableau CILMI / Frontex : deux lignes, de grands chiffres. */
+.theme-migrations .obs-compare th,
+.theme-migrations .obs-compare td {
+  padding: 0.8rem 0 0.8rem 1rem;
+  border-bottom: 1px solid var(--obs-rule);
+}
+
+.theme-migrations .obs-compare :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.theme-migrations .obs-compare thead th {
+  padding-block: 0 0.5rem;
+  color: var(--obs-ink-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.theme-migrations .obs-compare tbody th {
+  color: var(--obs-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.theme-migrations .obs-compare tbody td {
+  color: var(--obs-ink);
+  font-size: clamp(1.15rem, 4.5vw, 1.5rem);
+  font-weight: 600;
 }
 
 /* ── Séquences bleu nuit (bilan humain, carte) ── */
 .theme-migrations .obs-sequence,
 .theme-migrations .obs-explorer {
   margin-inline: -1.25rem;
-  padding: 2.5rem 1.25rem;
+}
+
+.theme-migrations .obs-explorer,
+.theme-migrations .obs-sequence-text {
+  padding: 2.25rem 1.25rem;
+}
+
+/* Bilan humain : chiffre et texte sur bleu océan, photographie à côté. */
+.theme-migrations .obs-sequence {
+  display: grid;
+  overflow: hidden;
+}
+
+.theme-migrations .obs-sequence-photo .obs-photo-frame {
+  aspect-ratio: 16 / 9 !important;
+}
+
+.theme-migrations .obs-sequence-photo figcaption {
+  margin: 0;
+  padding: 0.5rem 1.25rem 0.75rem;
+}
+
+.theme-migrations .obs-sequence-num {
+  color: var(--obs-sand);
+  font-size: clamp(4rem, 14vw, 7.5rem);
+  line-height: 0.95;
 }
 
 @media (min-width: 640px) {
   .theme-migrations .obs-sequence,
   .theme-migrations .obs-explorer {
     margin-inline: 0;
-    padding: 3rem 2.5rem;
     border-radius: 8px;
+  }
+
+  .theme-migrations .obs-explorer,
+  .theme-migrations .obs-sequence-text {
+    padding: 3rem 2.5rem;
   }
 }
 
-.theme-migrations .obs-sequence-num {
-  color: var(--obs-sand);
-  font-size: clamp(4rem, 12vw, 7.5rem);
-  line-height: 0.95;
+@media (min-width: 1024px) {
+  .theme-migrations .obs-sequence.has-photo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: stretch;
+  }
+
+  .theme-migrations .obs-sequence-text {
+    align-self: center;
+  }
+
+  .theme-migrations .obs-sequence-photo {
+    position: relative;
+    min-height: 26rem;
+  }
+
+  .theme-migrations .obs-sequence-photo .obs-photo-frame {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto !important;
+  }
+
+  /* Le crédit se lit sur l'image, en bas. */
+  .theme-migrations .obs-sequence-photo figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 2rem 1rem 0.6rem;
+    background: linear-gradient(transparent, rgb(7 29 43 / 0.82));
+    color: #c9d8de;
+  }
 }
 
-/* ── Actualités ── */
-/* Article sans image : un filet tient la place, sans faux visuel. */
-.theme-migrations .obs-article-nocover {
-  display: block;
-  border-top: 2px solid var(--obs-ink);
+/* ── Qui part du Sénégal ? : ouverture sur fond sable clair ── */
+.theme-migrations .obs-shore {
+  display: grid;
+  overflow: hidden;
+  margin-inline: -1.25rem;
+  background: #faf5e9;
 }
 
-.theme-migrations .obs-featured {
-  padding-bottom: 2rem;
-  border-bottom: 1px solid var(--obs-rule);
+.theme-migrations .obs-shore-text {
+  padding: 1.75rem 1.25rem 2rem;
 }
 
-/* ── Les visages du drame : état vide ── */
-.theme-migrations .obs-portrait-empty {
-  max-width: 44rem;
-  padding: 2rem 0 0.5rem;
-  border-top: 2px solid var(--obs-ink);
+.theme-migrations .obs-shore-photo figcaption {
+  margin: 0;
+  padding: 0.5rem 1.25rem 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .theme-migrations .obs-shore {
+    margin-inline: 0;
+    border-radius: 8px;
+  }
+
+  .theme-migrations .obs-shore-text {
+    padding: 2.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .theme-migrations .obs-shore.has-photo {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+
+  .theme-migrations .obs-shore-text {
+    align-self: center;
+  }
+
+  .theme-migrations .obs-shore-photo {
+    position: relative;
+    min-height: 22rem;
+  }
+
+  .theme-migrations .obs-shore-photo .obs-photo-frame {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto !important;
+  }
+
+  .theme-migrations .obs-shore-photo figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 2rem 1rem 0.6rem;
+    background: linear-gradient(transparent, rgb(7 29 43 / 0.78));
+    color: #e6edf0;
+  }
+
+  .theme-migrations .obs-shore-photo figcaption :is(span, a) {
+    color: inherit;
+  }
 }
 
 /* ── Fin de page : d'où viennent ces données ? ── */

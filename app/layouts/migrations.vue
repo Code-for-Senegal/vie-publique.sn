@@ -36,6 +36,7 @@ const path = computed(() => route.path.replace(/\/$/, ''));
 const onDashboard = computed(() => path.value === MIGRATIONS_PATHS.dashboard);
 const onResources = computed(() => path.value === MIGRATIONS_PATHS.resources);
 const onFaces = computed(() => path.value.startsWith(MIGRATIONS_PATHS.faces));
+const onEvents = computed(() => path.value.startsWith(MIGRATIONS_PATHS.events));
 /** Fiche nominative d'un portrait : jamais référencée. */
 const onSheet = computed(() => path.value.startsWith(`${MIGRATIONS_PATHS.faces}/`));
 
@@ -54,26 +55,26 @@ const exploreIds = MIGRATIONS_EXPLORE.map((entry) => entry.id);
 const isActive = computed(() => ({
   dashboard: dashboardSection.value === 'vue-ensemble',
   explore: !!dashboardSection.value && exploreIds.includes(dashboardSection.value),
-  news: dashboardSection.value === 'actualites',
+  news: dashboardSection.value === 'actualites' || onEvents.value,
   faces: dashboardSection.value === 'visages' || onFaces.value,
   resources: onResources.value,
 }));
 
 /** Rubrique affichée dans la barre du téléphone. */
 const mobileTitle = computed(() => {
-  if (onFaces.value) return 'Les visages du drame';
-  return (
-    pageSections.value.find((s) => s.id === active.value)?.label ??
-    pageSections.value[0]?.label ??
-    'Observatoire des migrations'
-  );
+  if (onFaces.value) return 'Portraits';
+  if (onEvents.value) return 'Chronologie';
+  // Intitulé court quand il existe : rien n'est tronqué sur un petit écran.
+  const section = pageSections.value.find((s) => s.id === active.value) ?? pageSections.value[0];
+  return section ? (section.short ?? section.label) : 'Observatoire';
 });
 
 /** Autres destinations, sous le sommaire du menu mobile. */
 const mobileEntries = computed(() => {
-  const { dashboard, faces, resources } = MIGRATIONS_PATHS;
+  const { dashboard, faces, resources, events } = MIGRATIONS_PATHS;
   if (onDashboard.value) {
     return [
+      { label: 'Toute la chronologie', path: events, current: false },
       { label: 'Tous les portraits', path: faces, current: false },
       { label: 'Sources et méthodologie', path: resources, current: false },
     ];
@@ -81,7 +82,8 @@ const mobileEntries = computed(() => {
   return [
     { label: 'Tableau de bord', path: dashboard, current: false },
     ...MIGRATIONS_EXPLORE.map((e) => ({ label: e.label, path: dashboard, hash: e.id, sub: true })),
-    { label: 'Actualités et chronologie', path: dashboard, hash: 'actualites', current: false },
+    { label: 'Actualités', path: dashboard, hash: 'actualites', current: false },
+    { label: 'Chronologie des événements', path: events, current: path.value === events },
     { label: 'Les visages du drame', path: faces, current: path.value === faces },
     { label: 'Sources et méthodologie', path: resources, current: onResources.value },
   ] as { label: string; path: string; hash?: string; sub?: boolean; current?: boolean }[];

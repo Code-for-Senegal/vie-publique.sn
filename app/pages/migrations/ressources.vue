@@ -2,6 +2,7 @@
 import { formatNumber } from '#shared/format';
 import { AUDIT_LABELS, expandMonths } from '#shared/migrations';
 import libraryJson from '~/assets/data/migrations/bibliotheque.json';
+import photosJson from '~/assets/data/migrations/photos.json';
 import {
   MIGRATIONS_METHODS,
   MIGRATIONS_PATHS,
@@ -59,80 +60,62 @@ const consolidation = formatDate(`${library.dateConsolidation}T00:00:00Z`);
 // ─── 01 · Bibliothèque documentaire ──────────────────────────────────────────
 
 const documents = library.documents;
-const docGroups = [...new Set(documents.map((d) => d.groupe))];
-const docCategories = [
-  ...new Set(documents.map((d) => d.categorie).filter((c): c is string => !!c)),
-];
+/** Logos officiels du catalogue : seulement ceux qui sont librement réutilisables. */
+const logos = ((photosJson as { logos?: unknown }).logos ?? {}) as Record<
+  string,
+  { src: string; alt: string } | null
+>;
+const ORG_SHORT: Record<string, string> = { 'interieur-espagne': 'Espagne' };
+const orgTiles = library.organismes.map((org) => ({
+  id: org.id,
+  groupe: org.groupe,
+  label: ORG_SHORT[org.id] ?? org.sigle ?? org.nom,
+}));
+const docGroups = orgTiles.map((tile) => tile.groupe);
 // Le filtre propose les années récentes ; une série longue reste trouvable par chacune.
 const docYears = [...new Set(documents.flatMap((d) => d.annees))]
   .sort((a, b) => b - a)
   .slice(0, 4)
   .map(String);
 
-const docSearch = ref(queryValue('q'));
 const docGroup = ref(docGroups.includes(queryValue('organisme')) ? queryValue('organisme') : '');
 const docYear = ref(docYears.includes(queryValue('annee')) ? queryValue('annee') : '');
-const docCategory = ref(
-  docCategories.includes(queryValue('categorie')) ? queryValue('categorie') : '',
-);
-const docSort = ref<'recent' | 'ancien'>(queryValue('tri') === 'ancien' ? 'ancien' : 'recent');
 
-const haystack = new Map(
-  documents.map((d) => [
-    d.id,
-    fold(
-      [
-        d.publication,
-        d.organisme,
-        d.description,
-        d.nature,
-        d.periode,
-        d.categorie,
-        ...d.indicateurs,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    ),
-  ]),
-);
-const docsShown = computed(() => {
-  const words = fold(docSearch.value.trim()).split(/\s+/).filter(Boolean);
-  return documents
+// Toujours du plus récent au plus ancien.
+const docsShown = computed(() =>
+  documents
     .filter(
       (d) =>
-        words.every((word) => haystack.get(d.id)!.includes(word)) &&
         (!docGroup.value || d.groupe === docGroup.value) &&
-        (!docYear.value || d.annees.includes(Number(docYear.value))) &&
-        (!docCategory.value || d.categorie === docCategory.value),
+        (!docYear.value || d.annees.includes(Number(docYear.value))),
     )
-    .sort((a, b) =>
-      docSort.value === 'recent' ? b.tri.localeCompare(a.tri) : a.tri.localeCompare(b.tri),
-    );
-});
-const docFiltering = computed(
-  () => !!(docSearch.value.trim() || docGroup.value || docYear.value || docCategory.value),
+    .sort((a, b) => b.tri.localeCompare(a.tri)),
 );
+const docFiltering = computed(() => !!(docGroup.value || docYear.value));
 const resetDocs = () => {
-  docSearch.value = '';
   docGroup.value = '';
   docYear.value = '';
-  docCategory.value = '';
+};
+/** Depuis le catalogue : la bibliothèque, filtrée sur un organisme. */
+const showDocsOf = (groupe: string) => {
+  docGroup.value = groupe;
+  docYear.value = '';
 };
 
 /** Années couvertes, en bref (« 2023–2024 »), pour la couverture typographique. */
 const yearSpan = (doc: MigrationsLibraryDocument) =>
   doc.annees.length > 1 ? `${doc.annees[0]}–${doc.annees.at(-1)}` : String(doc.annees[0] ?? '');
 /**
- * Bouton du fichier : proposé seulement pour un document que nous avons
- * effectivement ouvert. Le fichier reste chez son éditeur.
+ * Bouton du fichier, libellé selon ce qui se passe réellement au clic. Proposé
+ * seulement pour un document que nous avons effectivement ouvert ; le fichier
+ * reste chez son éditeur. Sinon, seul le lien vers la publication est donné.
  */
 const fileLabel = (doc: MigrationsLibraryDocument) => {
   if (!doc.recupere || !doc.urlDocument) return null;
-  if (/\.pdf($|\?)/i.test(doc.urlDocument)) return 'Consulter ou télécharger le PDF';
-  if (/\.xlsx?($|\?)/i.test(doc.urlDocument)) return 'Télécharger le fichier (Excel)';
+  if (/\.pdf($|\?)/i.test(doc.urlDocument)) return 'Consulter le PDF';
+  if (/\.xlsx?($|\?)/i.test(doc.urlDocument)) return 'Télécharger le fichier Excel';
   return 'Consulter le document';
 };
-const docById = new Map(documents.map((d) => [d.id, d]));
 
 // Documents publics de Vie-Publique.sn (Directus, lecture seule) : omis en cas d'échec.
 const { data: siteDocuments } = await useAsyncData<MigrationsRelatedItem[]>(
@@ -145,6 +128,8 @@ const { data: siteDocuments } = await useAsyncData<MigrationsRelatedItem[]>(
 
 const latestToll = toll.filter((t) => !t.partial && t.atlantic).at(-1) ?? null;
 const lastDeparture = departures.at(-1) ?? null;
+/** Années ENTIÈRES de la série Frontex : les seules dont on cite le total. */
+const frontexFull = model.frontex.years.filter((y) => y.complete).slice(-2);
 const auditCounts = (Object.keys(AUDIT_LABELS) as MigrationsAuditStatus[])
   .map((status) => ({
     status,
@@ -234,15 +219,16 @@ useHead({
   <div>
     <MigrationsPageBand title="Sources et méthodologie" crumb="Sources et méthodologie">
       <p>
-        Chaque chiffre de l’Observatoire vient d’une publication identifiée. Nous relevons les
-        données dans les documents des organismes, nous notons ce qui a pu être vérifié, et nous ne
-        rapprochons pas des mesures qui ne comptent pas la même chose.
+        Retrouvez les rapports, les jeux de données et les méthodes utilisés pour documenter les
+        migrations sur la route atlantique.
       </p>
       <template #nav>
         <nav aria-label="Sections de la page" class="mt-7 lg:hidden">
           <ul class="flex flex-wrap gap-2">
             <li v-for="section in MIGRATIONS_RESOURCE_SECTIONS" :key="section.id">
-              <a :href="`#${section.id}`" class="obs-chip is-small">{{ section.label }}</a>
+              <a :href="`#${section.id}`" class="obs-chip is-small">
+                {{ section.short ?? section.label }}
+              </a>
             </li>
           </ul>
         </nav>
@@ -267,73 +253,50 @@ useHead({
           numero="01"
           kicker="Bibliothèque"
           title="Bibliothèque documentaire"
-          lead="Les rapports, bulletins et jeux de données dont viennent les chiffres du tableau de bord."
-          :share-query="{
-            q: docSearch.trim(),
-            organisme: docGroup,
-            annee: docYear,
-            categorie: docCategory,
-            tri: docSort === 'ancien' ? 'ancien' : '',
-          }"
+          :share-query="{ organisme: docGroup, annee: docYear }"
         >
-          <!-- Recherche, filtres, tri -->
-          <div class="obs-filters">
-            <label class="is-wide block min-w-0">
-              <span class="obs-t3 block text-sm">Rechercher un document</span>
-              <input
-                v-model="docSearch"
-                type="search"
-                autocomplete="off"
-                enterkeyhint="search"
-                placeholder="Titre, organisme, indicateur…"
-                class="obs-input mt-1"
-              />
-            </label>
-            <label class="block min-w-0">
-              <span class="obs-t3 block text-sm">Organisme</span>
-              <select v-model="docGroup" class="obs-input mt-1">
-                <option value="">Tous les organismes</option>
-                <option v-for="group in docGroups" :key="group" :value="group">{{ group }}</option>
-              </select>
-            </label>
-            <label class="block">
-              <span class="obs-t3 block text-sm">Année couverte</span>
-              <select v-model="docYear" class="obs-input mt-1">
-                <option value="">Toutes les années</option>
+          <!-- Deux filtres : l'organisme (tuiles) et l'année -->
+          <div class="obs-lib-filters">
+            <div role="group" aria-label="Filtrer par organisme" class="obs-lib-tiles">
+              <button
+                type="button"
+                class="obs-lib-tile"
+                :aria-pressed="!docGroup"
+                @click="docGroup = ''"
+              >
+                Tous
+              </button>
+              <button
+                v-for="tile in orgTiles"
+                :key="tile.id"
+                type="button"
+                class="obs-lib-tile"
+                :aria-pressed="docGroup === tile.groupe"
+                @click="docGroup = docGroup === tile.groupe ? '' : tile.groupe"
+              >
+                {{ tile.label }}
+              </button>
+            </div>
+            <label class="obs-lib-year">
+              <span class="obs-t3 text-sm">Année</span>
+              <select v-model="docYear" class="obs-input">
+                <option value="">Toutes</option>
                 <option v-for="y in docYears" :key="y" :value="y">{{ y }}</option>
               </select>
             </label>
-            <label class="block min-w-0">
-              <span class="obs-t3 block text-sm">Catégorie</span>
-              <select v-model="docCategory" class="obs-input mt-1">
-                <option value="">Toutes les catégories</option>
-                <option v-for="category in docCategories" :key="category" :value="category">
-                  {{ category }}
-                </option>
-              </select>
-            </label>
-            <label class="block min-w-0">
-              <span class="obs-t3 block text-sm">Trier par date</span>
-              <select v-model="docSort" class="obs-input mt-1">
-                <option value="recent">Les plus récents d’abord</option>
-                <option value="ancien">Les plus anciens d’abord</option>
-              </select>
-            </label>
           </div>
-          <p id="documents-compte" class="obs-t3 mt-5 text-sm" aria-live="polite">
+          <p id="documents-compte" class="obs-t3 mt-4 text-sm" aria-live="polite">
             <template v-if="docFiltering">
               {{ plural(docsShown.length, 'document') }} sur {{ documents.length }}
               ·
-              <button type="button" class="obs-link" @click="resetDocs">
-                Réinitialiser les filtres
-              </button>
+              <button type="button" class="obs-link" @click="resetDocs">Tout afficher</button>
             </template>
             <template v-else>{{ plural(documents.length, 'document') }}</template>
           </p>
 
-          <ul v-if="docsShown.length" class="obs-docs mt-6">
-            <li v-for="doc in docsShown" :id="`doc-${doc.id}`" :key="doc.id" class="obs-doc">
-              <!-- Couverture réelle si le document a été récupéré ; sinon cartouche typographique -->
+          <ul v-if="docsShown.length" class="obs-rule obs-lib mt-3 border-t">
+            <li v-for="doc in docsShown" :id="`doc-${doc.id}`" :key="doc.id" class="obs-lib-row">
+              <!-- Couverture réelle si le document a été récupéré ; sinon vignette typographique -->
               <img
                 v-if="doc.couverture"
                 :src="doc.couverture"
@@ -342,97 +305,85 @@ useHead({
                 decoding="async"
                 width="348"
                 height="440"
-                class="obs-doc-cover"
+                class="obs-lib-cover"
               />
-              <span v-else class="obs-doc-cover is-type" aria-hidden="true">
-                <span class="obs-doc-cover-org">{{ doc.groupe }}</span>
-                <span class="obs-doc-cover-year obs-num">{{ yearSpan(doc) }}</span>
+              <span v-else class="obs-lib-cover is-type" aria-hidden="true">
+                <span>{{ doc.groupe }}</span>
+                <span class="obs-num">{{ yearSpan(doc) }}</span>
               </span>
 
-              <div class="min-w-0">
-                <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
-                  {{ doc.organisme }}
-                </p>
-                <h3 class="obs-t1 mt-1 text-[17px] font-semibold leading-snug">
+              <div class="obs-lib-text">
+                <h3 class="obs-t1 text-[16px] font-semibold leading-snug">
                   {{ doc.publication }}
                 </h3>
-                <p v-if="doc.categorie" class="obs-t3 mt-0.5 text-sm">{{ doc.categorie }}</p>
-              </div>
-
-              <div class="obs-doc-body">
-                <p v-if="doc.description" class="obs-t2 text-[15px] leading-relaxed">
-                  {{ doc.description }}
+                <p class="obs-t3 mt-0.5 text-[13px]">
+                  {{ doc.organisme
+                  }}<template v-if="doc.periode || doc.annees.length">
+                    · {{ doc.periode ?? yearSpan(doc) }}</template
+                  >
                 </p>
-                <dl class="obs-doc-facts">
-                  <div v-if="doc.publieLe">
-                    <dt>Publication</dt>
-                    <dd>{{ doc.publieLe }}</dd>
-                  </div>
-                  <div v-if="doc.periode">
-                    <dt>Période couverte</dt>
-                    <dd>{{ doc.periode }}</dd>
-                  </div>
-                </dl>
-                <!-- Le reste de la notice se déplie : la grille reste courte sur téléphone -->
-                <details class="obs-doc-more">
+                <p v-if="doc.description" class="obs-lib-desc obs-t2">{{ doc.description }}</p>
+                <details class="obs-lib-more">
                   <summary>
-                    Indicateurs et limites<span class="sr-only"> : {{ doc.publication }}</span>
+                    Détails<span class="sr-only"> : {{ doc.publication }}</span>
                   </summary>
-                  <dl class="obs-doc-facts">
-                    <div v-if="doc.indicateurs.length">
-                      <dt>Indicateurs concernés</dt>
-                      <dd>{{ doc.indicateurs.join(' · ') }}</dd>
-                    </div>
-                    <div v-else>
-                      <dt>Indicateurs concernés</dt>
-                      <dd>Aucun : document cité pour le recoupement.</dd>
-                    </div>
-                    <div v-if="doc.limites">
-                      <dt>À savoir</dt>
-                      <dd>{{ doc.limites }}</dd>
+                  <dl class="obs-lib-facts">
+                    <div v-if="doc.publieLe">
+                      <dt>Publication</dt>
+                      <dd>{{ doc.publieLe }}</dd>
                     </div>
                     <div v-if="doc.langue">
                       <dt>Langue</dt>
                       <dd class="first-letter:uppercase">{{ doc.langue }}</dd>
                     </div>
+                    <div v-if="doc.nature">
+                      <dt>Nature</dt>
+                      <dd>{{ doc.nature }}</dd>
+                    </div>
+                    <div v-if="doc.indicateurs.length">
+                      <dt>Indicateurs</dt>
+                      <dd>{{ doc.indicateurs.join(' · ') }}</dd>
+                    </div>
+                    <div v-if="doc.limites">
+                      <dt>Limites</dt>
+                      <dd>{{ doc.limites }}</dd>
+                    </div>
                   </dl>
                 </details>
-                <p class="obs-touch-group mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                  <a
-                    v-if="fileLabel(doc)"
-                    :href="doc.urlDocument!"
-                    target="_blank"
-                    rel="noopener"
-                    class="obs-doc-button"
-                  >
-                    {{ fileLabel(doc) }}
-                    <span class="sr-only">
-                      : {{ doc.publication }}, {{ doc.organisme }} (nouvel onglet)
-                    </span>
-                  </a>
-                  <a :href="doc.url" target="_blank" rel="noopener" class="obs-link">
-                    Publication originale<span class="sr-only">
-                      : {{ doc.publication }}, {{ doc.organisme }} (nouvel onglet)</span
-                    >
-                  </a>
-                </p>
-                <p v-if="!doc.recupere" class="obs-t3 mt-2 text-xs leading-relaxed">
-                  Document consulté sur le site de l’éditeur ; aucune copie n’a pu être contrôlée
-                  par nos soins.
-                </p>
               </div>
+
+              <p class="obs-lib-actions">
+                <a
+                  v-if="fileLabel(doc)"
+                  :href="doc.urlDocument!"
+                  target="_blank"
+                  rel="noopener"
+                  class="obs-lib-button"
+                >
+                  {{ fileLabel(doc) }}
+                  <span class="sr-only">
+                    : {{ doc.publication }}, {{ doc.organisme }} (nouvel onglet)
+                  </span>
+                </a>
+                <a
+                  :href="doc.url"
+                  target="_blank"
+                  rel="noopener"
+                  :class="fileLabel(doc) ? 'obs-link text-sm' : 'obs-lib-button'"
+                >
+                  Consulter la publication<span class="sr-only">
+                    : {{ doc.publication }}, {{ doc.organisme }} (nouvel onglet)</span
+                  >
+                </a>
+              </p>
             </li>
           </ul>
           <p v-else class="obs-t2 mt-6 text-[15px]">
-            Aucun document ne correspond à ces filtres.
+            Aucun document pour ces critères.
             <button type="button" class="obs-link" @click="resetDocs">Tout afficher</button>
           </p>
-          <p class="obs-t3 mt-8 max-w-2xl text-xs leading-relaxed">
-            Les documents restent hébergés par leurs éditeurs : le bouton ouvre le fichier
-            d’origine, que le navigateur permet d’enregistrer. Il n’est proposé que pour les
-            documents que nous avons effectivement ouverts. Tri : date de publication lorsqu’elle
-            est connue, sinon fin de la période couverte. Les couvertures reproduisent la première
-            page des publications, © leurs éditeurs.
+          <p class="obs-t3 mt-6 max-w-2xl text-xs leading-relaxed">
+            Les documents restent hébergés par leurs éditeurs. Couvertures © leurs éditeurs.
           </p>
 
           <!-- Documents publics de Vie-Publique.sn : omis s'ils sont indisponibles -->
@@ -459,89 +410,61 @@ useHead({
           id="sources"
           numero="02"
           kicker="Sources"
-          title="Catalogue des sources"
-          :lead="`${plural(library.organismes.length, 'organisme')} produisent les données reprises par l’Observatoire. Aucun ne mesure la même chose.`"
+          title="Les organismes qui produisent les données"
+          lead="Aucun ne mesure la même chose. L’Observatoire cite leurs publications ; il n’est le partenaire d’aucun d’eux."
         >
-          <ul class="obs-orgs">
+          <ul class="obs-src">
             <li
               v-for="org in library.organismes"
               :id="`source-${org.id}`"
               :key="org.id"
-              class="obs-org"
+              class="obs-src-card"
             >
-              <h3 class="obs-t1 text-[19px] font-semibold leading-snug">
-                {{ org.nom }}
-                <span v-if="org.sigle" class="obs-tag">{{ org.sigle }}</span>
-              </h3>
-              <p class="obs-t2 mt-2 max-w-3xl text-[15px] leading-relaxed">{{ org.description }}</p>
-
-              <dl class="obs-org-facts">
+              <div class="obs-src-head">
+                <img
+                  v-if="logos[org.id]"
+                  :src="logos[org.id]!.src"
+                  :alt="logos[org.id]!.alt"
+                  loading="lazy"
+                  decoding="async"
+                  class="obs-src-logo"
+                />
+                <h3 class="obs-t1 text-[17px] font-semibold leading-snug">
+                  {{ org.nom }}<template v-if="org.sigle"> ({{ org.sigle }})</template>
+                </h3>
+              </div>
+              <p class="obs-t2 mt-2 text-[15px] leading-relaxed">{{ org.description }}</p>
+              <dl class="obs-src-facts">
                 <div>
-                  <dt>Données produites</dt>
+                  <dt>Données</dt>
                   <dd>{{ org.donnees }}</dd>
                 </div>
                 <div>
-                  <dt>Périmètre géographique</dt>
+                  <dt>Périmètre</dt>
                   <dd>{{ org.perimetre }}</dd>
-                </div>
-                <div>
-                  <dt>Fréquence de publication</dt>
-                  <dd>{{ org.frequence ?? 'Non connue à ce jour.' }}</dd>
-                </div>
-                <div>
-                  <dt>Indicateurs utilisés</dt>
-                  <dd>
-                    <template v-if="org.indicateurs.length">
-                      {{ org.indicateurs.join(' · ') }}
-                    </template>
-                    <template v-else>Aucun : source citée pour le recoupement.</template>
-                  </dd>
                 </div>
                 <div>
                   <dt>Limites</dt>
                   <dd>{{ org.limites }}</dd>
                 </div>
-                <div>
-                  <dt>Site officiel</dt>
-                  <dd>
-                    <a :href="org.site.url" target="_blank" rel="noopener" class="obs-link">
-                      {{ org.site.libelle }}<span class="sr-only"> (nouvel onglet)</span>
-                    </a>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Documents associés</dt>
-                  <dd>
-                    <ul class="space-y-1">
-                      <li v-for="id in org.documents" :key="id">
-                        <a :href="`#doc-${id}`" class="obs-link" @click="resetDocs">
-                          {{ docById.get(id)!.publication }}</a
-                        ><span v-if="docById.get(id)!.periode" class="obs-t3">
-                          · {{ docById.get(id)!.periode }}</span
-                        >
-                      </li>
-                    </ul>
-                  </dd>
-                </div>
-                <div v-if="org.figures.length">
-                  <dt>Sur le tableau de bord</dt>
-                  <dd>
-                    <ul class="flex flex-wrap gap-x-4 gap-y-1">
-                      <li v-for="figure in org.figures" :key="figure.ancre">
-                        <MigrationsNavLink
-                          :path="MIGRATIONS_PATHS.dashboard"
-                          :hash="figure.ancre"
-                          class="obs-link"
-                        >
-                          {{ figure.libelle }}
-                        </MigrationsNavLink>
-                      </li>
-                    </ul>
-                  </dd>
-                </div>
               </dl>
+              <p class="obs-touch-group mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                <a href="#documents" class="obs-lib-button" @click="showDocsOf(org.groupe)">
+                  {{
+                    org.documents.length > 1
+                      ? `Voir les ${org.documents.length} documents`
+                      : 'Voir le document'
+                  }}<span class="sr-only"> : {{ org.nom }}</span>
+                </a>
+                <a :href="org.site.url" target="_blank" rel="noopener" class="obs-link">
+                  Site officiel<span class="sr-only"> : {{ org.nom }} (nouvel onglet)</span>
+                </a>
+              </p>
             </li>
           </ul>
+          <p v-if="Object.keys(logos).length" class="obs-t3 mt-6 text-xs leading-relaxed">
+            Les logos appartiennent à leurs organismes ; ils identifient la source des données.
+          </p>
         </MigrationsSection>
 
         <!-- ══ 03 · Méthodologie ══ -->
@@ -550,26 +473,9 @@ useHead({
           numero="03"
           kicker="Méthodologie"
           title="Comment lire ces chiffres"
-          :lead="`Dix questions, dix réponses courtes. Données consolidées le ${consolidation}.`"
+          :lead="`${MIGRATIONS_METHODS.length} questions, des réponses courtes. Données consolidées le ${consolidation}.`"
         >
-          <ul class="obs-reserves max-w-3xl">
-            <li>
-              <strong
-                >Arrivées, départs et victimes ne se rapportent pas les uns aux autres :</strong
-              >
-              trois sources, trois périmètres. Aucun taux, aucune addition.
-            </li>
-            <li>
-              <strong>Une année complète ne se compare pas à un cumul partiel.</strong> Les chiffres
-              de l’année en cours sont provisoires.
-            </li>
-            <li>
-              <strong>Un zéro n’est pas une donnée absente.</strong> Ce qui n’est pas publié est
-              signalé comme tel, jamais estimé.
-            </li>
-          </ul>
-
-          <div class="obs-rule mt-8 max-w-3xl border-t">
+          <div class="obs-rule max-w-3xl border-t">
             <!-- Comment les données sont-elles collectées ? -->
             <details
               id="methode-collecte"
@@ -774,6 +680,46 @@ useHead({
                     class="obs-link"
                   >
                     Voir le bilan humain
+                  </MigrationsNavLink>
+                </p>
+              </div>
+            </details>
+
+            <!-- Détection Frontex -->
+            <details
+              id="methode-detection"
+              class="obs-rule obs-question border-b"
+              :open="methodOpen.has('detection')"
+              @toggle="toggleMethod('detection', ($event.target as HTMLDetailsElement).open)"
+            >
+              <summary>
+                <h3>{{ methodQuestion('detection') }}</h3>
+              </summary>
+              <div class="obs-answer">
+                <p>
+                  Frontex compte des franchissements irréguliers de frontière détectés, pas des
+                  personnes. Une même personne peut être comptée plusieurs fois.
+                </p>
+                <p v-if="frontexFull.length">
+                  La série reprise ici porte sur les ressortissants sénégalais détectés sur la route
+                  maritime ouest-africaine :
+                  {{
+                    frontexFull
+                      .map((y) => `${formatNumber(y.total)} détections en ${y.year}`)
+                      .join(', ')
+                  }}.
+                </p>
+                <p>
+                  Elle ne mesure ni les départs du Sénégal, ni les arrivées toutes nationalités. Les
+                  mois de l’année en cours sont provisoires : Frontex peut les réviser.
+                </p>
+                <p>
+                  <MigrationsNavLink
+                    :path="MIGRATIONS_PATHS.dashboard"
+                    hash="fig-frontex-senegal"
+                    class="obs-link"
+                  >
+                    Voir la série mensuelle
                   </MigrationsNavLink>
                 </p>
               </div>
@@ -1027,175 +973,238 @@ useHead({
 
 <!-- Styles de la page, sous la classe de thème posée par le layout. -->
 <style>
-/* ── Bibliothèque : grille de documents ── */
-.theme-migrations .obs-docs {
-  display: grid;
-  gap: 2.5rem 3rem;
-}
-
-@media (min-width: 900px) {
-  .theme-migrations .obs-docs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Couverture à gauche, en-tête à droite ; le détail passe dessous sur toute la largeur. */
-.theme-migrations .obs-doc {
-  display: grid;
-  grid-template-columns: 5.75rem minmax(0, 1fr);
-  align-content: start;
-  gap: 1rem 1.1rem;
-  padding-top: 1.25rem;
-  border-top: 2px solid var(--obs-ink);
-  scroll-margin-top: 5rem;
-}
-
-.theme-migrations .obs-doc-body {
-  grid-column: 1 / -1;
-}
-
-.theme-migrations .obs-doc-cover {
-  width: 5.75rem;
-  height: 7.3rem;
-  border: 1px solid var(--obs-rule);
-  object-fit: cover;
-  object-position: top;
-}
-
-.theme-migrations .obs-doc-cover.is-type {
+/* ── Bibliothèque : deux filtres, une ligne par document ── */
+.theme-migrations .obs-lib-filters {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
-  padding: 0.55rem;
-  border: 0;
-  background: var(--obs-navy);
-  color: #fff;
+  gap: 1rem 2rem;
 }
 
-.theme-migrations .obs-doc-cover-org {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.theme-migrations .obs-doc-cover-year {
-  color: var(--obs-sand);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-
-@media (min-width: 640px) {
-  .theme-migrations .obs-doc {
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0.75rem 1.4rem;
-  }
-
-  /* Le détail se range à droite de la couverture. */
-  .theme-migrations .obs-doc-body {
-    grid-column: 2;
-  }
-
-  .theme-migrations .obs-doc-cover {
-    grid-row: 1 / span 2;
-    width: 7.5rem;
-    height: 9.5rem;
-  }
-}
-
-.theme-migrations .obs-doc-facts {
-  margin-top: 0.9rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.theme-migrations .obs-doc-facts > div {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 0 0.75rem;
-  padding: 0.4rem 0;
-  border-top: 1px solid var(--obs-rule);
-}
-
-.theme-migrations .obs-doc-facts dt {
-  color: var(--obs-ink-3);
-}
-
-.theme-migrations .obs-doc-facts dd {
-  color: var(--obs-ink-2);
-}
-
-.theme-migrations .obs-doc-more {
-  border-block: 1px solid var(--obs-rule);
-}
-
-.theme-migrations .obs-doc-more summary {
+.theme-migrations .obs-lib-tiles {
   display: flex;
-  min-height: 2.5rem;
-  align-items: center;
-  color: var(--obs-accent);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.theme-migrations .obs-doc-more .obs-doc-facts {
-  margin-top: 0;
-}
-
-.theme-migrations .obs-doc-button {
+.theme-migrations .obs-lib-tile {
   display: inline-flex;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   align-items: center;
-  padding: 0.35rem 0.9rem;
-  border: 1px solid var(--obs-accent);
-  border-radius: 999px;
-  color: var(--obs-accent);
-  font-weight: 600;
-}
-
-.theme-migrations .obs-doc-button:hover {
-  background: var(--obs-accent);
-  color: var(--obs-on-accent);
-}
-
-/* ── Catalogue des organismes ── */
-.theme-migrations .obs-org {
-  padding-block: 1.75rem;
-  border-top: 2px solid var(--obs-ink);
-  scroll-margin-top: 5rem;
-}
-
-.theme-migrations .obs-org:first-child {
-  padding-top: 1.25rem;
-}
-
-.theme-migrations .obs-org-facts {
-  max-width: 48rem;
-  margin-top: 1.1rem;
-}
-
-.theme-migrations .obs-org-facts > div {
-  display: grid;
-  gap: 0.15rem 1.5rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--obs-rule);
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 8px;
+  background: var(--obs-surface);
+  color: var(--obs-ink-2);
   font-size: 0.9375rem;
-  line-height: 1.55;
+  font-weight: 500;
+  gap: 0.55rem;
 }
 
-.theme-migrations .obs-org-facts dt {
+.theme-migrations .obs-lib-tile:hover {
+  border-color: var(--obs-ink-3);
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-lib-tile[aria-pressed='true'] {
+  border-color: var(--obs-accent);
+  box-shadow: inset 0 0 0 1px var(--obs-accent);
   color: var(--obs-ink);
   font-weight: 600;
 }
 
-.theme-migrations .obs-org-facts dd {
-  color: var(--obs-ink-2);
+.theme-migrations .obs-lib-logo {
+  width: auto;
+  height: 1.5rem;
+  max-width: 4.5rem;
+  object-fit: contain;
 }
 
-@media (min-width: 640px) {
-  .theme-migrations .obs-org-facts > div {
-    grid-template-columns: 12rem minmax(0, 1fr);
+.theme-migrations .obs-lib-year {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.theme-migrations .obs-lib-row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--obs-rule);
+  gap: 0.75rem 1rem;
+}
+
+.theme-migrations .obs-lib-cover {
+  width: 3.25rem;
+  height: auto;
+  aspect-ratio: 348 / 440;
+  border: 1px solid var(--obs-rule);
+  border-radius: 2px;
+  object-fit: cover;
+}
+
+.theme-migrations .obs-lib-cover.is-type {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.3rem;
+  background: var(--obs-surface-2);
+  color: var(--obs-ink-2);
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.theme-migrations .obs-lib-text {
+  min-width: 0;
+}
+
+.theme-migrations .obs-lib-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.35rem;
+  -webkit-box-orient: vertical;
+  font-size: 0.875rem;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.5;
+}
+
+.theme-migrations .obs-lib-more summary {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  color: var(--obs-accent);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.theme-migrations .obs-lib-facts {
+  margin-top: 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 4px;
+  background: var(--obs-surface-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.theme-migrations .obs-lib-facts > div + div {
+  margin-top: 0.4rem;
+}
+
+.theme-migrations .obs-lib-facts dt {
+  display: inline;
+  color: var(--obs-ink-3);
+}
+
+.theme-migrations .obs-lib-facts dt::after {
+  content: ' : ';
+}
+
+.theme-migrations .obs-lib-facts dd {
+  display: inline;
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-lib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.theme-migrations .obs-lib-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--obs-ink-3);
+  border-radius: 999px;
+  color: var(--obs-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.theme-migrations .obs-lib-button:hover {
+  border-color: var(--obs-ink);
+}
+
+@media (min-width: 768px) {
+  .theme-migrations .obs-lib-row {
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 1.25rem;
   }
+
+  .theme-migrations .obs-lib-cover {
+    width: 3.75rem;
+  }
+
+  .theme-migrations .obs-lib-actions {
+    flex-direction: column;
+    grid-column: auto;
+    align-items: flex-end;
+  }
+}
+
+/* ── Catalogue des organismes ── */
+.theme-migrations .obs-src {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .theme-migrations .obs-src {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.theme-migrations .obs-src-card {
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 8px;
+  scroll-margin-top: 6rem;
+}
+
+.theme-migrations .obs-src-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.theme-migrations .obs-src-logo {
+  width: auto;
+  height: 2.5rem;
+  max-width: 6.5rem;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.theme-migrations .obs-src-facts {
+  margin-top: 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.theme-migrations .obs-src-facts > div + div {
+  margin-top: 0.45rem;
+}
+
+.theme-migrations .obs-src-facts dt {
+  color: var(--obs-ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-migrations .obs-src-facts dd {
+  color: var(--obs-ink-2);
 }
 
 /* ── Méthodologie : questions dépliables ── */

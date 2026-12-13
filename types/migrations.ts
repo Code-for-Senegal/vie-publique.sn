@@ -460,18 +460,51 @@ export interface MigrationsEventRevision {
   source: string;
 }
 
+export interface MigrationsEventPhoto {
+  src: string;
+  credit: string;
+  alt: string;
+  legende: string | null;
+  /**
+   * `true` : l'image montre le LIEU, pas l'événement. La mention « Photo
+   * d'illustration » est alors toujours affichée avec le crédit.
+   */
+  illustration: boolean;
+  /** Fonds d'où vient l'image et sa licence (« Wikimedia Commons, CC BY-SA 4.0 »), et son adresse. */
+  source: string | null;
+  sourceUrl: string | null;
+}
+
+export interface MigrationsEventVideo {
+  titre: string;
+  /** Identifiant YouTube : la vidéo n'est chargée qu'au clic. */
+  youtubeId: string;
+  url: string;
+}
+
 export interface MigrationsEvent {
   id: string;
+  /** Adresse stable de la fiche : `/migrations/evenements/<slug>`. */
+  slug: string;
+  /**
+   * `true` : fiche non validée par la rédaction. N'existe que sur le serveur de
+   * développement (prévisualisation) : jamais dans le fichier public ni dans le build.
+   */
+  brouillon: boolean;
   titre: string;
   /** Nature du fait, en clair (« Naufrage », « Secours en mer »…). */
   type: string | null;
   resume: string;
+  /** Récit documenté, en paragraphes (facultatif : le résumé suffit pour un fait bref). */
+  recitTexte: string[];
   /** Date du fait (AAAA-MM-JJ) : sert au classement. */
   dateFait: string;
   /** Précision en clair quand la date est une période ou une attribution. */
   dateLibelle: string | null;
   /** Date du dernier bilan vérifié. */
   dateMaj: string;
+  /** Date de première publication de la fiche (AAAA-MM-JJ). */
+  datePublication: string | null;
   /** À qui le bilan est attribué (autorité, média). */
   attribution: string | null;
   lieu: {
@@ -484,13 +517,19 @@ export interface MigrationsEvent {
   revisions: MigrationsEventRevision[];
   /** Articles qui couvrent l'événement (un événement ≠ un article). */
   sources: MigrationsEventSource[];
-  photo: { src: string; credit: string; alt: string } | null;
+  photo: MigrationsEventPhoto | null;
+  /** Photographies supplémentaires de la fiche. */
+  photos: MigrationsEventPhoto[];
+  videos: MigrationsEventVideo[];
+  /** Articles de Vie-Publique.sn sur le même fait : ils gardent leur adresse d'origine. */
+  articles: { titre: string; to: string }[];
+  /** Identifiants d'événements liés (même embarcation, même localité…). */
+  lies: string[];
   /** Lien interne vers un récit publié, s'il existe. */
   recit: string | null;
   aLaUne: boolean;
 }
 
-/** Situation actuelle VÉRIFIÉE. Une disparition n'est pas un décès. */
 export type MigrationsPortraitStatus = 'disparu' | 'decede' | 'retrouve';
 
 export type MigrationsPortraitLinkType = 'publication' | 'reportage' | 'article' | 'video';

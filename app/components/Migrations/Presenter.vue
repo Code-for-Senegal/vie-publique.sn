@@ -156,25 +156,54 @@ html.obs-presenting .obs-root {
   visibility: hidden;
 }
 
-/* …sauf la figure présentée, portée au premier plan, */
+/* …sauf la figure présentée, portée au premier plan et CENTRÉE dans l'écran : un
+   graphique court ne reste pas collé en haut au-dessus d'un grand vide. `safe` :
+   si la figure dépasse, elle reste lisible depuis son début (défilement). */
 html.obs-presenting .is-presented {
   position: fixed;
   inset: 0 0 3.5rem;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
   visibility: visible;
   overflow-y: auto;
-  padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1.25rem, 8vw, 9rem);
+  padding: clamp(1rem, 3vh, 2.5rem) clamp(1.25rem, 7vw, 8rem);
   background: var(--obs-surface);
+}
+
+html.obs-presenting .is-presented > * {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
 }
 
 html.obs-presenting .is-presented .obs-figure-title {
   font-size: clamp(1.375rem, 2.4vw, 2rem);
 }
 
-/* Projection : sur grand écran, tout le contenu de la figure est agrandi. */
-@media (min-width: 1280px) and (min-height: 700px) {
+/* Projection : la source et la période restent ; les actions (exports, partage,
+   méthode) ne servent pas pendant un exposé. */
+html.obs-presenting .is-presented .obs-figure-actions {
+  display: none;
+}
+
+/* Vidéoprojecteur 16:9 : le contenu grandit avec la surface disponible. */
+@media (min-width: 1280px) and (min-height: 650px) {
   html.obs-presenting .is-presented {
-    zoom: 1.2;
+    zoom: 1.25;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 850px) {
+  html.obs-presenting .is-presented {
+    zoom: 1.5;
+  }
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+  html.obs-presenting .is-presented {
+    zoom: 2;
   }
 }
 

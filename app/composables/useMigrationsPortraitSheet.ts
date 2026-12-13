@@ -1,10 +1,10 @@
-import { toPortraitCard, toPublicPortraits } from '#shared/migrations-editorial';
+import { slugify, toPortraitCard, toPublicPortraits } from '#shared/migrations-editorial';
 import type { MigrationsPortrait, MigrationsPortraitCard } from '~~/types/migrations';
 
 interface PortraitSheet {
   portrait: MigrationsPortrait;
   /** Événement lié : le strict nécessaire pour le citer. */
-  event: { id: string; titre: string; date: string; lieu: string } | null;
+  event: { id: string; slug: string; titre: string; date: string; lieu: string } | null;
   others: MigrationsPortraitCard[];
   attribution: boolean;
 }
@@ -48,6 +48,7 @@ export async function useMigrationsPortraitSheet(slug: string) {
       ) as
         | {
             id: string;
+            slug?: string;
             titre: string;
             date_libelle?: string;
             date_fait: string;
@@ -59,6 +60,8 @@ export async function useMigrationsPortraitSheet(slug: string) {
         event: raw
           ? {
               id: raw.id,
+              // Même règle que `toPublicEvents` : colonne `slug`, sinon le titre.
+              slug: raw.slug || slugify(raw.titre),
               titre: raw.titre,
               date: raw.date_libelle || raw.date_fait,
               lieu: raw.lieu?.nom ?? '',

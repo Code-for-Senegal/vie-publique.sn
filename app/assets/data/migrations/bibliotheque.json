@@ -535,12 +535,8 @@
       },
       "figures": [
         {
-          "ancre": "fig-frontex-courbe",
+          "ancre": "fig-frontex-senegal",
           "libelle": "Détections mensuelles"
-        },
-        {
-          "ancre": "fig-frontex-matrice",
-          "libelle": "Saisonnalité, mois par mois"
         },
         {
           "ancre": "fig-ecarts-senegalais",

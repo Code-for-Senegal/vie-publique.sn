@@ -20,6 +20,7 @@ const route = useRoute();
 // Seule CETTE fiche est chargée : ni l'annuaire, ni les autres récits.
 const { sheet, demo } = await useMigrationsPortraitSheet(String(route.params.slug));
 const portraitLink = useMigrationsPortraitLink();
+const eventLink = useMigrationsEventLink();
 
 if (!sheet) {
   throw createError({ statusCode: 404, statusMessage: 'Portrait introuvable', fatal: true });
@@ -111,7 +112,7 @@ useHead({
       </ol>
     </nav>
 
-    <div class="obs-fiche-grid mt-6">
+    <div class="obs-fiche-grid mt-6" :class="{ 'is-text': !portrait.photo }">
       <header class="min-w-0">
         <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
           Portrait · {{ PORTRAIT_STATUS[portrait.statut] }}
@@ -180,13 +181,7 @@ useHead({
       <section v-if="event" aria-labelledby="fiche-evenement" class="mt-10">
         <h2 id="fiche-evenement" class="obs-block-title">Événement lié</h2>
         <p class="obs-t2 mt-2 text-[15px] leading-relaxed">
-          <MigrationsNavLink
-            :path="MIGRATIONS_PATHS.dashboard"
-            :hash="`evenement-${event.id}`"
-            class="obs-link"
-          >
-            {{ event.titre }}
-          </MigrationsNavLink>
+          <NuxtLink :to="eventLink(event.slug)" class="obs-link">{{ event.titre }}</NuxtLink>
           · {{ formatDate(event.date) }}<template v-if="event.lieu">, {{ event.lieu }}</template>
         </p>
       </section>
@@ -284,13 +279,13 @@ useHead({
   }
 
   .obs-fiche-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
     align-items: start;
     gap: 3.5rem;
   }
 
   .obs-fiche-photo {
-    order: 0;
+    order: -1;
     max-width: none;
   }
 }
@@ -300,13 +295,18 @@ useHead({
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   margin-top: 1.75rem;
   padding-top: 1.25rem;
-  border-top: 2px solid var(--obs-ink);
+  border-top: 1px solid var(--obs-rule);
   gap: 1rem 2rem;
 }
 
 .obs-fiche-body {
   max-width: 44rem;
-  margin-top: 3rem;
+  margin-top: 2.5rem;
+}
+
+/* Sans photographie : une seule colonne de lecture, sans vide à droite. */
+.obs-fiche-grid.is-text {
+  grid-template-columns: minmax(0, 44rem);
 }
 
 .obs-fiche-chrono {

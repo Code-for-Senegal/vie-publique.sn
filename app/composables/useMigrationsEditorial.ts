@@ -1,16 +1,13 @@
 import {
   PORTRAITS_ON_DASHBOARD,
   toPortraitCard,
-  toPublicEvents,
   toPublicPortraits,
 } from '#shared/migrations-editorial';
-import eventsJson from '~/assets/data/migrations/evenements.json';
-import mapJson from '~/assets/data/migrations/map.json';
-import type { MigrationsEvent, MigrationsPortraitCard } from '~~/types/migrations';
+import type { MigrationsPortraitCard } from '~~/types/migrations';
 
 /**
  * Contenus éditoriaux du TABLEAU DE BORD : événements validés et sélection de
- * portraits (huit au plus). L'annuaire complet et les fiches ont leurs propres
+ * portraits (quatre au plus). L'annuaire complet et les fiches ont leurs propres
  * composables (`useMigrationsDirectory`, `useMigrationsPortraitSheet`) : le
  * tableau de bord n'embarque ni l'un ni les autres.
  *
@@ -32,9 +29,6 @@ interface DashboardPortraits {
 
 export async function useMigrationsEditorial() {
   const demo = useMigrationsDemo();
-  const placedKeys = Object.keys(mapJson.senegal.places);
-
-  let events: MigrationsEvent[] = toPublicEvents(eventsJson.evenements, placedKeys);
 
   // Chargé à la demande : au premier affichage, seule la sélection voyage dans la
   // page (charge utile) ; le fichier des cartes n'est lu qu'en navigation interne.
@@ -64,11 +58,9 @@ export async function useMigrationsEditorial() {
     },
   );
 
-  if (import.meta.dev && demo) {
-    const fixtures = await import('~~/test/fixtures/migrations/demo');
-    events = toPublicEvents(fixtures.demoEventRows, placedKeys);
-  }
+  // Événements : publiés, plus les brouillons sur le serveur de développement.
+  const { events, drafts } = await useMigrationsEvents(demo);
 
   const portraits = data.value ?? { selection: [], linked: [], total: 0, attribution: false };
-  return { events, portraits, demo };
+  return { events, drafts, portraits, demo };
 }
