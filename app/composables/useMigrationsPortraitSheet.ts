@@ -19,14 +19,21 @@ interface PortraitSheet {
  */
 export async function useMigrationsPortraitSheet(slug: string) {
   const demo = useMigrationsDemo();
+  const priv = useMigrationsPrivate();
+  const loadPrivate = useMigrationsPrivateLoader();
 
   const { data } = await useAsyncData<PortraitSheet | null>(
-    `migrations-portrait-${slug}${demo ? '-demo' : ''}`,
+    `migrations-portrait-${slug}${demo ? '-demo' : priv ? '-prive' : ''}`,
     async () => {
       let sheets: MigrationsPortrait[];
       let rawEvents: Record<string, unknown>[];
       let attribution: boolean;
-      if (import.meta.dev && demo) {
+      if (import.meta.dev && priv) {
+        // Prévisualisation privée : la fiche vient du dossier hors dépôt.
+        sheets = (await loadPrivate())?.portraits ?? [];
+        rawEvents = [];
+        attribution = false;
+      } else if (import.meta.dev && demo) {
         const fixtures = await import('~~/test/fixtures/migrations/demo');
         sheets = toPublicPortraits(fixtures.demoPortraitRows).map((portrait, i) =>
           i % 2 === 0 ? { ...portrait, photo: fixtures.demoPhoto(i) } : portrait,
@@ -76,5 +83,5 @@ export async function useMigrationsPortraitSheet(slug: string) {
     },
   );
 
-  return { sheet: data.value ?? null, demo };
+  return { sheet: data.value ?? null, demo, priv };
 }

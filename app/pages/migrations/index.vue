@@ -72,7 +72,7 @@ const consolidation = formatDate(`${model.dateConsolidation}T00:00:00Z`);
 // Validés (fichiers versionnés) ou, en développement avec `?demo=1`, fictifs.
 // Portraits : une sélection de quatre — l'annuaire a sa propre page. Événements :
 // les fiches validées ; sur le serveur de développement, les brouillons en plus.
-const { events, drafts, portraits, demo } = await useMigrationsEditorial();
+const { events, drafts, portraits, demo, priv } = await useMigrationsEditorial();
 
 /** Photographies éditoriales validées, par emplacement (`null` = rien n'est rendu). */
 const photos = photosJson.emplacements as Record<string, MigrationsPhoto | null>;
@@ -1104,6 +1104,11 @@ useHead({
             class="mb-8"
           />
           <template v-if="portraits.selection.length">
+            <DevOnly>
+              <p v-if="priv" class="obs-t3 mb-5 text-[13px]" role="status">
+                Prévisualisation privée · fiches en cours de validation, absentes du site public.
+              </p>
+            </DevOnly>
             <MigrationsPortraitGrid :portraits="portraits.selection" />
             <p class="mt-10">
               <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta is-primary">

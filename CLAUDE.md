@@ -118,6 +118,10 @@ Règles qui ne se devinent pas dans le code :
 - **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données
   de travail du journaliste partenaire ne sont jamais importées telles quelles : lot préparé
   **hors dépôt** (`migrations:portraits:preparer`), publié seulement après validation.
+- **Prévisualisation privée des portraits** : `npm run migrations:preview-private` (dev local
+  seulement) lit le dossier privé **hors dépôt** via `modules/migrations-private-preview/`. Ne
+  jamais déplacer ce code dans `server/` ni `app/` hors d'un bloc `import.meta.dev`, ni copier
+  ces données dans le dépôt.
 - **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée
   (`MIGRATIONS_INDEXABLE` dans `app/config/migrations.ts`).
 

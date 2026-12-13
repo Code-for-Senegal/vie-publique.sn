@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import { MIGRATIONS_PATHS } from '~/config/migrations';
 import type { MigrationsPortraitLinkType } from '~~/types/migrations';
 
@@ -18,7 +18,7 @@ definePageMeta({ layout: 'migrations', colorMode: 'light' });
 
 const route = useRoute();
 // Seule CETTE fiche est chargée : ni l'annuaire, ni les autres récits.
-const { sheet, demo } = await useMigrationsPortraitSheet(String(route.params.slug));
+const { sheet, demo, priv } = await useMigrationsPortraitSheet(String(route.params.slug));
 const portraitLink = useMigrationsPortraitLink();
 const eventLink = useMigrationsEventLink();
 
@@ -26,6 +26,8 @@ if (!sheet) {
   throw createError({ statusCode: 404, statusMessage: 'Portrait introuvable', fatal: true });
 }
 const { portrait, event, others, attribution } = sheet;
+/** Fiche en attente de vérification (prévisualisation privée locale uniquement). */
+const pending = portrait.statut === 'a-verifier';
 
 const formatDate = (iso: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(iso)
@@ -42,8 +44,11 @@ const facts = [
   { label: 'Âge au moment du signalement', value: portrait.age },
   { label: 'Localité d’origine', value: portrait.localite },
   { label: 'Date du départ', value: portrait.departDate },
-  { label: 'Lieu du départ', value: portrait.departLieu },
-  { label: 'Dernières nouvelles', value: portrait.dernieresNouvelles },
+  { label: pending ? 'Départ rapporté' : 'Lieu du départ', value: portrait.departLieu },
+  {
+    label: pending ? 'Dernier contact rapporté' : 'Dernières nouvelles',
+    value: portrait.dernieresNouvelles,
+  },
 ].filter((fact): fact is { label: string; value: string } => !!fact.value);
 
 const LINK_GROUPS: { type: MigrationsPortraitLinkType; title: string }[] = [
@@ -61,7 +66,9 @@ const linkGroups = LINK_GROUPS.map((group) => ({
 // Fiche nominative : `noindex` posé par le layout, quel que soit le référencement
 // du reste de la section. Elle garde un titre et une description propres pour le partage.
 const seoTitle = `${portrait.nomPublic} · Les visages du drame`;
-const seoDescription = `${PORTRAIT_STATUS[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
+const seoDescription = pending
+  ? 'Fiche en cours de validation — prévisualisation privée.'
+  : `${PORTRAIT_SITUATION[portrait.statut]}. Dernières nouvelles : ${portrait.dernieresNouvelles}. Portrait publié par l’Observatoire des migrations avec l’accord de la famille.`;
 const siteUrl = String(useRuntimeConfig().public.siteUrl || 'https://www.vie-publique.sn').replace(
   /\/$/,
   '',
@@ -89,7 +96,11 @@ useHead({
   <article class="obs-wrap obs-fiche">
     <!-- Retiré du build de production, comme le mode démonstration lui-même -->
     <DevOnly>
-      <p v-if="demo" class="obs-fiche-demo" role="note">
+      <p v-if="priv" class="obs-fiche-demo" role="note">
+        Prévisualisation privée : fiche en cours de validation, absente du site public. Nom,
+        situation actuelle, photographie et accord de la famille restent à vérifier.
+      </p>
+      <p v-else-if="demo" class="obs-fiche-demo" role="note">
         Mode démonstration : cette fiche est fictive et ne décrit aucune personne réelle.
       </p>
     </DevOnly>
@@ -115,13 +126,18 @@ useHead({
     <div class="obs-fiche-grid mt-6" :class="{ 'is-text': !portrait.photo }">
       <header class="min-w-0">
         <p class="obs-t3 text-xs font-semibold uppercase tracking-wider">
-          Portrait · {{ PORTRAIT_STATUS[portrait.statut] }}
+          {{ pending ? 'Fiche en attente' : 'Portrait' }} ·
+          {{ PORTRAIT_SITUATION[portrait.statut] }}
         </p>
         <h1 class="obs-serif obs-t1 mt-2 text-[34px] leading-tight sm:text-[44px]">
           {{ portrait.nomPublic }}
         </h1>
         <p class="obs-t2 mt-3 text-[17px] leading-relaxed">
-          <template v-if="portrait.statut === 'disparu'">
+          <template v-if="pending">
+            Signalement relevé dans une publication. La situation actuelle de cette personne n’est
+            pas vérifiée.
+          </template>
+          <template v-else-if="portrait.statut === 'disparu'">
             Sa famille est sans nouvelles depuis {{ portrait.dernieresNouvelles }}.
           </template>
           <template v-else-if="portrait.statut === 'retrouve'">
@@ -139,11 +155,12 @@ useHead({
             <dd class="obs-t1 text-[15px] font-medium">{{ fact.value }}</dd>
           </div>
           <div>
-            <dt class="obs-t3 text-sm">Situation vérifiée</dt>
+            <dt class="obs-t3 text-sm">{{ pending ? 'Situation' : 'Situation vérifiée' }}</dt>
             <dd class="obs-t1 text-[15px] font-medium">
-              {{ PORTRAIT_STATUS[portrait.statut] }}
-              <span class="obs-t3 font-normal">
-                · vérifiée le {{ formatDate(portrait.miseAJour) }}
+              {{ PORTRAIT_SITUATION[portrait.statut] }}
+              <span v-if="portrait.miseAJour" class="obs-t3 font-normal">
+                · {{ pending ? 'fiche relue le' : 'vérifiée le' }}
+                {{ formatDate(portrait.miseAJour) }}
               </span>
             </dd>
           </div>
@@ -161,15 +178,21 @@ useHead({
     </div>
 
     <div class="obs-fiche-body">
-      <section aria-labelledby="fiche-recit">
+      <section v-if="portrait.recit" aria-labelledby="fiche-recit">
         <h2 id="fiche-recit" class="obs-block-title">Son histoire</h2>
         <p class="obs-t1 mt-3 whitespace-pre-line text-[17px] leading-[1.75]">
           {{ portrait.recit }}
         </p>
       </section>
 
-      <section v-if="portrait.chronologie.length" aria-labelledby="fiche-chrono" class="mt-10">
-        <h2 id="fiche-chrono" class="obs-block-title">Chronologie</h2>
+      <section
+        v-if="portrait.chronologie.length"
+        aria-labelledby="fiche-chrono"
+        :class="{ 'mt-10': portrait.recit }"
+      >
+        <h2 id="fiche-chrono" class="obs-block-title">
+          {{ pending ? 'Éléments relevés' : 'Chronologie' }}
+        </h2>
         <ol class="obs-fiche-chrono mt-4">
           <li v-for="(step, i) in portrait.chronologie" :key="i">
             <p class="obs-t3 text-sm font-semibold">{{ step.date }}</p>
@@ -210,12 +233,18 @@ useHead({
             {{ portrait.sourcePublique.titre }}<span class="sr-only"> (nouvel onglet)</span>
           </a>
         </p>
-        <p>Dernière vérification : {{ formatDate(portrait.miseAJour) }}.</p>
+        <p v-if="portrait.miseAJour && !pending">
+          Dernière vérification : {{ formatDate(portrait.miseAJour) }}.
+        </p>
         <p v-if="attribution">
           Cette rubrique s’appuie sur le travail de documentation mené depuis novembre 2023 par le
           journaliste Ayoba Faye dans le cadre de l’initiative #PortésDisparus.
         </p>
-        <p>
+        <p v-if="pending">
+          Fiche non publiée : aucun récit n’a été rédigé, l’accord de la famille et la situation
+          actuelle restent à vérifier.
+        </p>
+        <p v-else>
           Ce portrait est publié avec l’accord de la famille. Il ne s’ajoute à aucun décompte de
           l’Observatoire.
         </p>
@@ -234,7 +263,10 @@ useHead({
               {{ other.nomPublic }}
             </span>
             <span class="obs-t2 block text-sm">
-              {{ PORTRAIT_STATUS[other.statut] }} · {{ other.dernieresNouvelles }}
+              {{ PORTRAIT_SITUATION[other.statut]
+              }}<template v-if="other.dernieresNouvelles">
+                · {{ other.dernieresNouvelles }}</template
+              >
             </span>
           </NuxtLink>
         </li>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import type { MigrationsPortraitCard } from '~~/types/migrations';
 
 /**
@@ -36,7 +36,7 @@ const places = computed(() =>
   ),
 );
 const statuses = computed(() =>
-  (Object.keys(PORTRAIT_STATUS) as MigrationsPortraitCard['statut'][]).filter((key) =>
+  (Object.keys(PORTRAIT_SITUATION) as MigrationsPortraitCard['statut'][]).filter((key) =>
     props.portraits.some((p) => p.statut === key),
   ),
 );
@@ -70,6 +70,10 @@ const ordered = computed(() => [
 ]);
 const visible = computed(() => ordered.value.slice(0, limit.value));
 const remaining = computed(() => ordered.value.length - visible.value.length);
+/** Prévisualisation privée : aucune de ces fiches n'est publiée. */
+const pendingOnly = computed(
+  () => props.portraits.length > 0 && props.portraits.every((p) => p.statut === 'a-verifier'),
+);
 </script>
 
 <template>
@@ -124,7 +128,7 @@ const remaining = computed(() => ordered.value.length - visible.value.length);
           :aria-pressed="status === key"
           @click="status = key"
         >
-          {{ PORTRAIT_STATUS[key] }}
+          {{ PORTRAIT_SITUATION[key] }}
         </button>
       </div>
     </div>
@@ -132,11 +136,15 @@ const remaining = computed(() => ordered.value.length - visible.value.length);
     <p class="obs-t3 mt-5 text-sm" aria-live="polite">
       <template v-if="filtering">
         {{ filtered.length }} portrait{{ filtered.length > 1 ? 's' : '' }} sur
-        {{ portraits.length }} publié{{ portraits.length > 1 ? 's' : '' }}
+        {{ portraits.length }}
+        <template v-if="!pendingOnly">publié{{ portraits.length > 1 ? 's' : '' }}</template>
         ·
         <button type="button" class="obs-link" @click="resetFilters">
           Réinitialiser les filtres
         </button>
+      </template>
+      <template v-else-if="pendingOnly">
+        {{ portraits.length }} fiche{{ portraits.length > 1 ? 's' : '' }} en cours de validation
       </template>
       <template v-else>
         {{ portraits.length }} portrait{{ portraits.length > 1 ? 's' : '' }} publié{{

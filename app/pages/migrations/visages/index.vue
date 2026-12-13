@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import { MIGRATIONS_PATHS } from '~/config/migrations';
 
 /**
@@ -15,7 +15,7 @@ import { MIGRATIONS_PATHS } from '~/config/migrations';
 definePageMeta({ layout: 'migrations', colorMode: 'light' });
 
 const route = useRoute();
-const { portraits, attribution, updatedAt, demo } = await useMigrationsDirectory();
+const { portraits, attribution, updatedAt, demo, priv, excluded } = await useMigrationsDirectory();
 
 // Filtres : lus dans l'URL de façon SYNCHRONE (lien partagé rendu côté serveur),
 // puis gardés en mémoire. Un clic ne touche ni l'URL ni l'historique.
@@ -26,7 +26,7 @@ const queryValue = (key: string) => {
 const search = ref(queryValue('q'));
 const year = ref(queryValue('annee'));
 const place = ref(queryValue('localite'));
-const status = ref(queryValue('situation') in PORTRAIT_STATUS ? queryValue('situation') : '');
+const status = ref(queryValue('situation') in PORTRAIT_SITUATION ? queryValue('situation') : '');
 
 const updatedLabel = updatedAt
   ? new Date(`${updatedAt}T00:00:00Z`).toLocaleDateString('fr-FR', {
@@ -68,7 +68,15 @@ useHead({
   <div>
     <!-- Aperçu de développement : retiré du build de production -->
     <DevOnly>
-      <p v-if="demo" class="obs-directory-demo" role="status">
+      <p v-if="priv" class="obs-directory-demo" role="status">
+        <strong>Prévisualisation privée</strong> · {{ portraits.length }} fiches en cours de
+        validation, lues dans le dossier hors dépôt. Rien n’est publié ni publiable en l’état.
+        <template v-if="excluded">
+          Écartées : {{ excluded.mineur }} (mineur ou enfant mentionné), {{ excluded.retrait }}
+          (retrait à vérifier).
+        </template>
+      </p>
+      <p v-else-if="demo" class="obs-directory-demo" role="status">
         Aperçu de développement · portraits <strong>fictifs</strong>, absents du site public.
       </p>
     </DevOnly>

@@ -8,6 +8,8 @@ import type { MigrationsPortraitCard } from '~~/types/migrations';
  */
 export async function useMigrationsDirectory() {
   const demo = useMigrationsDemo();
+  const priv = useMigrationsPrivate();
+  const loadPrivate = useMigrationsPrivateLoader();
 
   let portraits = indexJson.portraits as MigrationsPortraitCard[];
   /** Mention du journaliste partenaire : seulement après son accord. */
@@ -23,5 +25,15 @@ export async function useMigrationsDirectory() {
     updatedAt = '2026-12-13';
   }
 
-  return { portraits, attribution, updatedAt, demo };
+  // Prévisualisation privée (développement seulement) : fiches en cours de validation.
+  let excluded: { mineur: number; retrait: number } | null = null;
+  if (import.meta.dev && priv) {
+    const { data } = await useAsyncData('migrations-prive-annuaire', loadPrivate);
+    portraits = (data.value?.portraits ?? []).map(toPortraitCard);
+    excluded = data.value?.ecartees ?? null;
+    attribution = false;
+    updatedAt = null;
+  }
+
+  return { portraits, attribution, updatedAt, demo, priv, excluded };
 }

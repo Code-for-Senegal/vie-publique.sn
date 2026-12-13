@@ -23,6 +23,7 @@
     "migrations:portraits": "node scripts/migrations/import-portraits.ts",
     "migrations:portraits:preparer": "node scripts/migrations/prepare-portraits.ts",
     "migrations:evenements": "node scripts/migrations/import-evenements.ts",
+    "migrations:preview-private": "node scripts/migrations/preview-private.ts",
     "migrations:check": "node scripts/migrations/import-snapshot.ts --check",
     "test": "vitest",
     "test:ui": "vitest --ui",

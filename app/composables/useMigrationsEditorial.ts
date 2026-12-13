@@ -29,15 +29,21 @@ interface DashboardPortraits {
 
 export async function useMigrationsEditorial() {
   const demo = useMigrationsDemo();
+  const priv = useMigrationsPrivate();
+  const loadPrivate = useMigrationsPrivateLoader();
 
   // Chargé à la demande : au premier affichage, seule la sélection voyage dans la
   // page (charge utile) ; le fichier des cartes n'est lu qu'en navigation interne.
   const { data } = await useAsyncData<DashboardPortraits>(
-    `migrations-portraits-accueil${demo ? '-demo' : ''}`,
+    `migrations-portraits-accueil${demo ? '-demo' : priv ? '-prive' : ''}`,
     async () => {
       let cards: MigrationsPortraitCard[];
       let attribution: boolean;
-      if (import.meta.dev && demo) {
+      if (import.meta.dev && priv) {
+        // Prévisualisation privée : fiches en cours de validation, d'abord celles qui ont une photo.
+        cards = ((await loadPrivate())?.portraits ?? []).map(toPortraitCard);
+        attribution = false;
+      } else if (import.meta.dev && demo) {
         const fixtures = await import('~~/test/fixtures/migrations/demo');
         // Une fiche fictive sur deux reçoit une image fictive, pour éprouver les deux présentations.
         cards = toPublicPortraits(fixtures.demoPortraitRows).map((portrait, i) =>
@@ -51,7 +57,8 @@ export async function useMigrationsEditorial() {
       }
       return {
         selection: cards.slice(0, PORTRAITS_ON_DASHBOARD),
-        linked: cards.filter((p) => p.evenementId || p.departLieu),
+        // Prévisualisation privée : un « départ rapporté » non vérifié ne rattache personne à un lieu.
+        linked: import.meta.dev && priv ? [] : cards.filter((p) => p.evenementId || p.departLieu),
         total: cards.length,
         attribution,
       };
@@ -62,5 +69,5 @@ export async function useMigrationsEditorial() {
   const { events, drafts } = await useMigrationsEvents(demo);
 
   const portraits = data.value ?? { selection: [], linked: [], total: 0, attribution: false };
-  return { events, drafts, portraits, demo };
+  return { events, drafts, portraits, demo, priv };
 }

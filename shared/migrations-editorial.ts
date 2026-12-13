@@ -19,6 +19,7 @@ import type {
   MigrationsPortraitCard,
   MigrationsPortraitLink,
   MigrationsPortraitLinkType,
+  MigrationsPortraitSituation,
   MigrationsPortraitStatus,
 } from '../types/migrations';
 
@@ -53,6 +54,14 @@ export const PORTRAIT_STATUS: Record<MigrationsPortraitStatus, string> = {
   retrouve: 'Contact rétabli',
 };
 const PORTRAIT_STATUSES = Object.keys(PORTRAIT_STATUS) as MigrationsPortraitStatus[];
+/**
+ * Libellés d'affichage. `a-verifier` n'existe que dans la prévisualisation privée
+ * locale : `toPublicPortraits` n'accepte que les trois situations vérifiées.
+ */
+export const PORTRAIT_SITUATION: Record<MigrationsPortraitSituation, string> = {
+  ...PORTRAIT_STATUS,
+  'a-verifier': 'Situation à vérifier',
+};
 const LINK_TYPES: MigrationsPortraitLinkType[] = ['publication', 'reportage', 'article', 'video'];
 
 /** « Prénom Nom » → « prenom-nom » (ASCII, minuscules, tirets). */

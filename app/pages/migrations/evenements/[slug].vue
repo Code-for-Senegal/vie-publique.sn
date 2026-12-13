@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { truncateText } from '#shared/clean-text';
 import { formatNumber } from '#shared/format';
-import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import { MIGRATIONS_PATHS, MIGRATIONS_SHARE_IMAGE } from '~/config/migrations';
 import type { MapPoint } from '~/components/Migrations/Map.vue';
 import type { MigrationsEvent, MigrationsFigureStatus } from '~~/types/migrations';
@@ -324,7 +324,7 @@ useHead({
                   {{ portrait.nomPublic }}
                 </span>
                 <span class="obs-t2 block text-sm">
-                  {{ PORTRAIT_STATUS[portrait.statut] }} · {{ portrait.dernieresNouvelles }}
+                  {{ PORTRAIT_SITUATION[portrait.statut] }} · {{ portrait.dernieresNouvelles }}
                 </span>
               </NuxtLink>
             </li>

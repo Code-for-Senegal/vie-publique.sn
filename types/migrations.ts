@@ -531,6 +531,11 @@ export interface MigrationsEvent {
 }
 
 export type MigrationsPortraitStatus = 'disparu' | 'decede' | 'retrouve';
+/**
+ * Situation d'une fiche : vérifiée (publique) ou `a-verifier` — valeur réservée à la
+ * prévisualisation privée locale, jamais acceptée par `toPublicPortraits`.
+ */
+export type MigrationsPortraitSituation = MigrationsPortraitStatus | 'a-verifier';
 
 export type MigrationsPortraitLinkType = 'publication' | 'reportage' | 'article' | 'video';
 
@@ -549,7 +554,7 @@ export interface MigrationsPortrait {
   /** Nom d'affichage autorisé par la famille. */
   nomPublic: string;
   /** Une disparition n'est pas un décès : le statut est toujours explicite. */
-  statut: MigrationsPortraitStatus;
+  statut: MigrationsPortraitSituation;
   /** Âge au moment du signalement, tel que validé (« 35 ans », « la vingtaine »). */
   age: string | null;
   /** Date ou année des dernières nouvelles, telle que validée (« 2024 », « mars 2025 »). */

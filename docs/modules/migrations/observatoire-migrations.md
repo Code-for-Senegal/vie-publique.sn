@@ -314,6 +314,28 @@ dès leur première ligne, nommés « Prénom I. (fiche fictive) », une image f
 « Mode démonstration ». Le paramètre suit les liens vers les fiches. Tout est gardé par
 `import.meta.dev` : ni le module ni le bandeau n'existent dans le build de production.
 
+## Prévisualisation privée des portraits (développement local)
+
+`npm run migrations:preview-private` lance le serveur de développement (127.0.0.1:3000, PWA
+désactivée) avec les **fiches en cours de validation**, dans les vrais composants : quatre
+portraits sur le tableau de bord, la galerie sur `/migrations/visages`, les fiches.
+
+- **Source** : dossier privé **hors dépôt** (`../observatoire-migrations-prive` par défaut, ou
+  `MIGRATIONS_PRIVATE_DIR`) — `signalements-relecture-interne.csv`, `portraits/inventaire.csv`,
+  `portraits/medias/`. Lu à chaque requête, jamais copié, jamais modifié.
+- **Isolement** : `modules/migrations-private-preview/` n'agit que si `nuxt dev` **et**
+  `MIGRATIONS_PRIVATE_PREVIEW=1`. Ses deux adresses (`/__migrations-prive/…`) sont des
+  gestionnaires du serveur de développement : absentes de `.output`, réservées à une requête
+  locale, sans cache. Côté page, tout passe par `useMigrationsPrivate()` sous `import.meta.dev`.
+- **Ce qui est montré** : uniquement les champs du fichier de relecture (nom relevé, âge,
+  départ rapporté, dernier contact, repère), les liens vers les publications d'origine (jamais
+  un miroir) et la photo si son rattachement est « explicite » dans l'inventaire. Aucun récit
+  n'est rédigé ; la situation vaut partout « à vérifier » (`a-verifier`, valeur refusée par
+  `toPublicPortraits`).
+- **Ce qui est écarté** : mineurs et fiches mentionnant un enfant, fiches signalées pour un
+  éventuel retrait, images non attribuées, photos des fiches d'homonymes.
+- `?demo=1` reprend la main sur ce mode (données fictives).
+
 ## Layout, navigation, thème
 
 - `definePageMeta({ layout: 'migrations', colorMode: 'light' })` : habillage propre, page

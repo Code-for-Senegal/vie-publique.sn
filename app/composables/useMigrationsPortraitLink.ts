@@ -10,6 +10,35 @@ export function useMigrationsDemo() {
   return import.meta.dev && route.query.demo === '1';
 }
 
+/**
+ * Prévisualisation PRIVÉE des portraits en cours de validation : vraie seulement sur
+ * le serveur de développement lancé par `npm run migrations:preview-private` (le
+ * module `modules/migrations-private-preview/` pose alors la clé). `import.meta.dev`
+ * vaut `false` à la compilation de production : ce code et ses adresses disparaissent du build.
+ */
+export function useMigrationsPrivate(): boolean {
+  if (!import.meta.dev) return false;
+  return (
+    (useRuntimeConfig().public as Record<string, unknown>).migrationsPrivatePreview === true &&
+    useRoute().query.demo !== '1'
+  );
+}
+
+/**
+ * Chargeur des fiches privées (à créer AVANT tout `await`). Les données viennent du
+ * dossier hors dépôt, lues à chaque requête par le serveur de développement.
+ */
+export function useMigrationsPrivateLoader() {
+  if (!import.meta.dev) return async () => null;
+  const origin = import.meta.server ? useRequestURL().origin : '';
+  return () =>
+    $fetch<{
+      portraits: import('~~/types/migrations').MigrationsPortrait[];
+      ecartees: { mineur: number; retrait: number };
+      total: number;
+    }>(`${origin}/__migrations-prive/portraits.json`, { cache: 'no-store' });
+}
+
 export function useMigrationsPortraitLink() {
   const demo = useMigrationsDemo();
   return (slug: string) => ({

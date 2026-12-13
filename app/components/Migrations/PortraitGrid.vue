@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PORTRAIT_STATUS } from '#shared/migrations-editorial';
+import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import type { MigrationsPortraitCard } from '~~/types/migrations';
 
 /**
@@ -22,10 +22,19 @@ const withPhoto = computed(() => props.portraits.filter((p) => p.photo));
 const withoutPhoto = computed(() => props.portraits.filter((p) => !p.photo));
 
 /** Ligne de situation : « Sans nouvelles depuis mars 2025 ». */
-const situation = (p: MigrationsPortraitCard) =>
-  p.statut === 'disparu'
+const situation = (p: MigrationsPortraitCard) => {
+  // Fiche en attente (prévisualisation privée) : rien n'est affirmé sur la situation.
+  if (p.statut === 'a-verifier')
+    return [
+      p.dernieresNouvelles && `Dernier contact : ${p.dernieresNouvelles}`,
+      p.departLieu && `Départ rapporté : ${p.departLieu}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  return p.statut === 'disparu'
     ? `Sans nouvelles depuis ${p.dernieresNouvelles}`
-    : `${PORTRAIT_STATUS[p.statut]} · dernières nouvelles : ${p.dernieresNouvelles}`;
+    : `${PORTRAIT_SITUATION[p.statut]} · dernières nouvelles : ${p.dernieresNouvelles}`;
+};
 /** « 23 ans · Thiaroye » : seulement ce qui est connu. */
 const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boolean).join(' · ');
 </script>
@@ -48,7 +57,12 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
           <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
             {{ identity(portrait) }}
           </span>
-          <span class="obs-t3 block text-sm">{{ situation(portrait) }}</span>
+          <span v-if="situation(portrait)" class="obs-t3 block text-sm">
+            {{ situation(portrait) }}
+          </span>
+          <span v-if="portrait.statut === 'a-verifier'" class="obs-portrait-pending">
+            À vérifier
+          </span>
         </NuxtLink>
       </li>
     </ul>
@@ -67,7 +81,12 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
           <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
             {{ identity(portrait) }}
           </span>
-          <span class="obs-t3 block text-sm">{{ situation(portrait) }}</span>
+          <span v-if="situation(portrait)" class="obs-t3 block text-sm">
+            {{ situation(portrait) }}
+          </span>
+          <span v-if="portrait.statut === 'a-verifier'" class="obs-portrait-pending">
+            À vérifier
+          </span>
         </NuxtLink>
       </li>
     </ul>
@@ -75,6 +94,19 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
 </template>
 
 <style scoped>
+/* Prévisualisation privée : fiche en attente de vérification. */
+.obs-portrait-pending {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px dashed var(--obs-ink-3);
+  border-radius: 999px;
+  color: var(--obs-ink-3);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .obs-portrait-text {
   display: block;
   height: 100%;
