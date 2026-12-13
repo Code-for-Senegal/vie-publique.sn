@@ -7,6 +7,7 @@ import {
   monthSpanLabel,
   observationToRow,
 } from '#shared/migrations';
+import { countryCodeOf } from '#shared/migrations-countries';
 import { shortStatPeriod, yearEndCaveat } from '#shared/migrations-periods';
 import {
   MIGRATIONS_LEGACY_ANCHORS,
@@ -157,9 +158,12 @@ const frontexCurrentLabel = frontexCurrent
   : '';
 
 // Une seule visualisation à la fois (paramètre d'URL `serie`).
+/** Composition de la synthèse Frontex (comparaison A/B en développement : `?synthese=b`). */
+const synthVariant = import.meta.dev && queryValue('synthese') === 'b' ? 'b' : 'a';
+
 const FRONTEX_VIEWS = [
-  { id: 'courbe', label: 'Évolution mensuelle' },
-  { id: 'chaleur', label: 'Carte de chaleur' },
+  { id: 'courbe', label: 'Courbe' },
+  { id: 'chaleur', label: 'Carte thermique' },
   { id: 'tableau', label: 'Tableau' },
 ] as const;
 type FrontexView = (typeof FRONTEX_VIEWS)[number]['id'];
@@ -218,6 +222,8 @@ const nationalityBars = computed<BarRow[]>(() =>
     label: n.label,
     value: n.value,
     tone: n.unknown ? 'unknown' : 'strong',
+    // Drapeau pour une nationalité identifiée ; jamais pour « non renseignée ».
+    flag: n.unknown ? null : countryCodeOf(n.label),
   })),
 );
 /** Part des ressortissants sénégalais, si le bulletin de la période la publie. */
@@ -567,12 +573,14 @@ useHead({
                 id="fig-arrivees-a-date"
                 method="evolutions"
                 title="Personnes arrivées"
+                icon="people"
                 :periode="`${cap(partialSpan)} ${partialPersonsSeries.prev.year} et ${partialPersonsSeries.last.year}`"
                 unite="personnes"
                 :rows="rowsOf(...arrivals.partial.persons)"
                 csv-name="observatoire-migrations-arrivees-janvier-novembre"
               >
                 <p v-if="partialPersonsSeries.pct !== null" class="obs-delta">
+                  <MigrationsIcon :name="partialPersonsSeries.pct < 0 ? 'down' : 'up'" />
                   <strong class="obs-num">{{ signedPct(partialPersonsSeries.pct) }}</strong>
                   <span>par rapport à {{ partialPersonsSeries.prev.year }}</span>
                 </p>
@@ -584,12 +592,14 @@ useHead({
                 id="fig-embarcations-a-date"
                 method="evolutions"
                 title="Embarcations arrivées"
+                icon="boat"
                 :periode="`${cap(partialSpan)} ${partialBoatsSeries.prev.year} et ${partialBoatsSeries.last.year}`"
                 unite="embarcations"
                 :rows="rowsOf(...arrivals.partial.boats)"
                 csv-name="observatoire-migrations-embarcations-janvier-novembre"
               >
                 <p v-if="partialBoatsSeries.pct !== null" class="obs-delta">
+                  <MigrationsIcon :name="partialBoatsSeries.pct < 0 ? 'down' : 'up'" />
                   <strong class="obs-num">{{ signedPct(partialBoatsSeries.pct) }}</strong>
                   <span>par rapport à {{ partialBoatsSeries.prev.year }}</span>
                 </p>
@@ -609,16 +619,19 @@ useHead({
               sénégalais sur la route maritime ouest-africaine.
             </p>
 
-            <dl v-if="frontexFull.length === 2" class="obs-keys mt-6">
-              <div v-for="y in frontexFull" :key="y.year">
-                <dd class="obs-keys-num obs-num">{{ formatNumber(y.total) }}</dd>
-                <dt class="obs-keys-label">détections en {{ y.year }}</dt>
+            <!-- Synthèse : deux années complètes, puis l'évolution -->
+            <dl
+              v-if="frontexFull.length === 2"
+              class="obs-synth obs-dark mt-6"
+              :class="`is-${synthVariant}`"
+            >
+              <div v-for="y in frontexFull" :key="y.year" class="obs-synth-cell">
+                <dt>Détections en {{ y.year }}</dt>
+                <dd class="obs-num">{{ formatNumber(y.total) }}</dd>
               </div>
-              <div v-if="frontexChange !== null">
-                <dd class="obs-keys-num obs-num">{{ signedPct1(frontexChange) }}</dd>
-                <dt class="obs-keys-label">
-                  entre {{ frontexFull[0]!.year }} et {{ frontexFull[1]!.year }}
-                </dt>
+              <div v-if="frontexChange !== null" class="obs-synth-cell is-change">
+                <dt>Évolution {{ frontexFull[0]!.year }}–{{ frontexFull[1]!.year }}</dt>
+                <dd class="obs-num">{{ signedPct1(frontexChange) }}</dd>
               </div>
             </dl>
 
@@ -642,7 +655,7 @@ useHead({
               }"
             >
               <!-- Une lecture à la fois : courbes, carte de chaleur ou tableau -->
-              <div class="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Vue">
+              <div class="obs-views mb-5" role="group" aria-label="Vue">
                 <button
                   v-for="v in FRONTEX_VIEWS"
                   :key="v.id"
@@ -870,11 +883,13 @@ useHead({
                 <dl class="obs-keys mt-7" aria-live="polite">
                   <div v-if="departure.persons !== null">
                     <dd class="obs-keys-num obs-num">{{ formatNumber(departure.persons) }}</dd>
-                    <dt class="obs-keys-label">personnes</dt>
+                    <dt class="obs-keys-label"><MigrationsIcon name="people" />personnes</dt>
                   </div>
                   <div v-if="departure.boats !== null">
                     <dd class="obs-keys-num obs-num">{{ formatNumber(departure.boats) }}</dd>
-                    <dt class="obs-keys-label">embarcation{{ departure.boats > 1 ? 's' : '' }}</dt>
+                    <dt class="obs-keys-label">
+                      <MigrationsIcon name="boat" />embarcation{{ departure.boats > 1 ? 's' : '' }}
+                    </dt>
                   </div>
                   <div v-if="senegaleseShare !== null">
                     <dd class="obs-keys-num obs-num">{{ senegaleseShare }} %</dd>
@@ -993,13 +1008,17 @@ useHead({
                     <dd class="obs-keys-num obs-num">
                       {{ formatNumber(operations.arrested.value) }}
                     </dd>
-                    <dt class="obs-keys-label">personnes interpellées</dt>
+                    <dt class="obs-keys-label">
+                      <MigrationsIcon name="people" />personnes interpellées
+                    </dt>
                   </div>
                   <div v-if="operations.boats">
                     <dd class="obs-keys-num obs-num">
                       {{ formatNumber(operations.boats.value) }}
                     </dd>
-                    <dt class="obs-keys-label">embarcations arraisonnées</dt>
+                    <dt class="obs-keys-label">
+                      <MigrationsIcon name="boat" />embarcations arraisonnées
+                    </dt>
                   </div>
                 </dl>
                 <template #method>
@@ -1443,6 +1462,116 @@ useHead({
   text-transform: uppercase;
 }
 
+/* Synthèse Frontex : deux volumes annuels et leur évolution, sur fond marine.
+   Ordinateur : trois colonnes. Téléphone : les deux années côte à côte, puis
+   l'évolution sur toute la largeur. */
+.theme-migrations .obs-synth {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 46rem;
+}
+
+.theme-migrations .obs-synth-cell {
+  min-width: 0;
+  padding: 1.15rem 1.15rem 1.25rem;
+}
+
+.theme-migrations .obs-synth dt {
+  color: var(--obs-ink-2);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.theme-migrations .obs-synth dd {
+  margin-top: 0.45rem;
+  color: var(--obs-ink);
+  font-size: clamp(1.75rem, 8.4vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.theme-migrations .obs-synth-cell.is-change {
+  grid-column: 1 / -1;
+}
+
+/* Variante A : un seul bloc marine, l'évolution en sable. */
+.theme-migrations .obs-synth.is-a {
+  border-radius: 6px;
+  background: var(--obs-navy);
+}
+
+.theme-migrations .obs-synth.is-a .obs-synth-cell + .obs-synth-cell {
+  border-left: 1px solid var(--obs-rule);
+}
+
+.theme-migrations .obs-synth.is-a .obs-synth-cell.is-change {
+  border-top: 1px solid var(--obs-rule);
+  border-left: 0;
+}
+
+.theme-migrations .obs-synth.is-a .is-change dd {
+  color: var(--obs-sand);
+}
+
+/* Variante B : deux cartes marine, une carte sable. */
+.theme-migrations .obs-synth.is-b {
+  gap: 0.625rem;
+  background: transparent;
+}
+
+.theme-migrations .obs-synth.is-b .obs-synth-cell {
+  border-radius: 6px;
+  background: var(--obs-navy);
+}
+
+.theme-migrations .obs-synth.is-b .obs-synth-cell.is-change {
+  background: var(--obs-sand);
+}
+
+.theme-migrations .obs-synth.is-b .is-change dt,
+.theme-migrations .obs-synth.is-b .is-change dd {
+  color: var(--obs-navy);
+}
+
+@media (min-width: 640px) {
+  .theme-migrations .obs-synth {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .theme-migrations .obs-synth-cell {
+    padding: 1.4rem 1.6rem 1.5rem;
+  }
+
+  .theme-migrations .obs-synth-cell.is-change {
+    grid-column: auto;
+  }
+
+  .theme-migrations .obs-synth.is-a .obs-synth-cell.is-change {
+    border-top: 0;
+    border-left: 1px solid var(--obs-rule);
+  }
+}
+
+/* Choix de la vue d'une figure : tient sur une ligne, même à 320 px. */
+.theme-migrations .obs-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+@media (max-width: 400px) {
+  .theme-migrations .obs-views {
+    gap: 0.375rem;
+  }
+
+  .theme-migrations .obs-views .obs-chip {
+    padding-inline: 0.6rem;
+  }
+}
+
 /* Chiffres clés d'un bloc : deux ou trois valeurs, sans cadre. */
 .theme-migrations .obs-keys {
   display: flex;
@@ -1459,6 +1588,9 @@ useHead({
 }
 
 .theme-migrations .obs-keys-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin-top: 0.4rem;
   color: var(--obs-ink-2);
   font-size: 0.875rem;
@@ -1466,6 +1598,11 @@ useHead({
 }
 
 /* Évolution entre deux périodes, au-dessus des barres. */
+.theme-migrations .obs-delta .obs-icon {
+  align-self: center;
+  color: var(--obs-ink-3);
+}
+
 .theme-migrations .obs-delta {
   display: flex;
   align-items: baseline;

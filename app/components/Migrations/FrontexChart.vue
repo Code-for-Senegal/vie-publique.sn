@@ -21,7 +21,8 @@ const props = defineProps<{
 
 const W = 720;
 const H = 300;
-const M = { top: 18, right: 64, bottom: 30, left: 46 };
+// Marge gauche : assez large pour la graduation la plus longue sur téléphone (« 2,25k »).
+const M = { top: 18, right: 64, bottom: 30, left: 60 };
 const plotW = W - M.left - M.right;
 const plotH = H - M.top - M.bottom;
 

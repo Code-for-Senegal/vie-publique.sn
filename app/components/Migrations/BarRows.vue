@@ -12,6 +12,8 @@ export interface BarRow {
   /** `strong` (défaut), `soft` (période de comparaison), `unknown` (non renseigné, gris). */
   tone?: 'strong' | 'soft' | 'unknown';
   note?: string;
+  /** Code ISO du pays : petit drapeau devant le libellé (nationalité identifiée seulement). */
+  flag?: string | null;
 }
 
 interface Props {
@@ -31,7 +33,8 @@ const ratio = (value: number) => Math.min(value / scale.value, 1);
 <template>
   <ul class="space-y-3.5">
     <li v-for="item in items" :key="item.label">
-      <p class="obs-t2 mb-1 text-sm">
+      <p class="obs-t2 mb-1 flex items-center gap-2 text-sm">
+        <MigrationsFlag v-if="item.flag" :code="item.flag" />
         {{ item.label }}
         <span v-if="item.note" class="obs-t3 text-xs"> — {{ item.note }}</span>
       </p>

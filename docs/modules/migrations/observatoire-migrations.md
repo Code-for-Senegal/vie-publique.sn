@@ -259,6 +259,28 @@ Sources et méthodologie.
 - Nouveau composant ou nouvelle figure : passer par `shortStatPeriod()` / `formatStatPeriod()`,
   pas de mise en forme locale.
 
+### Repères visuels : pictogrammes, drapeaux, synthèse
+
+- **Pictogrammes** (`Migrations/Icon.vue`, SVG en ligne, contour fin) : `people`, `boat`
+  (pirogue), `up` / `down`. Posés seulement sur : « Personnes arrivées » / « Embarcations
+  arrivées », les chiffres clés de « Qui part du Sénégal ? », les interceptions du CILMI.
+  Toujours décoratifs (`aria-hidden`), le libellé reste. **Jamais** sur les décès et
+  disparitions, ni sur les détections Frontex (une détection n'est pas une personne unique).
+  Pas de pictogramme sur le bilan des fiches d'événement : il mêle décès et disparitions.
+- **Drapeaux** (`Migrations/Flag.vue`) : dessinés localement à partir du code ISO donné par
+  `shared/migrations-countries.ts` (`countryCodeOf`). Nationalité identifiée seulement ;
+  « Non renseignée », catégorie agrégée ou pays sans dessin = aucun drapeau. Ajouter un pays :
+  une ligne dans la table, un dessin dans `Flag.vue`.
+- **Synthèse Frontex** (`.obs-synth`) : bloc marine unique, volumes en blanc, évolution en
+  sable (variante A retenue). La variante B (deux cartes marine, une carte sable) reste
+  consultable en développement avec `?synthese=b`. Les cartes colorées ne sont pas à
+  généraliser aux autres sections.
+- **Menu mobile** : bouton à trois barres turquoise (croix à l'ouverture), 44 × 44 px,
+  `aria-label` « Ouvrir / Fermer le menu », `aria-expanded`, Échap rend le focus au bouton.
+- **Pied de page** : logo cliquable vers `/migrations`, réseaux sociaux de Vie Publique lus
+  dans `app/config/social-links.ts` (source unique, partagée avec `AppFooter.vue`), trois liens
+  secondaires (Sources et méthodologie, À propos, Contact).
+
 ## Lieux : référentiel géographique
 
 `scripts/migrations/source/lieux.json` porte, pour chaque toponyme, la graphie du bulletin (clé),
@@ -524,6 +546,7 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Les sept événements repassent en `brouillon` ; brouillons visibles en développement seulement | Brief V2.3 : respecter le statut éditorial ; rien n'est publié sans validation |
 | 13/12/2026 | Les sept événements passent en `publie` ; mention « Photo d’illustration » ajoutée aux aperçus de la chronologie | Validation de la rédaction ; une photo du lieu ne doit jamais passer pour une photo du fait |
 | 13/12/2026 | Périodes statistiques centralisées (`shared/migrations-periods.ts`) : bilan annuel affiché par son année de référence, type de publication déclaré par source | Alléger l'affichage sans perdre la période exacte ni présenter un bilan arrêté au 15 décembre comme une année civile |
+| 13/12/2026 | Finition visuelle : pictogrammes d'indicateurs, drapeaux des nationalités, synthèse Frontex sur fond marine (variante A), menu mobile à trois barres, pied de page allégé avec réseaux sociaux | Repères de lecture et hiérarchie, sans toucher aux données ni à l'architecture |
 | 13/12/2026 | Pas de bascule Personnes / Embarcations sur le graphique annuel | Les embarcations ne sont publiées que pour janvier–novembre 2025 et 2026 : elles ont leur propre graphique à date égale |
 | 13/12/2026 | Frontex 2026 affiché comme total provisoire, sans évolution | Le zéro d'octobre 2026 figure dans le jeu de données mais n'a pas pu être recontrôlé ; une année partielle ne se compare pas à une année entière |
 | 13/12/2026 | Fiche d'événement en `Article` (JSON-LD), jamais `Event` | Un naufrage n'est pas un « événement » au sens de schema.org |

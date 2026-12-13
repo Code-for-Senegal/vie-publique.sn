@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SOCIAL_LINKS } from '~/config/social-links';
 import {
   MIGRATIONS_EXPLORE,
   MIGRATIONS_INDEXABLE,
@@ -196,7 +197,7 @@ useHead({
           aria-label="Observatoire des migrations, tableau de bord"
         >
           <MigrationsLogo />
-          <span class="truncate max-[399px]:sr-only">
+          <span class="truncate max-[359px]:sr-only">
             <span class="font-semibold">Observatoire</span>
             <span class="hidden sm:inline lg:hidden xl:inline"> des migrations</span>
           </span>
@@ -312,18 +313,28 @@ useHead({
         <button
           ref="menuButton"
           type="button"
-          class="obs-accent flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium lg:hidden"
+          class="obs-burger lg:hidden"
           :aria-expanded="menuOpen"
           aria-controls="obs-menu-mobile"
+          :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
           @click="menuOpen = !menuOpen"
           @keydown.esc="closeMenu(true)"
         >
-          Menu
-          <UIcon
-            name="i-heroicons-chevron-down-20-solid"
-            class="h-4 w-4"
-            :class="{ 'rotate-180': menuOpen }"
-          />
+          <!-- Trois barres, qui deviennent une croix à l'ouverture -->
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path v-if="menuOpen" d="M6 6l12 12M18 6 6 18" />
+            <path v-else d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
         </button>
       </div>
 
@@ -402,34 +413,41 @@ useHead({
       <div
         class="obs-wrap obs-t2 flex flex-col gap-4 py-9 text-sm sm:flex-row sm:items-baseline sm:justify-between"
       >
-        <p class="obs-t1 flex items-center gap-3">
-          <MigrationsLogo :size="30" />
-          <span>
-            <span class="block font-semibold">Observatoire des migrations</span>
-            <span class="obs-t2 block">
-              Une initiative de
-              <NuxtLink to="/" class="obs-link">Vie Publique Sénégal</NuxtLink>
-            </span>
-          </span>
-        </p>
-        <ul class="flex flex-wrap gap-x-6 gap-y-2">
-          <li>
-            <MigrationsNavLink :path="MIGRATIONS_PATHS.dashboard" class="obs-link">
-              Tableau de bord
+        <div>
+          <div class="obs-t1 flex items-center gap-3">
+            <MigrationsNavLink
+              :path="MIGRATIONS_PATHS.dashboard"
+              class="obs-footer-home"
+              aria-label="Observatoire des migrations, tableau de bord"
+            >
+              <MigrationsLogo :size="30" />
             </MigrationsNavLink>
-          </li>
+            <p>
+              <span class="block font-semibold">Observatoire des migrations</span>
+              <span class="obs-t2 block">
+                Une initiative de
+                <NuxtLink to="/" class="obs-link">Vie Publique Sénégal</NuxtLink>
+              </span>
+            </p>
+          </div>
+          <!-- Réseaux officiels de Vie Publique Sénégal : même configuration que le site -->
+          <ul class="obs-footer-social" aria-label="Vie Publique Sénégal sur les réseaux sociaux">
+            <li v-for="social in SOCIAL_LINKS" :key="social.label">
+              <a :href="social.to" target="_blank" rel="noopener" :aria-label="social.label">
+                <UIcon :name="social.icon" class="h-5 w-5" />
+                <span class="sr-only"> (nouvel onglet)</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+        <ul class="obs-footer-links flex flex-wrap gap-x-6 gap-y-2">
           <li>
-            <MigrationsNavLink :path="MIGRATIONS_PATHS.resources" class="obs-link">
+            <MigrationsNavLink :path="MIGRATIONS_PATHS.resources">
               Sources et méthodologie
             </MigrationsNavLink>
           </li>
-          <li>
-            <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-link">
-              Les visages du drame
-            </MigrationsNavLink>
-          </li>
-          <li><NuxtLink to="/a-propos/qui-sommes-nous" class="obs-link">À propos</NuxtLink></li>
-          <li><NuxtLink to="/contact" class="obs-link">Contact</NuxtLink></li>
+          <li><NuxtLink to="/a-propos/qui-sommes-nous">À propos</NuxtLink></li>
+          <li><NuxtLink to="/contact">Contact</NuxtLink></li>
         </ul>
       </div>
       <p class="obs-wrap obs-t3 pb-10 text-xs">© {{ currentYear }} Vie Publique Sénégal</p>
@@ -585,6 +603,70 @@ html.theme-migrations body,
 
 .theme-migrations button.obs-mainlink {
   cursor: pointer;
+}
+
+/* Bouton du menu mobile : trois barres turquoise, zone tactile de 44 px. */
+.theme-migrations .obs-burger {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.5rem;
+  border-radius: 6px;
+  color: var(--obs-turquoise);
+}
+
+@media (min-width: 1024px) {
+  .theme-migrations .obs-burger {
+    display: none;
+  }
+}
+
+.theme-migrations .obs-burger:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Pied de page : liens secondaires en blanc atténué, turquoise à l'interaction. */
+.theme-migrations .obs-footer-home {
+  display: flex;
+  border-radius: 6px;
+}
+
+.theme-migrations .obs-footer-links a {
+  color: var(--obs-ink-2);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.2em;
+}
+
+.theme-migrations .obs-footer-links a:hover,
+.theme-migrations .obs-footer-links a:focus-visible {
+  color: var(--obs-turquoise);
+  text-decoration-color: currentColor;
+}
+
+.theme-migrations .obs-footer-social {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.9rem;
+  margin-left: -0.625rem;
+}
+
+.theme-migrations .obs-footer-social a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 6px;
+  color: #ffffff;
+}
+
+.theme-migrations .obs-footer-social a:hover,
+.theme-migrations .obs-footer-social a:focus-visible {
+  color: var(--obs-turquoise);
 }
 
 /* Menu « Explorer » */

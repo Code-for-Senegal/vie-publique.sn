@@ -25,6 +25,8 @@ interface Props {
   title: string;
   subtitle?: string;
   /** Période(s) observée(s), en clair et en bref. */
+  /** Pictogramme de l'indicateur, devant le titre (personnes ou embarcations). */
+  icon?: 'people' | 'boat';
   periode: string;
   unite: string;
   /** Lignes affichées par la figure : alimentent le tableau, le CSV et les sources. */
@@ -39,6 +41,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   subtitle: undefined,
+  icon: undefined,
   shareQuery: () => ({}),
   method: 'collecte',
 });
@@ -215,7 +218,12 @@ const exportPng = async () => {
     :class="{ 'is-exporting': exporting }"
   >
     <figcaption class="mb-5">
-      <p class="obs-figure-title obs-t1 text-[17px] font-semibold leading-snug">{{ title }}</p>
+      <p
+        class="obs-figure-title obs-t1 flex items-center gap-2 text-[17px] font-semibold leading-snug"
+      >
+        <MigrationsIcon v-if="icon" :name="icon" class="obs-t3" />
+        {{ title }}
+      </p>
       <p v-if="subtitle" class="obs-t2 mt-1 text-sm leading-relaxed">{{ subtitle }}</p>
     </figcaption>
 

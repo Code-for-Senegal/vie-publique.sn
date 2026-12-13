@@ -1,23 +1,9 @@
 <script setup lang="ts">
+import { SOCIAL_LINKS } from '~/config/social-links';
+
 const currentYear = new Date().getFullYear();
 
-const linksSocial = [
-  {
-    label: 'Linkedin',
-    to: 'https://www.linkedin.com/company/vie-publique-sn',
-    icon: 'i-simple-icons-linkedin', // Exemple d'icône, peut être ajusté selon votre bibliothèque d'icônes
-  },
-  {
-    label: 'Twitter',
-    to: 'https://twitter.com/ViePubliqueSN',
-    icon: 'i-simple-icons-x',
-  },
-  {
-    label: 'Facebook',
-    to: 'https://www.facebook.com/ViePubliqueSenegal',
-    icon: 'i-simple-icons-facebook',
-  },
-];
+const linksSocial = SOCIAL_LINKS;
 const links = [
   {
     label: 'À Propos',
