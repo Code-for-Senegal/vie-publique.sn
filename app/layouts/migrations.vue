@@ -64,10 +64,10 @@ const isActive = computed(() => ({
 }));
 
 /**
- * Ouverture en variante B (`?hero=b`, à l'essai) : l'en-tête se fond dans le bandeau.
- * Tout ce qui en dépend ici disparaît ou se généralise à l'arbitrage des variantes.
+ * Ouverture en variante B (par défaut ; l'ancienne A sous `?hero=a`) : l'en-tête se fond
+ * dans le bandeau. Les conditions `heroB` disparaissent quand la A sera retirée.
  */
-const heroB = computed(() => onDashboard.value && route.query.hero === 'b');
+const heroB = computed(() => onDashboard.value && route.query.hero !== 'a');
 /** Haut de page : pas de filet sous l'en-tête, il revient au défilement. */
 const atTop = ref(true);
 const onScroll = () => (atTop.value = window.scrollY < 8);

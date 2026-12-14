@@ -766,11 +766,11 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | `?fiche=<id>` redirige vers l'annuaire, plus vers la fiche | Le tableau de bord ne charge plus les fiches complètes |
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
 
-## Ouverture : variante B à l'essai (`?hero=b`)
+## Ouverture : variante B retenue (par défaut)
 
-**Statut (13/12/2026) : direction artistique de la B validée, bascule non décidée.** La
-variante A (version en ligne) reste la valeur par défaut et n'est pas modifiée ; `?hero=b`
-affiche la B, toute autre valeur la A. Le paramètre est lu au setup (`heroB` dans `index.vue`
+**Statut (14/12/2026) : variante B validée après essai en ligne, devenue la valeur par
+défaut.** L'ancienne ouverture (A) n'est pas modifiée et ne s'affiche plus qu'avec `?hero=a` ;
+toute autre valeur, ou aucune, affiche la B. Le paramètre est lu au setup (`heroB` dans `index.vue`
 et dans le layout) : le serveur rend directement la variante demandée.
 
 - **Titre** : « Le drame migratoire » en blanc cassé, « sur la route des Canaries » en italique
@@ -783,7 +783,7 @@ et dans le layout) : le serveur rend directement la variante demandée.
 - **Boutons** : principal en sable (`--obs-sand`) sur texte marine — le turquoise reste aux
   filtres et sélecteurs ; secondaire transparent à contour. Téléphone : deux boutons de même
   largeur. « Explorer les données » mène à `#chiffres-cles` (les trois indicateurs, calés sous
-  l'en-tête collant) ; dans la A il mène toujours à `#arrivees`.
+  l'en-tête collant) ; dans l'ancienne A il mène toujours à `#arrivees`.
 - **En-tête (layout, seulement avec la B)** : sous 1 024 px, logo + « Observatoire » ; le nom de
   la section n'apparaît qu'à partir de la section 02 ; menu en blanc, turquoise une fois ouvert ;
   pas de filet sous l'en-tête en haut de page, il revient au défilement (`atTop`).
@@ -795,17 +795,17 @@ et dans le layout) : le serveur rend directement la variante demandée.
   affichée (en bas à droite de la carte sous 1 024 px, dans l'océan au-delà). Aucune animation
   ajoutée, aucune dépendance, aucune image.
 - **Tablette (768 – 1 023 px), deux dispositions en attente d'arbitrage** : verticale à carte
-  réduite (défaut) ou deux colonnes (`?hero=b&tablette=colonnes`, classe `is-tab-cols`).
+  réduite (défaut) ou deux colonnes (`?tablette=colonnes`, classe `is-tab-cols`).
 - **Corrigé au passage, pour les deux variantes** : le bouton « Tracé schématique » reste dans
   la page pendant qu'un pays est nommé (`is-covered`) — la tabulation le sautait en quittant le
   dernier repère de la carte. Rendu de la A inchangé.
 - **Connu, non traité dans la A** : à 1 024 px exactement, la première entrée de l'en-tête
   recouvre la fin de « Observatoire » ; corrigé dans la B seulement (`.is-hero-b`), à
   généraliser à l'arbitrage.
-- **Après arbitrage** : supprimer la variante écartée — soit le bloc CSS `.obs-hero.is-b`
-  (dont `is-tab-cols`), le `<h1 v-if="heroB">`, `heroB`, `HERO_B_FRAME`, `heroTabletColumns`,
-  les règles `.is-hero-b` du layout et les props `atmosphere` / `frame` de `Map.vue` ; soit
-  l'ancien balisage si la B est retenue (et alors retirer les conditions `heroB`).
+- **Reste à faire** : retirer l'ancienne ouverture — le `<h1 v-else>`, les conditions `heroB`
+  (page, layout, `Map.vue` : `atmosphere` / `frame` deviennent le rendu fixe de l'ouverture),
+  le paramètre `?hero=a` et les styles de l'ouverture que seule la A utilise ; trancher la
+  disposition tablette et supprimer la forme écartée (`is-tab-cols`).
 
 ## Référence de performance (13/12/2026)
 

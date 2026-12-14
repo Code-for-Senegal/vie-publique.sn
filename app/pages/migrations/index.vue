@@ -111,9 +111,10 @@ const headlineBasis = computed(() => {
     : `Par rapport à ${h.year - 1}`;
 });
 
-// Ouverture : variante B à l'essai (`?hero=b`), la A reste la version par défaut. Lu au
-// setup : le serveur rend directement la variante demandée.
-const heroB = queryValue('hero') === 'b';
+// Ouverture : la variante B est la version par défaut (bascule du 14/12/2026) ; l'ancienne
+// (A) ne s'affiche plus qu'avec `?hero=a`, le temps de la retirer. Lu au setup : le serveur
+// rend directement la variante demandée.
+const heroB = queryValue('hero') !== 'a';
 /** Variante B : carte recadrée sur la côte (même projection, mêmes positions). */
 const HERO_B_FRAME = '130 70 590 590';
 // Tablette (768 – 1 023 px) : deux dispositions à comparer avant arbitrage — verticale à carte
@@ -1518,7 +1519,7 @@ useHead({
   }
 }
 
-/* ══ Ouverture, variante B (`?hero=b`) : à l'essai, la variante A reste intacte ══
+/* ══ Ouverture, variante B : version par défaut (l'ancienne A reste sous `?hero=a`) ══
    Titre en deux temps (blanc cassé, puis italique sable), carte agrandie et fondue dans
    le bandeau. Tout est préfixé par `.is-b` : supprimer ce bloc retire la variante. */
 .theme-migrations .obs-hero.is-b .obs-hero-band {
