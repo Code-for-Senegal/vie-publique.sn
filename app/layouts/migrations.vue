@@ -63,9 +63,25 @@ const isActive = computed(() => ({
   resources: onResources.value,
 }));
 
+/**
+ * Ouverture en variante B (`?hero=b`, à l'essai) : l'en-tête se fond dans le bandeau.
+ * Tout ce qui en dépend ici disparaît ou se généralise à l'arbitrage des variantes.
+ */
+const heroB = computed(() => onDashboard.value && route.query.hero === 'b');
+/** Haut de page : pas de filet sous l'en-tête, il revient au défilement. */
+const atTop = ref(true);
+const onScroll = () => (atTop.value = window.scrollY < 8);
+onMounted(() => {
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+});
+onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
+
 /** Rubrique affichée dans la barre du téléphone. */
 const mobileTitle = computed(() => {
   if (onFaces.value) return 'Portraits';
+  // Variante B : à l'accueil, l'identité suffit ; le nom revient dès la section suivante.
+  if (heroB.value && active.value === MIGRATIONS_SECTIONS[0]!.id) return '';
   if (onEvents.value) return 'Chronologie';
   // Intitulé court quand il existe : rien n'est tronqué sur un petit écran.
   const section = pageSections.value.find((s) => s.id === active.value) ?? pageSections.value[0];
@@ -190,7 +206,10 @@ useHead({
     </a>
 
     <!-- En-tête compact, collé en haut : identité à gauche, navigation, liens discrets à droite -->
-    <header class="obs-header obs-dark sticky top-0 z-40">
+    <header
+      class="obs-header obs-dark sticky top-0 z-40"
+      :class="{ 'is-hero-b': heroB, 'is-top': heroB && atTop && !menuOpen }"
+    >
       <div class="obs-wrap flex h-14 items-center gap-3 sm:gap-6">
         <MigrationsNavLink
           :path="MIGRATIONS_PATHS.dashboard"
@@ -203,7 +222,8 @@ useHead({
           <span class="whitespace-nowrap">
             <span class="font-semibold">{{ MIGRATIONS_NAME_SHORT }}</span>
             <!-- Téléphone : forme courte. Nom complet dès que la place existe. -->
-            <span class="hidden sm:inline lg:hidden xl:inline">{{
+            <!-- Variante B : forme courte aussi sur tablette (le surtitre porte le nom complet). -->
+            <span :class="heroB ? 'hidden xl:inline' : 'hidden sm:inline lg:hidden xl:inline'">{{
               MIGRATIONS_NAME.slice(MIGRATIONS_NAME_SHORT.length)
             }}</span>
           </span>
@@ -633,6 +653,32 @@ html.theme-migrations body,
 
 .theme-migrations .obs-burger:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+
+/* Variante B de l'ouverture (à l'essai) : en haut de page, l'en-tête continue le bandeau ;
+   le filet revient au défilement. Barres du menu en blanc, turquoise une fois ouvert. */
+.theme-migrations .obs-header.is-hero-b {
+  transition: border-color 0.2s;
+}
+
+.theme-migrations .obs-header.is-hero-b.is-top {
+  border-bottom-color: transparent;
+}
+
+.theme-migrations .obs-header.is-hero-b .obs-burger {
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-header.is-hero-b .obs-burger[aria-expanded='true'] {
+  color: var(--obs-turquoise);
+}
+
+/* 1 024 – 1 279 px : entrées un peu resserrées, sinon la première recouvre « Observatoire »
+   (défaut déjà présent dans la variante A à 1 024 px). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .theme-migrations .obs-header.is-hero-b .obs-mainlink {
+    padding-inline: 0.5rem;
+  }
 }
 
 /* Pied de page : liens secondaires en blanc atténué, turquoise à l'interaction. */

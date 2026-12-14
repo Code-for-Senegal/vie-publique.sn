@@ -146,6 +146,11 @@ Règles qui ne se devinent pas dans le code :
   centre de la localité, jamais un point d'embarquement ; les courbes de la route atlantique
   sont schématiques. Ne jamais confondre lieu de départ, de dernières nouvelles, d'incident et
   de résidence.
+- **Ouverture : variante B à l'essai** (`?hero=b`, et `&tablette=colonnes`) : la variante A
+  reste la valeur par défaut et ne doit pas changer tant que la bascule n'est pas décidée. Tout
+  ce qui est propre à la B est préfixé (`.obs-hero.is-b`, `.is-hero-b` dans le layout, props
+  `atmosphere` / `frame` de `Map.vue`) ; ses courbes restent schématiques (pas de points
+  intermédiaires). Détail et liste de ce qu'il faudra supprimer : doc de la section.
 - **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
   qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
 - **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données

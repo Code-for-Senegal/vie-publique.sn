@@ -82,6 +82,14 @@ const props = withDefaults(
     region?: string | null;
     /** Plein écran ou présentation : molette et un seul doigt manipulent la carte. */
     free?: boolean;
+    /**
+     * Habillage d'ambiance (ouverture, variante B) : paliers lumineux le long des côtes,
+     * relief granuleux, halo des courbes. Décor seulement : aucune donnée, aucune position
+     * ne change.
+     */
+    atmosphere?: boolean;
+    /** Cadrage propre (`viewBox`) : recadre la carte sans rien reprojeter. */
+    frame?: string | null;
   }>(),
   {
     cited: () => [],
@@ -93,6 +101,8 @@ const props = withDefaults(
     animate: false,
     region: null,
     free: false,
+    atmosphere: false,
+    frame: null,
   },
 );
 
@@ -369,6 +379,10 @@ const ROUTE_LABELS: Record<string, { dx: number; dy: number; anchor: 'start' | '
  * Courbes schématiques : du repère de chaque pays cité vers la destination, bombées
  * côté océan. Géométrie purement décorative, calculée entre deux repères de PAYS.
  */
+/** Largeurs des paliers côtiers de l'habillage d'ambiance (unités de carte). */
+const COAST_STEPS = [120, 88, 60, 36, 18];
+/** Madère, hors du sujet, n'est pas auréolée. */
+const coastCountries = map.route.countries.filter((country) => country.iso !== 'PRT');
 const arcPaths = computed(() => {
   const target = map.route.markers.find((m) => m.role === 'destination');
   if (!props.arcs || !target) return [];
@@ -516,7 +530,7 @@ const context = computed(() =>
     return { ...c, x: anchor.x, y: anchor.y + (c.sea ? i * 16 : 0) };
   }),
 );
-const seaLabel = computed(() => project(150, 330));
+const seaLabel = computed(() => (props.atmosphere ? project(236, 470) : project(150, 330)));
 
 const diamond = (x: number, y: number, r: number) =>
   `M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z`;
@@ -558,13 +572,13 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
 <template>
   <svg
     ref="svg"
-    :viewBox="`0 0 ${size.width} ${size.height}`"
+    :viewBox="frame ?? `0 0 ${size.width} ${size.height}`"
     :preserveAspectRatio="cover ? 'xMidYMid slice' : 'xMidYMid meet'"
     role="img"
     :aria-label="title"
     :aria-describedby="`${uid}-desc`"
     class="obs-map block"
-    :class="{ 'is-passive': passive, 'is-free': free, 'is-zoomed': t.k > 1 }"
+    :class="{ 'is-passive': passive, 'is-free': free, 'is-zoomed': t.k > 1, 'is-atmo': atmosphere }"
     @keydown="onKey"
     @pointerdown="notePointer"
   >
@@ -577,6 +591,32 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
       <pattern :id="`${uid}-houle`" width="44" height="16" patternUnits="userSpaceOnUse">
         <path d="M0 8q11-5 22 0t22 0" class="obs-map-wave" />
       </pattern>
+      <template v-if="atmosphere && view === 'route'">
+        <!-- Contours des terres, dessinés une fois et repris par les paliers côtiers -->
+        <g :id="`${uid}-terres`">
+          <path v-for="country in coastCountries" :key="country.iso" :d="country.d" />
+          <path :d="map.route.canaries" />
+        </g>
+        <filter :id="`${uid}-lueur`" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+        <!-- Relief granuleux : un bruit éclairé de biais, limité aux terres. Statique. -->
+        <filter
+          :id="`${uid}-relief`"
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          color-interpolation-filters="sRGB"
+        >
+          <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="7" />
+          <feDiffuseLighting surfaceScale="0.86" diffuseConstant="1.05" lighting-color="#fff">
+            <feDistantLight azimuth="225" elevation="58" />
+          </feDiffuseLighting>
+          <feComposite in2="SourceAlpha" operator="in" result="grain" />
+          <feBlend in="SourceGraphic" in2="grain" mode="multiply" />
+        </filter>
+      </template>
     </defs>
     <rect :width="size.width" :height="size.height" class="obs-map-ocean" />
     <rect
@@ -592,24 +632,37 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
       <!-- Fond : seul élément mis à l'échelle par le zoom -->
       <g :transform="groupTransform" class="obs-map-base">
         <!-- Plateau côtier : deux halos sous les terres, pour détacher la côte de l'océan -->
-        <g aria-hidden="true" class="obs-map-shelf">
+        <g v-if="atmosphere" aria-hidden="true" class="obs-map-coast">
+          <!-- Paliers du plus large au plus étroit : la mer s'éclaircit vers la côte -->
+          <use
+            v-for="width in COAST_STEPS"
+            :key="width"
+            :href="`#${uid}-terres`"
+            :stroke-width="width"
+            class="obs-map-coast-step"
+          />
+          <use :href="`#${uid}-terres`" :filter="`url(#${uid}-lueur)`" class="obs-map-coast-glow" />
+        </g>
+        <g v-else aria-hidden="true" class="obs-map-shelf">
           <path v-for="country in map.route.countries" :key="country.iso" :d="country.d" />
           <path :d="map.route.canaries" />
         </g>
-        <path
-          v-for="country in map.route.countries"
-          :key="country.iso"
-          :d="country.d"
-          class="obs-map-land"
-          :class="{
-            'is-cited': citedIso.has(country.iso),
-            'is-focus': country.iso === 'SEN' && citedIso.has('SEN'),
-            'is-selected': Boolean(selected) && markerOfIso(country.iso)?.id === selected,
-          }"
-          @click="markerOfIso(country.iso) && pick(markerOfIso(country.iso)!.id)"
-          @pointerenter="markerOfIso(country.iso) && hover(markerOfIso(country.iso)!.id, $event)"
-          @pointerleave="hover(null, $event)"
-        />
+        <g :filter="atmosphere ? `url(#${uid}-relief)` : undefined">
+          <path
+            v-for="country in map.route.countries"
+            :key="country.iso"
+            :d="country.d"
+            class="obs-map-land"
+            :class="{
+              'is-cited': citedIso.has(country.iso),
+              'is-focus': country.iso === 'SEN' && citedIso.has('SEN'),
+              'is-selected': Boolean(selected) && markerOfIso(country.iso)?.id === selected,
+            }"
+            @click="markerOfIso(country.iso) && pick(markerOfIso(country.iso)!.id)"
+            @pointerenter="markerOfIso(country.iso) && hover(markerOfIso(country.iso)!.id, $event)"
+            @pointerleave="hover(null, $event)"
+          />
+        </g>
         <path
           :d="map.route.canaries"
           class="obs-map-islands"
@@ -621,19 +674,39 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
 
         <!-- Courbes schématiques (ni itinéraires, ni volumes) -->
         <g v-if="arcPaths.length" aria-hidden="true" :style="{ '--k': t.k }">
+          <template v-if="atmosphere">
+            <path
+              v-for="arc in arcPaths"
+              :key="`${arc.id}-halo`"
+              :d="arc.d"
+              class="obs-map-arc-halo"
+              :class="{ 'is-focus': arc.id === 'senegal' }"
+            />
+          </template>
           <path
             v-for="arc in arcPaths"
             :key="arc.id"
             :d="arc.d"
             pathLength="1"
             class="obs-map-arc"
-            :class="{ 'is-drawn': animate, 'is-on': selected === arc.id }"
+            :class="{
+              'is-drawn': animate,
+              'is-on': selected === arc.id,
+              'is-focus': atmosphere && arc.id === 'senegal',
+            }"
             :style="animate ? { animationDelay: arc.delay } : undefined"
           />
         </g>
       </g>
 
-      <text :x="seaLabel.x" :y="seaLabel.y" class="obs-map-sea">Océan Atlantique</text>
+      <text
+        :x="seaLabel.x"
+        :y="seaLabel.y"
+        class="obs-map-sea"
+        :transform="atmosphere ? `rotate(-76 ${seaLabel.x} ${seaLabel.y})` : undefined"
+      >
+        Océan Atlantique
+      </text>
 
       <g v-for="marker in markersShown" :key="marker.id">
         <line
@@ -675,7 +748,10 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
           :y="marker.y + (ROUTE_LABELS[marker.id]?.dy ?? 5)"
           :text-anchor="ROUTE_LABELS[marker.id]?.anchor ?? 'start'"
           class="obs-map-label"
-          :class="{ 'is-strong': selected === marker.id || marker.id === 'senegal' }"
+          :class="{
+            'is-strong': selected === marker.id || marker.id === 'senegal',
+            'is-on-focus': atmosphere && marker.id === 'senegal',
+          }"
         >
           {{ marker.label }}
         </text>
@@ -858,6 +934,67 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
 .obs-map-arc.is-on {
   stroke: var(--obs-map-focus);
   stroke-width: calc(2px / var(--k, 1));
+}
+
+/* ── Habillage d'ambiance (ouverture, variante B) : décor, aucune donnée ── */
+.obs-map-coast-step {
+  fill: none;
+  stroke: var(--obs-map-islands);
+  stroke-linejoin: round;
+  opacity: 0.045;
+  pointer-events: none;
+}
+
+.obs-map-coast-glow {
+  fill: none;
+  stroke: var(--obs-map-islands);
+  stroke-width: 7;
+  stroke-linejoin: round;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.obs-map.is-atmo .obs-map-swell {
+  display: none;
+}
+
+.obs-map.is-atmo .obs-map-land {
+  stroke-width: 0.5;
+}
+
+.obs-map-arc-halo {
+  fill: none;
+  stroke: var(--obs-map-islands);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.13;
+  pointer-events: none;
+}
+
+.obs-map-arc-halo.is-focus {
+  stroke: var(--obs-map-focus);
+  opacity: 0.2;
+}
+
+.obs-map.is-atmo .obs-map-arc {
+  stroke-width: calc(1.6px / var(--k, 1));
+}
+
+.obs-map.is-atmo .obs-map-arc.is-focus {
+  stroke: var(--obs-map-focus);
+  stroke-width: calc(2px / var(--k, 1));
+}
+
+/* Libellé posé sur le pays mis en évidence (sable) : texte sombre, liseré clair. */
+.obs-map-label.is-on-focus {
+  fill: #071d2b;
+  stroke: #fbf1d8;
+  stroke-width: 3px;
+}
+
+.obs-map.is-atmo .obs-map-sea {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  letter-spacing: 0.04em;
 }
 
 /* Tracé discret à l'ouverture ; sans effet si les animations sont réduites. */
