@@ -63,12 +63,7 @@ const isActive = computed(() => ({
   resources: onResources.value,
 }));
 
-/**
- * Ouverture en variante B (par défaut ; l'ancienne A sous `?hero=a`) : l'en-tête se fond
- * dans le bandeau. Les conditions `heroB` disparaissent quand la A sera retirée.
- */
-const heroB = computed(() => onDashboard.value && route.query.hero !== 'a');
-/** Haut de page : pas de filet sous l'en-tête, il revient au défilement. */
+/** Haut du tableau de bord : l'en-tête continue le bandeau, sans filet ; il revient au défilement. */
 const atTop = ref(true);
 const onScroll = () => (atTop.value = window.scrollY < 8);
 onMounted(() => {
@@ -80,8 +75,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 /** Rubrique affichée dans la barre du téléphone. */
 const mobileTitle = computed(() => {
   if (onFaces.value) return 'Portraits';
-  // Variante B : à l'accueil, l'identité suffit ; le nom revient dès la section suivante.
-  if (heroB.value && active.value === MIGRATIONS_SECTIONS[0]!.id) return '';
+  // Ouverture du tableau de bord : l'identité suffit ; le nom revient dès la section suivante.
+  if (onDashboard.value && active.value === MIGRATIONS_SECTIONS[0]!.id) return '';
   if (onEvents.value) return 'Chronologie';
   // Intitulé court quand il existe : rien n'est tronqué sur un petit écran.
   const section = pageSections.value.find((s) => s.id === active.value) ?? pageSections.value[0];
@@ -208,7 +203,7 @@ useHead({
     <!-- En-tête compact, collé en haut : identité à gauche, navigation, liens discrets à droite -->
     <header
       class="obs-header obs-dark sticky top-0 z-40"
-      :class="{ 'is-hero-b': heroB, 'is-top': heroB && atTop && !menuOpen }"
+      :class="{ 'is-top': onDashboard && atTop && !menuOpen }"
     >
       <div class="obs-wrap flex h-14 items-center gap-3 sm:gap-6">
         <MigrationsNavLink
@@ -221,16 +216,18 @@ useHead({
           <!-- Toujours lisible : l’identité passe avant le nom de la section courante -->
           <span class="whitespace-nowrap">
             <span class="font-semibold">{{ MIGRATIONS_NAME_SHORT }}</span>
-            <!-- Téléphone : forme courte. Nom complet dès que la place existe. -->
-            <!-- Variante B : forme courte aussi sur tablette (le surtitre porte le nom complet). -->
-            <span :class="heroB ? 'hidden xl:inline' : 'hidden sm:inline lg:hidden xl:inline'">{{
+            <!-- Forme courte jusqu'à 1 280 px ; nom complet dès que la place existe. -->
+            <span class="hidden xl:inline">{{
               MIGRATIONS_NAME.slice(MIGRATIONS_NAME_SHORT.length)
             }}</span>
           </span>
         </MigrationsNavLink>
 
         <!-- Ordinateur : entrées principales -->
-        <nav aria-label="Navigation de l’Observatoire" class="hidden min-w-0 flex-1 lg:block">
+        <nav
+          aria-label="Navigation de l’Observatoire"
+          class="hidden min-w-0 flex-1 min-[1100px]:block"
+        >
           <ul class="flex items-center justify-center gap-1">
             <li>
               <MigrationsNavLink
@@ -314,7 +311,7 @@ useHead({
           </ul>
         </nav>
 
-        <div class="hidden shrink-0 items-center gap-5 lg:flex">
+        <div class="hidden shrink-0 items-center gap-5 min-[1100px]:flex">
           <button v-if="onDashboard" type="button" class="obs-headlink" @click="presenting = true">
             <UIcon name="i-heroicons-presentation-chart-bar" class="h-4 w-4" />
             Mode présentation
@@ -333,13 +330,13 @@ useHead({
         </div>
 
         <!-- Téléphone : rubrique en cours + Menu -->
-        <p class="obs-t2 min-w-0 flex-1 truncate text-sm lg:hidden" aria-live="off">
+        <p class="obs-t2 min-w-0 flex-1 truncate text-sm min-[1100px]:hidden" aria-live="off">
           {{ mobileTitle }}
         </p>
         <button
           ref="menuButton"
           type="button"
-          class="obs-burger lg:hidden"
+          class="obs-burger min-[1100px]:hidden"
           :aria-expanded="menuOpen"
           aria-controls="obs-menu-mobile"
           :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
@@ -368,7 +365,7 @@ useHead({
         v-show="menuOpen"
         id="obs-menu-mobile"
         aria-label="Menu de l’Observatoire"
-        class="obs-mobilemenu absolute inset-x-0 top-full lg:hidden"
+        class="obs-mobilemenu absolute inset-x-0 top-full min-[1100px]:hidden"
         @keydown.esc="closeMenu(true)"
       >
         <div class="obs-wrap py-2">
@@ -427,7 +424,7 @@ useHead({
       type="button"
       tabindex="-1"
       aria-hidden="true"
-      class="fixed inset-0 z-30 cursor-default lg:hidden"
+      class="fixed inset-0 z-30 cursor-default min-[1100px]:hidden"
       @click="closeMenu()"
     />
 
@@ -632,7 +629,8 @@ html.theme-migrations body,
   cursor: pointer;
 }
 
-/* Bouton du menu mobile : trois barres turquoise, zone tactile de 44 px. */
+/* Bouton du menu mobile : trois barres blanches, turquoise une fois ouvert ; zone tactile
+   de 44 px. */
 .theme-migrations .obs-burger {
   display: flex;
   flex: none;
@@ -642,10 +640,14 @@ html.theme-migrations body,
   height: 2.75rem;
   margin-right: -0.5rem;
   border-radius: 6px;
+  color: var(--obs-ink);
+}
+
+.theme-migrations .obs-burger[aria-expanded='true'] {
   color: var(--obs-turquoise);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1100px) {
   .theme-migrations .obs-burger {
     display: none;
   }
@@ -655,28 +657,20 @@ html.theme-migrations body,
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Variante B de l'ouverture (à l'essai) : en haut de page, l'en-tête continue le bandeau ;
-   le filet revient au défilement. Barres du menu en blanc, turquoise une fois ouvert. */
-.theme-migrations .obs-header.is-hero-b {
+/* En haut du tableau de bord, l'en-tête continue le bandeau ; le filet revient au défilement. */
+.theme-migrations .obs-header {
   transition: border-color 0.2s;
 }
 
-.theme-migrations .obs-header.is-hero-b.is-top {
+.theme-migrations .obs-header.is-top {
   border-bottom-color: transparent;
 }
 
-.theme-migrations .obs-header.is-hero-b .obs-burger {
-  color: var(--obs-ink);
-}
-
-.theme-migrations .obs-header.is-hero-b .obs-burger[aria-expanded='true'] {
-  color: var(--obs-turquoise);
-}
-
-/* 1 024 – 1 279 px : entrées un peu resserrées, sinon la première recouvre « Observatoire »
-   (défaut déjà présent dans la variante A à 1 024 px). */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .theme-migrations .obs-header.is-hero-b .obs-mainlink {
+/* La navigation complète n'apparaît qu'à 1 100 px (`min-[1100px]:` dans le gabarit) : à
+   1 024 px, avec une barre de défilement classique, la première entrée touchait
+   « Observatoire ». Jusqu'à 1 279 px, entrées un peu resserrées. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .theme-migrations .obs-mainlink {
     padding-inline: 0.5rem;
   }
 }

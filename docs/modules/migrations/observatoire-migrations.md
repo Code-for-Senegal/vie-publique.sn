@@ -342,7 +342,8 @@ extrapolation d'une année en cours, rouge / vert / flèches, pictogrammes. L'an
   3 000), toujours en chiffres entiers, jamais « 2,25k ».
 - **En-tête mobile** : ordre de priorité logo → « Observatoire » (toujours affiché, jamais
   tronqué) → nom de la section courante (tronqué si la place manque) → bouton du menu.
-- **Menu mobile** : bouton à trois barres turquoise (croix à l'ouverture), 44 × 44 px,
+- **Menu mobile** (jusqu'à 1 099 px) : bouton à trois barres blanches, turquoise une fois
+  ouvert (croix), 44 × 44 px,
   `aria-label` « Ouvrir / Fermer le menu », `aria-expanded`, Échap rend le focus au bouton.
 - **Pied de page** : logo cliquable vers `/migrations`, les six réseaux officiels de Vie
   Publique (Facebook, X, Instagram, YouTube, TikTok, LinkedIn) lus dans
@@ -765,47 +766,50 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 13/12/2026 | Bloc « Récits de terrain » (vide) non repris sur Ressources | Aucun contenu validé ; pas d'emplacement vide |
 | 13/12/2026 | `?fiche=<id>` redirige vers l'annuaire, plus vers la fiche | Le tableau de bord ne charge plus les fiches complètes |
 | 13/12/2026 | Tableau de données et lien CSV des figures produits à la demande | Ils représentaient ≈ 180 Ko du HTML du tableau de bord |
+| 14/12/2026 | Ouverture : la variante B devient la version unique ; ancienne ouverture, paramètres `?hero` et `?tablette` et disposition tablette en deux colonnes supprimés | Validée après essai en ligne ; tablette en composition verticale réduite, deux colonnes à partir de 1 024 px |
+| 14/12/2026 | Navigation complète de l'en-tête à partir de 1 100 px (menu à trois barres en dessous), sur toutes les pages de la section | À 1 024 px, avec une barre de défilement classique, « Tableau de bord » touchait « Observatoire » (4 px) |
+| 14/12/2026 | Chiffres clés : période de chaque indicateur sur sa propre ligne, en blanc ; sous 375 px, bouton « 2026 » seul et rappel « 2026 : données provisoires » près de la date | Distinguer les arrivées (janvier – novembre) du bilan humain (janvier – mai) ; 2023 passait seul à la ligne à 320 px |
 
-## Ouverture : variante B retenue (par défaut)
+## Ouverture (version unique depuis le 14/12/2026)
 
-**Statut (14/12/2026) : variante B validée après essai en ligne, devenue la valeur par
-défaut.** L'ancienne ouverture (A) n'est pas modifiée et ne s'affiche plus qu'avec `?hero=a` ;
-toute autre valeur, ou aucune, affiche la B. Le paramètre est lu au setup (`heroB` dans `index.vue`
-et dans le layout) : le serveur rend directement la variante demandée.
+L'ouverture essayée sous `?hero=b` (« variante B ») est devenue la seule : l'ancienne, les
+paramètres `?hero` et `?tablette` et la disposition tablette en deux colonnes sont supprimés.
+Captures comparatives conservées hors dépôt (`tmp/captures-migrations/hero-variantes/`).
 
 - **Titre** : « Le drame migratoire » en blanc cassé, « sur la route des Canaries » en italique
-  sable, même serif système (aucune police chargée). Deux lignes à partir de 1 024 px et sur
-  téléphone dès 390 px ; l'italique passe sur deux lignes en dessous.
-- **Composition** : texte ≈ 40 % / carte ≈ 60 % ; carte recadrée sur la côte (`HERO_B_FRAME`,
-  simple `viewBox` : même projection, mêmes positions), sur toute la hauteur du bandeau ; sur
-  écran large elle se rapproche du texte au lieu de rester collée au bord droit. Téléphone :
-  carte pleine largeur après les boutons, les trois indicateurs regroupés ensuite.
+  sable, même serif système (aucune police chargée), un seul `<h1>`. Deux lignes à partir de
+  1 024 px et sur téléphone dès 390 px ; l'italique passe sur deux lignes en dessous.
+- **Composition** : téléphone et tablette — texte, boutons, carte pleine largeur (moins haute
+  et calée à droite dès 640 px), puis les trois indicateurs regroupés ; **deux colonnes à
+  partir de 1 024 px**, texte ≈ 40 % / carte ≈ 60 %. Carte recadrée sur la côte (`HERO_FRAME`,
+  simple `viewBox` : même projection, mêmes positions) ; sur écran large elle se rapproche du
+  texte. Le bandeau prend la hauteur de l'écran moins celle des indicateurs.
 - **Boutons** : principal en sable (`--obs-sand`) sur texte marine — le turquoise reste aux
-  filtres et sélecteurs ; secondaire transparent à contour. Téléphone : deux boutons de même
+  filtres et sélecteurs ; secondaire transparent à contour. Téléphone : deux boutons pleine
   largeur. « Explorer les données » mène à `#chiffres-cles` (les trois indicateurs, calés sous
-  l'en-tête collant) ; dans l'ancienne A il mène toujours à `#arrivees`.
-- **En-tête (layout, seulement avec la B)** : sous 1 024 px, logo + « Observatoire » ; le nom de
-  la section n'apparaît qu'à partir de la section 02 ; menu en blanc, turquoise une fois ouvert ;
-  pas de filet sous l'en-tête en haut de page, il revient au défilement (`atTop`).
-- **Habillage d'ambiance** (`atmosphere` dans `Map.vue`) : paliers lumineux le long des côtes,
-  relief granuleux (filtre SVG statique), halo des courbes, courbe du Sénégal en sable ; libellé
-  « Sénégal » en marine à liseré clair (contraste 10,7 sur le sable, sans dépendre du halo).
+  l'en-tête collant).
+- **Chiffres clés** : la période couverte par chaque chiffre est sur sa propre ligne, juste
+  sous l'intitulé, en blanc (`obs-hero-when`) ; les autres précisions restent en gris
+  (`obs-hero-meta`). Les sources ne couvrent pas toujours les mêmes mois : ne pas fondre la
+  période dans une autre ligne. Sous 375 px, le bouton de l'année provisoire n'affiche que
+  l'année (la mention reste lue par les lecteurs d'écran) et « 2026 : données provisoires »
+  s'affiche à côté de la date de mise à jour — l'information ne disparaît jamais.
+- **En-tête (layout, toutes les pages)** : navigation complète à partir de **1 100 px**
+  (classes `min-[1100px]:`), menu à trois barres en dessous ; forme courte « Observatoire »
+  jusqu'à 1 280 px. Sur le tableau de bord seulement : pas de filet sous l'en-tête en haut de
+  page (`is-top`, il revient au défilement) et pas de nom de section tant que l'ouverture est
+  à l'écran.
+- **Habillage d'ambiance** (`atmosphere` dans `Map.vue`, utilisé par l'ouverture seule) :
+  paliers lumineux le long des côtes, relief granuleux (filtre SVG statique), halo des courbes,
+  courbe du Sénégal en sable ; libellé « Sénégal » en marine à liseré clair (contraste 10,7).
   Décor seulement : aucune donnée. Les courbes restent **schématiques** — pas de points
   intermédiaires qui suggéreraient un itinéraire, mention « Tracé schématique » toujours
-  affichée (en bas à droite de la carte sous 1 024 px, dans l'océan au-delà). Aucune animation
-  ajoutée, aucune dépendance, aucune image.
-- **Tablette (768 – 1 023 px), deux dispositions en attente d'arbitrage** : verticale à carte
-  réduite (défaut) ou deux colonnes (`?tablette=colonnes`, classe `is-tab-cols`).
-- **Corrigé au passage, pour les deux variantes** : le bouton « Tracé schématique » reste dans
-  la page pendant qu'un pays est nommé (`is-covered`) — la tabulation le sautait en quittant le
-  dernier repère de la carte. Rendu de la A inchangé.
-- **Connu, non traité dans la A** : à 1 024 px exactement, la première entrée de l'en-tête
-  recouvre la fin de « Observatoire » ; corrigé dans la B seulement (`.is-hero-b`), à
-  généraliser à l'arbitrage.
-- **Reste à faire** : retirer l'ancienne ouverture — le `<h1 v-else>`, les conditions `heroB`
-  (page, layout, `Map.vue` : `atmosphere` / `frame` deviennent le rendu fixe de l'ouverture),
-  le paramètre `?hero=a` et les styles de l'ouverture que seule la A utilise ; trancher la
-  disposition tablette et supprimer la forme écartée (`is-tab-cols`).
+  affichée (en bas à droite de la carte sous 1 024 px, dans l'océan au-delà) ; le bouton reste
+  dans la page pendant qu'un pays est nommé (`is-covered`), sinon la tabulation le saute.
+  Aucune animation ajoutée, aucune dépendance, aucune image.
+- **Piège CSS** : le bandeau porte aussi `obs-dark` (layout), qui redéfinit `background` et les
+  variables `--obs-map-*` avec la même spécificité ; le fond et les teintes de la carte de
+  l'ouverture sont donc déclarés sous `.obs-hero .obs-hero-band`.
 
 ## Référence de performance (13/12/2026)
 

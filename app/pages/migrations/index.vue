@@ -101,6 +101,8 @@ const headlineKey = ref(
   headlines.some((h) => h.key === initialHeadline) ? initialHeadline! : (headlines[0]?.key ?? ''),
 );
 const headline = computed(() => headlines.find((h) => h.key === headlineKey.value) ?? headlines[0]);
+/** Année aux chiffres provisoires : rappelée près de la date de mise à jour sur petit écran. */
+const provisionalYear = headlines.find((h) => h.provisional)?.year ?? null;
 
 /** Base de comparaison de l'évolution (« Par rapport à janvier – novembre 2025 »). */
 const headlineBasis = computed(() => {
@@ -111,15 +113,8 @@ const headlineBasis = computed(() => {
     : `Par rapport à ${h.year - 1}`;
 });
 
-// Ouverture : la variante B est la version par défaut (bascule du 14/12/2026) ; l'ancienne
-// (A) ne s'affiche plus qu'avec `?hero=a`, le temps de la retirer. Lu au setup : le serveur
-// rend directement la variante demandée.
-const heroB = queryValue('hero') !== 'a';
-/** Variante B : carte recadrée sur la côte (même projection, mêmes positions). */
-const HERO_B_FRAME = '130 70 590 590';
-// Tablette (768 – 1 023 px) : deux dispositions à comparer avant arbitrage — verticale à carte
-// réduite (défaut) ou deux colonnes (`?tablette=colonnes`). Supprimer la forme écartée.
-const heroTabletColumns = heroB && queryValue('tablette') === 'colonnes';
+/** Ouverture : carte recadrée sur la côte (même projection, mêmes positions). */
+const HERO_FRAME = '130 70 590 590';
 // Carte de l'ouverture : le survol nomme le pays, le clic ouvre la carte détaillée.
 const heroHover = ref<string | null>(null);
 const heroNote = ref(false);
@@ -434,45 +429,25 @@ useHead({
     </DevOnly>
 
     <!-- ══ 01 · Ouverture : bandeau bleu océan, pleine largeur ══ -->
-    <section
-      id="vue-ensemble"
-      class="obs-hero"
-      :class="{ 'is-b': heroB, 'is-tab-cols': heroTabletColumns }"
-      aria-labelledby="vue-ensemble-titre"
-    >
+    <section id="vue-ensemble" class="obs-hero" aria-labelledby="vue-ensemble-titre">
       <div class="obs-dark obs-hero-band">
         <div class="obs-wrap obs-hero-inner">
           <div class="obs-hero-text">
-            <p
-              class="obs-hero-kicker obs-accent flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em]"
-            >
-              <MigrationsLogo v-if="!heroB" :size="22" class="obs-t1" />
+            <p class="obs-hero-kicker obs-accent font-semibold uppercase">
               {{ MIGRATIONS_NAME }}
             </p>
-            <!-- Variante B : même titre, en deux temps typographiques -->
-            <h1 v-if="heroB" id="vue-ensemble-titre" tabindex="-1" class="obs-serif obs-hero-title">
+            <!-- Un seul titre, en deux temps typographiques -->
+            <h1 id="vue-ensemble-titre" tabindex="-1" class="obs-serif obs-hero-title">
               <!-- L'espace garde le titre lisible d'un seul tenant (lecteurs d'écran, moteurs) -->
               <span>Le drame migratoire</span>{{ ' ' }}<em>sur la route des Canaries</em>
             </h1>
-            <h1
-              v-else
-              id="vue-ensemble-titre"
-              tabindex="-1"
-              class="obs-serif obs-t1 mt-4 text-[33px] leading-[1.08] [text-wrap:balance] sm:mt-5 sm:text-[44px] xl:text-[50px]"
-            >
-              Le drame migratoire sur la route des Canaries
-            </h1>
-            <p
-              class="obs-hero-lead obs-t2 mt-4 max-w-xl text-[17px] leading-relaxed sm:mt-6 sm:text-xl"
-            >
+            <p class="obs-hero-lead obs-t2">
               Des côtes sénégalaises aux îles Canaries, explorez les chiffres des traversées, les
               naufrages et les histoires des personnes disparues.
             </p>
-            <p class="obs-hero-actions mt-6 flex flex-wrap gap-3 sm:mt-8">
-              <!-- Variante B : le bouton mène aux trois indicateurs, juste sous le bandeau -->
-              <a :href="heroB ? '#chiffres-cles' : '#arrivees'" class="obs-cta is-primary">
-                Explorer les données
-              </a>
+            <p class="obs-hero-actions">
+              <!-- Le bouton mène aux trois indicateurs, juste sous le bandeau -->
+              <a href="#chiffres-cles" class="obs-cta is-primary">Explorer les données</a>
               <!-- Deux entrées : les chiffres, puis les personnes -->
               <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta">
                 Découvrir les visages du drame
@@ -493,8 +468,8 @@ useHead({
               :description="`Le Sénégal est mis en évidence. Pays d’embarquement cités par l’OIM : ${embarkation?.countries.join(', ') ?? 'non disponibles'}. Destination : îles Canaries. Les courbes sont schématiques. Choisir un pays ouvre la carte détaillée.`"
               :cited="embarkation?.countries ?? []"
               :selected="heroHover"
-              :atmosphere="heroB"
-              :frame="heroB ? HERO_B_FRAME : null"
+              atmosphere
+              :frame="HERO_FRAME"
               @hover="heroHover = $event"
               @select="openRoutePlace"
             />
@@ -542,10 +517,21 @@ useHead({
                 :aria-pressed="h.key === headline.key"
                 @click="headlineKey = h.key"
               >
-                {{ h.year }}<template v-if="h.provisional"> · Provisoire</template>
+                <!-- Très petit écran : la mention quitte le bouton (toujours lue par les
+                     lecteurs d'écran) et s'affiche près de la date de mise à jour. Espace
+                     insécable : le bouton est un conteneur flex sur écran tactile. -->
+                {{ h.year
+                }}<span v-if="h.provisional" class="obs-hero-chipnote">{{
+                  '\u00a0· Provisoire'
+                }}</span>
               </button>
             </div>
-            <p class="obs-t3 text-[13px]">Mis à jour le {{ consolidation }}</p>
+            <p class="obs-t3 text-[13px]">
+              Mis à jour le {{ consolidation
+              }}<span v-if="provisionalYear" class="obs-hero-provisional">
+                · {{ provisionalYear }} : données provisoires</span
+              >
+            </p>
           </div>
 
           <ul class="obs-hero-stats" aria-live="polite">
@@ -556,7 +542,7 @@ useHead({
                 }}</span>
                 <span class="min-w-0">
                   <span class="obs-hero-label">Personnes arrivées aux Canaries</span>
-                  <span class="obs-hero-meta">
+                  <span class="obs-hero-when">
                     {{ headline.arrivals.periodeCourte }}
                   </span>
                   <span class="obs-hero-meta">
@@ -576,10 +562,8 @@ useHead({
                 <span class="min-w-0">
                   <span class="obs-hero-label">Décès et disparitions documentés</span>
                   <template v-if="headline.toll">
-                    <span class="obs-hero-meta">
-                      Route atlantique ·
-                      {{ headline.toll.periodeCourte }}
-                    </span>
+                    <span class="obs-hero-when">{{ headline.toll.periodeCourte }}</span>
+                    <span class="obs-hero-meta">Route atlantique</span>
                     <span class="obs-hero-meta">{{ headline.toll.source }}</span>
                   </template>
                   <span v-else class="obs-hero-meta"
@@ -595,7 +579,7 @@ useHead({
                 </span>
                 <span class="min-w-0">
                   <span class="obs-hero-label">Évolution des arrivées</span>
-                  <span class="obs-hero-meta">
+                  <span :class="headline.change ? 'obs-hero-when' : 'obs-hero-meta'">
                     {{ headline.change ? headlineBasis : headline.changeMissing }}
                   </span>
                 </span>
@@ -1342,188 +1326,19 @@ useHead({
 <!-- Styles de la page, sous la classe de thème posée par le layout. -->
 <style>
 /* ── Ouverture ── */
-/* Trois blocs : texte, carte, chiffres. Téléphone : titre, chiffres clés, puis
-   carte compacte. Ordinateur : la carte passe à droite du texte, dans le fond. */
+/* Trois blocs : texte, carte, chiffres clés. Titre en deux temps (blanc cassé, puis italique
+   sable), carte fondue dans le bandeau. Téléphone et tablette : blocs empilés, carte sur
+   toute la largeur. À partir de 1 024 px : texte à gauche, carte à droite. */
 .theme-migrations .obs-hero-band {
   position: relative;
   display: flex;
-  flex-direction: column;
-}
-
-.theme-migrations .obs-hero-inner {
-  position: relative;
-  z-index: 1;
-  padding-block: 1.75rem 1.5rem;
-}
-
-.theme-migrations .obs-hero-map {
-  order: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.25rem 1.25rem 1.5rem;
-}
-
-/* Sous la carte : le pays survolé, ou un bouton discret qui dit ce que sont les courbes. */
-.theme-migrations .obs-hero-legend {
-  position: relative;
-  display: flex;
-  min-height: 2.75rem;
-  max-width: 21rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: var(--obs-ink-3);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  text-align: center;
-}
-
-.theme-migrations .obs-hero-info {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--obs-ink-3);
-}
-
-.theme-migrations .obs-hero-info.is-covered {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.theme-migrations .obs-hero-info:hover,
-.theme-migrations .obs-hero-info[aria-expanded='true'] {
-  color: var(--obs-ink);
-}
-
-.theme-migrations .obs-hero-note {
-  display: none;
-  max-width: 17rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--obs-rule);
-  border-radius: 6px;
-  background: var(--obs-surface-2);
-  color: var(--obs-ink-2);
-  text-align: left;
-}
-
-.theme-migrations .obs-hero-legend.is-open .obs-hero-note {
-  display: block;
-}
-
-@media (hover: hover) {
-  .theme-migrations .obs-hero-info:hover + .obs-hero-note {
-    display: block;
-  }
-}
-
-.theme-migrations .obs-demo {
-  padding: 0.5rem 1.25rem;
-  background: var(--obs-sand);
-  color: #102532;
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-/* Carte compacte : même SVG, recadré sur la côte (l'océan vide est rogné). */
-.theme-migrations .obs-hero-mapcrop {
-  width: min(17rem, 100%);
-  aspect-ratio: 400 / 555;
   overflow: hidden;
+  flex-direction: column;
 }
 
-.theme-migrations .obs-hero-mapcrop svg {
-  width: 180%;
-  max-width: none;
-  margin: -23.75% 0 0 -53.75%;
-}
-
-/* Recadrée, la mention de l'océan tomberait hors cadre. */
-.theme-migrations .obs-hero-mapcrop .obs-map-sea {
-  display: none;
-}
-
-.theme-migrations .obs-hero-mapcrop .obs-map-label {
-  font-size: 21px;
-}
-
-@media (min-width: 1024px) {
-  .theme-migrations .obs-hero-band {
-    --obs-hero-h: 34rem;
-  }
-
-  /* Le bloc de texte couvre toute la largeur : il laisse passer la souris vers la carte. */
-  .theme-migrations .obs-hero-inner {
-    display: flex;
-    min-height: var(--obs-hero-h);
-    align-items: center;
-    padding-block: 4rem;
-    pointer-events: none;
-  }
-
-  /* Environ 45 % pour le texte, 55 % pour la carte. */
-  .theme-migrations .obs-hero-text {
-    width: 46%;
-    pointer-events: auto;
-  }
-
-  .theme-migrations .obs-hero-legend {
-    /* Dans l'océan, à gauche des côtes : la légende ne recouvre aucun pays. */
-    position: absolute;
-    bottom: 1rem;
-    left: 4%;
-    max-width: 15rem;
-    align-items: flex-start;
-    justify-content: flex-end;
-    text-align: left;
-  }
-
-  /* La note s'ouvre au-dessus du bouton, sans rien déplacer. */
-  .theme-migrations .obs-hero-note {
-    position: absolute;
-    bottom: calc(100% - 0.25rem);
-    left: 0;
-    width: 15rem;
-  }
-
-  .theme-migrations .obs-hero-map {
-    position: absolute;
-    inset: 0 0 auto auto;
-    width: 56%;
-    height: var(--obs-hero-h);
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .theme-migrations .obs-hero-mapcrop {
-    width: auto;
-    height: 100%;
-    aspect-ratio: auto;
-    overflow: visible;
-  }
-
-  .theme-migrations .obs-hero-mapcrop svg {
-    width: auto;
-    height: 100%;
-    margin: 0;
-  }
-
-  .theme-migrations .obs-hero-mapcrop .obs-map-label {
-    font-size: 15px;
-  }
-
-  .theme-migrations .obs-hero-mapcrop .obs-map-sea {
-    display: block;
-  }
-}
-
-/* ══ Ouverture, variante B : version par défaut (l'ancienne A reste sous `?hero=a`) ══
-   Titre en deux temps (blanc cassé, puis italique sable), carte agrandie et fondue dans
-   le bandeau. Tout est préfixé par `.is-b` : supprimer ce bloc retire la variante. */
-.theme-migrations .obs-hero.is-b .obs-hero-band {
-  overflow: hidden;
+/* Fond et teintes de la carte : sélecteur plus précis que `.obs-dark` (posé sur le même
+   élément par le layout), qui redéfinit ces mêmes propriétés. */
+.theme-migrations .obs-hero .obs-hero-band {
   background:
     radial-gradient(90% 70% at 82% 42%, rgb(46 160 170 / 0.17), transparent 62%), var(--obs-navy);
 
@@ -1533,29 +1348,16 @@ useHead({
   --obs-map-border: rgb(126 214 208 / 0.28);
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-inner {
+.theme-migrations .obs-hero-inner {
+  position: relative;
+  z-index: 1;
   padding-block: 1.1rem 0;
 }
 
-/* Bouton principal sable (la teinte de l'italique et du Sénégal) ; le turquoise reste aux
-   filtres et aux sélecteurs. */
-.theme-migrations .obs-hero.is-b .obs-cta.is-primary {
-  border-color: var(--obs-sand);
-  background: var(--obs-sand);
-  color: var(--obs-navy);
-}
-
-/* Téléphone : deux boutons de même largeur, texte centré. */
-@media (max-width: 639px) {
-  .theme-migrations .obs-hero.is-b .obs-hero-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .theme-migrations .obs-hero.is-b .obs-hero-actions .obs-cta {
-    justify-content: center;
-    text-align: center;
-  }
+.theme-migrations .obs-hero-kicker {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.13em;
 }
 
 .theme-migrations .obs-hero-title {
@@ -1582,98 +1384,161 @@ useHead({
   text-wrap: balance;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-lead {
+.theme-migrations .obs-hero-lead {
+  max-width: 36rem;
   margin-top: 0.9rem;
   font-size: 1rem;
   line-height: 1.55;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-actions {
-  margin-top: 1.15rem;
+/* Téléphone : deux boutons de même largeur, texte centré. */
+.theme-migrations .obs-hero-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
+  margin-top: 1.15rem;
 }
 
-/* Téléphone : la carte suit le titre, sur toute la largeur, sans cadre. */
-.theme-migrations .obs-hero.is-b .obs-hero-map {
+.theme-migrations .obs-hero-actions .obs-cta {
+  justify-content: center;
+  text-align: center;
+}
+
+/* Bouton principal sable (la teinte de l'italique et du Sénégal) ; le turquoise reste aux
+   filtres et aux sélecteurs. */
+.theme-migrations .obs-hero .obs-cta.is-primary {
+  border-color: var(--obs-sand);
+  background: var(--obs-sand);
+  color: var(--obs-navy);
+}
+
+/* La carte suit le texte, sur toute la largeur, sans cadre. */
+.theme-migrations .obs-hero-map {
   position: relative;
-  order: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin-top: 0.25rem;
-  padding: 0;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-mapcrop {
+/* Même SVG que la carte détaillée, recadré sur la côte. */
+.theme-migrations .obs-hero-mapcrop {
   width: 100%;
   aspect-ratio: 1 / 1.14;
+  overflow: hidden;
   mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 97%, transparent);
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-mapcrop svg {
+.theme-migrations .obs-hero-mapcrop svg {
   width: 122%;
+  max-width: none;
   margin: -6% 0 0 -17%;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-mapcrop .obs-map-sea {
-  display: block;
-}
-
-.theme-migrations .obs-hero.is-b .obs-hero-mapcrop .obs-map-label {
+.theme-migrations .obs-hero-mapcrop .obs-map-label {
   font-size: 17px;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-legend {
-  /* En bas à droite de la carte, sur les terres sans libellé ni courbe : aucune hauteur
-     ajoutée au bandeau. */
+/* Le pays survolé, ou un bouton discret qui dit ce que sont les courbes : en bas à droite de
+   la carte, sur les terres sans libellé ni courbe — aucune hauteur ajoutée au bandeau. */
+.theme-migrations .obs-hero-legend {
   position: absolute;
   right: 1.25rem;
   bottom: 0.15rem;
-  min-height: 0;
+  display: flex;
+  max-width: 21rem;
+  flex-direction: column;
   align-items: flex-end;
   justify-content: flex-end;
+  color: var(--obs-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
   text-align: right;
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-info {
+.theme-migrations .obs-hero-info {
+  display: inline-flex;
   min-height: 2.75rem;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--obs-ink-2);
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-note {
+.theme-migrations .obs-hero-info.is-covered {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-migrations .obs-hero-info:hover,
+.theme-migrations .obs-hero-info[aria-expanded='true'] {
+  color: var(--obs-ink);
+}
+
+/* La note s'ouvre au-dessus du bouton, sans rien déplacer. */
+.theme-migrations .obs-hero-note {
   position: absolute;
   right: 0;
   bottom: 100%;
   z-index: 2;
+  display: none;
   width: 16rem;
+  max-width: 17rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--obs-rule);
+  border-radius: 6px;
+  background: var(--obs-surface-2);
+  color: var(--obs-ink-2);
+  text-align: left;
 }
 
-@media (max-width: 639px) {
-  .theme-migrations .obs-hero.is-b .obs-hero-kicker {
-    font-size: 0.6875rem;
-    letter-spacing: 0.13em;
+.theme-migrations .obs-hero-legend.is-open .obs-hero-note {
+  display: block;
+}
+
+@media (hover: hover) {
+  .theme-migrations .obs-hero-info:hover + .obs-hero-note {
+    display: block;
   }
 }
 
-.theme-migrations .obs-hero.is-b .obs-hero-figures {
+.theme-migrations .obs-hero-figures {
   position: relative;
   z-index: 1;
 }
 
+.theme-migrations .obs-demo {
+  padding: 0.5rem 1.25rem;
+  background: var(--obs-sand);
+  color: #102532;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
 @media (min-width: 640px) {
+  .theme-migrations .obs-hero-kicker {
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+  }
+
   .theme-migrations .obs-hero-title {
     margin-top: 1.25rem;
     font-size: clamp(2.75rem, 6.4vw, 3.5rem);
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-lead {
+  .theme-migrations .obs-hero-lead {
     margin-top: 1.4rem;
     font-size: 1.125rem;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-actions {
+  .theme-migrations .obs-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
     margin-top: 1.75rem;
   }
 
-  /* Carte moins haute (≈ −23 %) : dessinée plus petite et calée à droite, l'océan à gauche. */
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop {
+  /* Tablette : carte moins haute, dessinée plus petite et calée à droite, l'océan à gauche. */
+  .theme-migrations .obs-hero-mapcrop {
     aspect-ratio: 1 / 0.72;
     mask-image:
       linear-gradient(to bottom, transparent, #000 5%, #000 97%, transparent),
@@ -1681,48 +1546,53 @@ useHead({
     mask-composite: intersect;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop svg {
+  .theme-migrations .obs-hero-mapcrop svg {
     width: 78%;
     margin: -4% 0 0 22%;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop .obs-map-label {
+  .theme-migrations .obs-hero-mapcrop .obs-map-label {
     font-size: 15px;
   }
 }
 
 @media (min-width: 1024px) {
   /* Le bandeau prend la hauteur de l'écran moins les indicateurs : ils restent visibles. */
-  .theme-migrations .obs-hero.is-b .obs-hero-band {
+  .theme-migrations .obs-hero-band {
     --obs-hero-h: clamp(30rem, calc(100svh - 14.75rem), 50rem);
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-inner {
+  /* Le bloc de texte couvre toute la largeur : il laisse passer la souris vers la carte. */
+  .theme-migrations .obs-hero-inner {
+    display: flex;
+    min-height: var(--obs-hero-h);
+    align-items: center;
     padding-block: 3rem;
+    pointer-events: none;
   }
 
   /* Environ 40 % pour le texte, 60 % pour la carte. */
-  .theme-migrations .obs-hero.is-b .obs-hero-text {
+  .theme-migrations .obs-hero-text {
     width: 41%;
+    pointer-events: auto;
   }
 
   /* Deux lignes : chaque moitié du titre tient d'un seul tenant. */
   .theme-migrations .obs-hero-title {
     font-size: clamp(2.7rem, 4.1vw, 4.5rem);
-    line-height: 1.04;
   }
 
   .theme-migrations .obs-hero-title > em {
     white-space: nowrap;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-lead {
+  .theme-migrations .obs-hero-lead {
     max-width: 27rem;
   }
 
   /* La carte prend toute la hauteur du bandeau. Sur un écran large, elle se rapproche du
      texte au lieu de rester collée au bord droit. */
-  .theme-migrations .obs-hero.is-b .obs-hero-map {
+  .theme-migrations .obs-hero-map {
     position: absolute;
     inset: 0 clamp(0px, calc((100vw - 82rem) / 2), 9rem) auto auto;
     width: 62%;
@@ -1731,7 +1601,7 @@ useHead({
     align-items: flex-end;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop {
+  .theme-migrations .obs-hero-mapcrop {
     width: auto;
     height: 100%;
     aspect-ratio: auto;
@@ -1742,18 +1612,18 @@ useHead({
     mask-composite: intersect;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop svg {
+  .theme-migrations .obs-hero-mapcrop svg {
     width: auto;
     height: 100%;
     margin: 0;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-mapcrop .obs-map-label {
+  .theme-migrations .obs-hero-mapcrop .obs-map-label {
     font-size: 14px;
   }
 
-  /* Ordinateur : dans l'océan, à gauche des côtes. */
-  .theme-migrations .obs-hero.is-b .obs-hero-legend {
+  /* Dans l'océan, à gauche des côtes : la légende ne recouvre aucun pays. */
+  .theme-migrations .obs-hero-legend {
     right: auto;
     bottom: 1rem;
     left: 4%;
@@ -1762,11 +1632,11 @@ useHead({
     text-align: left;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-info {
+  .theme-migrations .obs-hero-info {
     color: var(--obs-ink-3);
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-note {
+  .theme-migrations .obs-hero-note {
     right: auto;
     left: 0;
   }
@@ -1775,98 +1645,17 @@ useHead({
 /* Petit écran d'ordinateur : colonne de texte un peu plus large et boutons resserrés, pour
    garder les deux boutons côte à côte. */
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .theme-migrations .obs-hero.is-b .obs-hero-text {
+  .theme-migrations .obs-hero-text {
     width: 45%;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-actions {
+  .theme-migrations .obs-hero-actions {
     gap: 0.5rem;
   }
 
-  .theme-migrations .obs-hero.is-b .obs-hero-actions .obs-cta {
+  .theme-migrations .obs-hero-actions .obs-cta {
     padding-inline: 0.9rem;
     font-size: 0.875rem;
-  }
-}
-
-/* Tablette, option « deux colonnes » (`?tablette=colonnes`) — à comparer à la disposition
-   verticale ; supprimer ce bloc si elle n'est pas retenue. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-band {
-    --obs-hero-h: 27.5rem;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-inner {
-    display: flex;
-    min-height: var(--obs-hero-h);
-    align-items: center;
-    padding-block: 2rem;
-    pointer-events: none;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-text {
-    width: 50%;
-    pointer-events: auto;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-title {
-    font-size: 2.5rem;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-lead {
-    margin-top: 1rem;
-    font-size: 1rem;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-actions {
-    margin-top: 1.25rem;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-map {
-    position: absolute;
-    inset: 0 0 auto auto;
-    width: 58%;
-    height: var(--obs-hero-h);
-    margin: 0;
-    align-items: flex-end;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-mapcrop {
-    width: auto;
-    height: 100%;
-    aspect-ratio: auto;
-    overflow: visible;
-    mask-image:
-      linear-gradient(to right, transparent, #000 22%),
-      linear-gradient(to top, transparent, #000 5%);
-    mask-composite: intersect;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-mapcrop svg {
-    width: auto;
-    height: 100%;
-    margin: 0;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-mapcrop .obs-map-label {
-    font-size: 15px;
-  }
-
-  /* En bas à droite, sur les terres sans libellé. */
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-legend {
-    top: auto;
-    right: 1rem;
-    bottom: 0.4rem;
-    left: auto;
-    align-items: flex-end;
-    justify-content: flex-end;
-  }
-
-  .theme-migrations .obs-hero.is-b.is-tab-cols .obs-hero-note {
-    top: auto;
-    right: 0;
-    bottom: 100%;
-    left: auto;
   }
 }
 
@@ -1932,6 +1721,37 @@ useHead({
   color: var(--obs-ink-3);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+/* Période couverte par le chiffre : première ligne sous l'intitulé, plus lisible que le reste
+   de la légende — les trois indicateurs ne couvrent pas toujours les mêmes mois. */
+.theme-migrations .obs-hero-when {
+  display: block;
+  margin-bottom: 0.1rem;
+  color: var(--obs-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* Rappel « données provisoires » près de la date : seulement quand le bouton ne le dit plus. */
+.theme-migrations .obs-hero-provisional {
+  display: none;
+}
+
+@media (max-width: 374px) {
+  .theme-migrations .obs-hero-chipnote {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .theme-migrations .obs-hero-provisional {
+    display: inline;
+  }
 }
 
 @media (min-width: 768px) {

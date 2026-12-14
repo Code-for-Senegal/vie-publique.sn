@@ -83,7 +83,7 @@ const props = withDefaults(
     /** Plein écran ou présentation : molette et un seul doigt manipulent la carte. */
     free?: boolean;
     /**
-     * Habillage d'ambiance (ouverture, variante B) : paliers lumineux le long des côtes,
+     * Habillage d'ambiance (carte de l'ouverture) : paliers lumineux le long des côtes,
      * relief granuleux, halo des courbes. Décor seulement : aucune donnée, aucune position
      * ne change.
      */
@@ -936,7 +936,7 @@ const hover = (id: string | null, event?: PointerEvent | FocusEvent) => {
   stroke-width: calc(2px / var(--k, 1));
 }
 
-/* ── Habillage d'ambiance (ouverture, variante B) : décor, aucune donnée ── */
+/* ── Habillage d'ambiance (carte de l'ouverture) : décor, aucune donnée ── */
 .obs-map-coast-step {
   fill: none;
   stroke: var(--obs-map-islands);

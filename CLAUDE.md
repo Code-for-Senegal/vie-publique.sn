@@ -146,11 +146,12 @@ Règles qui ne se devinent pas dans le code :
   centre de la localité, jamais un point d'embarquement ; les courbes de la route atlantique
   sont schématiques. Ne jamais confondre lieu de départ, de dernières nouvelles, d'incident et
   de résidence.
-- **Ouverture : variante B retenue, par défaut depuis le 14/12/2026** ; l'ancienne (A) ne
-  s'affiche plus qu'avec `?hero=a`, en attendant son retrait (option tablette à l'essai :
-  `?tablette=colonnes`). Tout ce qui est propre à la B est préfixé (`.obs-hero.is-b`, `.is-hero-b` dans le layout, props
-  `atmosphere` / `frame` de `Map.vue`) ; ses courbes restent schématiques (pas de points
-  intermédiaires). Détail et liste de ce qu'il reste à supprimer : doc de la section.
+- **Ouverture** : version unique depuis le 14/12/2026 (plus de variante ni de paramètre
+  `?hero` / `?tablette`). Deux colonnes à partir de 1 024 px, blocs empilés en dessous ; bouton
+  principal sable ; les courbes de sa carte restent schématiques (pas de points
+  intermédiaires). La **période** de chaque chiffre clé garde sa propre ligne (les sources ne
+  couvrent pas les mêmes mois). En-tête de la section : navigation complète à partir de
+  1 100 px seulement (`min-[1100px]:`), sinon elle touche « Observatoire ».
 - **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
   qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
 - **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données
