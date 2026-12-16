@@ -189,7 +189,7 @@ La jointure données ↔ contours se fait **uniquement par slug** (`geo_slug` da
 d'API, propriété `slug` des features). Une commune sans limite connue est affichée en point,
 jamais avec un polygone approximatif.
 
-> ⚠️ **Licences des contours.** Le code est sous GPL v3, mais les contours ne le sont pas :
+> ⚠️ **Licences des contours.** Le code est sous AGPL v3, mais les contours ne le sont pas :
 > les données OpenStreetMap sont sous licence **ODbL** (attribution et partage à l'identique),
 > GADM et OCHA COD-AB ont leurs propres conditions d'utilisation. Toute réutilisation doit
 > vérifier ces conditions et conserver les attributions.
@@ -374,7 +374,7 @@ fonctionnement de Vie Publique sont détaillés publiquement sur
 | Résultats au niveau **circonscription** seulement (gagnant + classement facultatif) | pas de résultats par bureau de vote |
 | **Directus** | dépendance forte : modèle, droits et API reposent sur lui |
 | Fond de carte en **tuiles CARTO** (`app/config/map-presets.ts`) | service externe, conditions d'usage à vérifier pour un autre déploiement |
-| Licences des **contours** (ODbL, GADM, OCHA) | à respecter, distinctes de la GPL |
+| Licences des **contours** (ODbL, GADM, OCHA) | à respecter, distinctes de l'AGPL |
 | Spécifications fonctionnelles d'origine dans un document interne | la documentation du dépôt est la référence publique |
 
 ---
@@ -382,7 +382,7 @@ fonctionnement de Vie Publique sont détaillés publiquement sur
 ## 15. Retour d'expérience de l'adaptation au Bénin
 
 La **plateforme électorale du Bénin** a été développée par Vie Publique Sénégal pour
-l'Association des blogueurs du Bénin : <https://election.blogueurs.bj>, code public sous GPL v3
+l'Association des blogueurs du Bénin : <https://election.blogueurs.bj>, code public sous AGPL v3
 dans [vie-publique-senegal/election.blogueurs.bj](https://github.com/vie-publique-senegal/election.blogueurs.bj)
 (dépôt créé en mars 2026).
 
@@ -412,8 +412,10 @@ Enseignements :
 
 ## 16. Licence et contribution
 
-- **Code** : [GNU GPL v3](../../../LICENSE). Toute version modifiée et distribuée doit rester sous
-  GPL v3 et publier son code source.
+- **Code** : [GNU AGPL v3](../../../LICENSE) depuis décembre 2026 (les versions antérieures restent
+  disponibles sous GPL v3). Toute version modifiée doit rester sous AGPL v3 et publier son code
+  source, qu'elle soit distribuée ou seulement **mise en ligne** : un site qui fait tourner une
+  version modifiée doit offrir à ses utilisateurs l'accès à son code source.
 - **Contours géographiques** : licences d'origine ([§ 7](#7-cartographie-et-référentiels-géographiques)).
 - **Contenus et données du CMS** : non inclus dans ce dépôt.
 - **Contribuer** : [CONTRIBUTING.md](../../../CONTRIBUTING.md) (signalement, propositions, pull
@@ -439,8 +441,8 @@ Les réalisations associées :
 
 | Réalisation | Lien | Code |
 | --- | --- | --- |
-| Plateforme électorale du Sénégal | <https://www.vie-publique.sn/elections-senegal> | ce dépôt (GPL v3) |
-| Plateforme électorale du Bénin | <https://election.blogueurs.bj> | [election.blogueurs.bj](https://github.com/vie-publique-senegal/election.blogueurs.bj) (GPL v3) ; plateforme du projet béninois *Vigilant Civic Voice*, suivi séparément par le Fonds |
+| Plateforme électorale du Sénégal | <https://www.vie-publique.sn/elections-senegal> | ce dépôt (AGPL v3) |
+| Plateforme électorale du Bénin | <https://election.blogueurs.bj> | [election.blogueurs.bj](https://github.com/vie-publique-senegal/election.blogueurs.bj) (AGPL v3) ; plateforme du projet béninois *Vigilant Civic Voice*, suivi séparément par le Fonds |
 | Observatoire numérique de la décentralisation | — | [ectf-observatoire](https://github.com/vie-publique-senegal/ectf-observatoire) (infrastructure de déploiement ; licence non encore déclarée) |
 
 Répartition chronologique, établie à partir de l'historique Git et des dates de création des
