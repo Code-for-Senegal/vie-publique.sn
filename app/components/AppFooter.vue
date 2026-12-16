@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { MAIN_FOOTER_SOCIAL_LINKS } from '~/config/social-links';
+import { SOURCE_CODE_LABEL, SOURCE_CODE_URL } from '~/config/source-code';
 
 const currentYear = new Date().getFullYear();
 
@@ -30,6 +31,12 @@ const links = [
     to: '/rss.xml',
     // Route Nitro (pas une page Vue) : sans `external`, vue-router tente de la
     // résoudre à chaque rendu SSR → warn "No match found" en boucle dans les logs
+    external: true,
+  },
+  {
+    // Exigé par l'AGPL-3.0 (art. 13) : voir app/config/source-code.ts
+    label: SOURCE_CODE_LABEL,
+    to: SOURCE_CODE_URL,
     external: true,
   },
 ];

@@ -290,7 +290,7 @@ export const buildLlmsHeader = (stats: LlmsStats, siteUrl: string, now: Date): s
     '- LinkedIn : https://www.linkedin.com/company/vie-publique-sn',
     '- YouTube : https://www.youtube.com/@ViePubliqueSenegal',
     '- Chaîne WhatsApp : https://www.whatsapp.com/channel/0029VawbhaFLikg1htAGXc2I',
-    '- Code source : https://github.com/Code-for-Senegal/vie-publique.sn',
+    '- Code source : https://github.com/vie-publique-senegal/vie-publique.sn',
   );
 
   return lines.join('\n');

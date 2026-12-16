@@ -5,7 +5,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/vie-publique-senegal?style=social)](https://github.com/sponsors/vie-publique-senegal)
-[![GitHub Stars](https://img.shields.io/github/stars/Code-for-Senegal/vie-publique.sn?style=social)](https://github.com/Code-for-Senegal/vie-publique.sn/stargazers)
+[![GitHub Stars](https://img.shields.io/github/stars/vie-publique-senegal/vie-publique.sn?style=social)](https://github.com/vie-publique-senegal/vie-publique.sn/stargazers)
 [![Support Vie Publique Sénégal](https://img.shields.io/badge/Sponsor-Vie%20Publique-pink?logo=github)](https://github.com/sponsors/vie-publique-senegal)
 
 > Originally initiated within [Code for Senegal](https://github.com/Code-for-Senegal/vie-publique.sn) and now actively maintained by [Vie Publique Sénégal](https://github.com/vie-publique-senegal/vie-publique.sn).

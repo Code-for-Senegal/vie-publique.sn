@@ -83,6 +83,8 @@
 </template>
 
 <script setup lang="ts">
+import { SOURCE_CODE_LABEL, SOURCE_CODE_URL } from '~/config/source-code';
+
 interface NavigationCard {
   title: string;
   description: string;
@@ -149,6 +151,11 @@ const links = [
   {
     label: 'Partenariat',
     to: '/a-propos/travailler-avec-nous',
+  },
+  {
+    // Exigé par l'AGPL-3.0 (art. 13) : voir app/config/source-code.ts
+    label: SOURCE_CODE_LABEL,
+    to: SOURCE_CODE_URL,
   },
 ];
 
