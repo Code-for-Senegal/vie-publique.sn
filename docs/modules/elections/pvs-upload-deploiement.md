@@ -27,7 +27,7 @@ Champs minimums à vérifier :
 
 ### Structure de la collection `election_pvs`
 
-La structure complète (métadonnées, champs, relations, conditions) est versionnée dans [`elections/schemas/election_pvs.json`](https://github.com/vie-publique-senegal/vpsn-scripts/tree/main/elections/schemas), exporté du dev, et se pose **par script** avec les autres collections du module — séquence complète dans le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md).
+La structure complète (métadonnées, champs, relations, conditions) est versionnée dans [`modules/elections/schemas/election_pvs.json`](https://github.com/vie-publique-senegal/vpsn-data-platform/tree/main/modules/elections/schemas), exporté du dev, et se pose **par script** avec les autres collections du module — séquence complète dans le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md).
 
 > L'ancienne procédure — télécharger le JSON depuis `vpsn-directus-collections` et l'importer à la main via l'extension `Schema Management Module` — est abandonnée : c'est elle qui laissait diverger dev, staging et prod. L'extension n'est plus un prérequis.
 
@@ -35,9 +35,9 @@ La structure complète (métadonnées, champs, relations, conditions) est versio
 
 Le rôle, la policy `Upload PV` et ses permissions se posent **par script** — c'était la dernière étape manuelle du module, et une permission oubliée ne se voit pas : les 403 de Directus sont avalés par les handlers du front, la cascade de filtres se vide sans message d'erreur.
 
-Le script vit dans [`elections/`](https://github.com/vie-publique-senegal/vpsn-scripts/tree/main/elections) — voir le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md).
+Le script vit dans [`modules/elections/`](https://github.com/vie-publique-senegal/vpsn-data-platform/tree/main/modules/elections) — voir le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md).
 
-La matrice ci-dessous est la déclaration versionnée du script (`elections/schema-acces-pv.mjs`) : elle fait foi, et ce tableau la documente.
+La matrice ci-dessous est la déclaration versionnée du script (`modules/elections/scripts/schema-acces-pv.mjs`) : elle fait foi, et ce tableau la documente.
 
 - `elections` : lecture
 - `geo_entities`, `geo_entity_versions`, `geo_demographic_observations`, `election_constituencies`, `election_polling_stations` : lecture (source des filtres géographiques National — région/département/commune)

@@ -105,7 +105,7 @@ continue de répondre, quelle que soit sa graphie.
 
 ## 5. Qui l'utilise
 
-- **Les scripts d'import** (repo `vpsn-scripts`, dossier `elections/`) :
+- **Les scripts d'import** (repo `vpsn-data-platform`, dossier `modules/elections/`) :
   rattachement des circonscriptions au référentiel, imports de fichiers
   électoraux, imports de données de recensement. C'est l'usage principal ;
 - **le site ne lit pas `geo_entity_names`** : il n'en a pas besoin, l'identité

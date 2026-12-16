@@ -7,7 +7,7 @@
 
 La refonte du modèle de données électoral sépare l'identité pérenne de la donnée par scrutin : une **personne** (`election_persons`) porte l'identité d'un candidat à travers les élections, une **entité politique** (`election_political_entities`) porte celle d'une coalition/d'un parti - la candidature (`election_candidates`) et la coalition (`election_coalition`) deviennent des **participations** à un scrutin. Le code applicatif lit l'identité via ces collections pérennes. Ce document décrit la mise à niveau de la prod, en 5 phases ordonnées : chaque phase est un prérequis de la suivante.
 
-**Convention schéma** : le schéma est **scripté** et versionné dans le repo [vpsn-scripts](https://github.com/vie-publique-senegal/vpsn-scripts) — `elections/schemas/` pour les collections, `elections/schema-patches/` pour les champs ajoutés aux collections existantes. La séquence exécutable est le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md) ; la section 3 ci-dessous en documente le *contenu* et le *pourquoi*.
+**Convention schéma** : le schéma est **scripté** et versionné dans le repo [vpsn-data-platform](https://github.com/vie-publique-senegal/vpsn-data-platform) — `modules/elections/schemas/` pour les collections, `modules/elections/schema-patches/` pour les champs ajoutés aux collections existantes. La séquence exécutable est le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md) ; la section 3 ci-dessous en documente le *contenu* et le *pourquoi*.
 
 > Ce document a été rédigé quand les collections s'importaient à la main via le *Schema Management Module* et que les champs se créaient au clavier dans l'admin. Ce n'est plus la procédure : les définitions sont exportées du dev et posées par script, précisément parce que la saisie manuelle avait fait diverger dev, staging et prod. Les descriptions de champs de la section 3 restent valables comme **spécification** — elles décrivent ce que le correctif versionné contient.
 
@@ -27,7 +27,7 @@ La refonte du modèle de données électoral sépare l'identité pérenne de la 
 
 ### 3.1 Import des nouvelles collections
 
-Les collections se posent par script, depuis [`elections/`](https://github.com/vie-publique-senegal/vpsn-scripts/tree/main/elections) du repo vpsn-scripts — commandes et attendus dans le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md).
+Les collections se posent par script, depuis [`modules/elections/`](https://github.com/vie-publique-senegal/vpsn-data-platform/tree/main/modules/elections) du repo vpsn-data-platform — commandes et attendus dans le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md).
 
 Les collections concernées ici sont `election_persons`, `election_political_entities` et
 `election_programs` (le même dossier porte aussi celles du volet 2 — l'import est commun,
@@ -43,7 +43,7 @@ Notes :
 
 ### 3.2 Champs ajoutés aux collections existantes
 
-Les champs sont posés par script à partir du correctif versionné dans [`elections/schema-patches/`](https://github.com/vie-publique-senegal/vpsn-scripts/tree/main/elections/schema-patches) — voir le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md).
+Les champs sont posés par script à partir du correctif versionné dans [`modules/elections/schema-patches/`](https://github.com/vie-publique-senegal/vpsn-data-platform/tree/main/modules/elections/schema-patches) — voir le [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md).
 
 Le correctif est **recopié du dev** : les réglages ci-dessous décrivent ce qu'il contient,
 ils n'ont plus à être saisis. Un champ déjà présent est signalé et laissé en place. Le
@@ -87,7 +87,7 @@ Ce que le correctif pose :
 
 ### 4.1 Validation par dry-run
 
-Les deux scripts (repo [vpsn-scripts](https://github.com/vie-publique-senegal/vpsn-scripts), dossier `elections/`) sont en **dry-run par défaut** (aucune écriture sans `--execute`) : le dry-run est le geste de validation. ⚠️ Il **échoue en 403 tant que la phase 1 n'est pas faite** - les champs `person` et `political_entity` n'existent pas encore, c'est attendu.
+Les deux scripts (repo [vpsn-data-platform](https://github.com/vie-publique-senegal/vpsn-data-platform), dossier `modules/elections/`) sont en **dry-run par défaut** (aucune écriture sans `--execute`) : le dry-run est le geste de validation. ⚠️ Il **échoue en 403 tant que la phase 1 n'est pas faite** - les champs `person` et `political_entity` n'existent pas encore, c'est attendu.
 
 L'exécution réelle utilise un **token d'écriture temporaire créé par l'admin**, révoqué après l'opération.
 
@@ -104,7 +104,7 @@ L'exécution réelle utilise un **token d'écriture temporaire créé par l'admi
 
 - 0 candidat en `draft` ; 0 candidat non archivé sans `person` ; 0 coalition publiée sans `political_entity` ;
 - 0 slug dupliqué (persons et entités) ;
-- Archiver les rapports d'exécution (`elections/reports/` dans le repo vpsn-scripts, dossier local non versionné) avec le fichier de fusions utilisé.
+- Archiver les rapports d'exécution (`modules/elections/reports/` dans le repo vpsn-data-platform, dossier local non versionné) avec le fichier de fusions utilisé.
 
 ## 5. Phase 3 - Déploiement du code
 
@@ -134,7 +134,7 @@ Manuellement dans l'admin prod.
 
 > **Cette phase fait partie de la migration** : tant qu'elle n'est pas faite, l'environnement n'est pas migré. Elle est scriptée depuis le 07/08/2026 :
 >
-> Le script et la procédure sont dans [`elections/`](https://github.com/vie-publique-senegal/vpsn-scripts/tree/main/elections) — voir la section « nettoyage legacy » du [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-scripts/blob/main/elections/RUNBOOK.md), suivie du contrôle de conformité qui doit annoncer 0 écart.
+> Le script et la procédure sont dans [`modules/elections/`](https://github.com/vie-publique-senegal/vpsn-data-platform/tree/main/modules/elections) — voir la section « nettoyage legacy » du [RUNBOOK](https://github.com/vie-publique-senegal/vpsn-data-platform/blob/main/modules/elections/RUNBOOK.md), suivie du contrôle de conformité qui doit annoncer 0 écart.
 >
 > La liste des champs n'est pas écrite dans le script : elle est **calculée** en comparant l'environnement au **dev**, qui fait référence — le schéma valide est celui du dev. Le script exige un périmètre explicite et affiche chaque colonne avant d'y toucher.
 >

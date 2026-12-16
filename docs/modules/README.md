@@ -6,7 +6,7 @@
 | Module | Doc d'entrée | Pages du site |
 | --- | --- | --- |
 | [`budget/`](./budget/) | [`budget.md`](./budget/budget.md) | `/budget-senegal` |
-| [`elections/`](./elections/) | [`elections-model.md`](./elections/elections-model.md) | `/elections` |
+| [`elections/`](./elections/) | [`replication-guide.md`](./elections/replication-guide.md) (point d'entrée : architecture, réplication, état réel) · [`elections-model.md`](./elections/elections-model.md) (modèle de données) | `/elections-senegal` |
 | [`dossiers/`](./dossiers/) | [`readme-dossiers.md`](./dossiers/readme-dossiers.md) | `/dossiers` |
 | [`documents/`](./documents/) | [`documents-refactoring.md`](./documents/documents-refactoring.md) | `/documents` |
 | [`personnalites/`](./personnalites/) | [`nominations.md`](./personnalites/nominations.md) | `/personnalites`, `/nomination-senegal`, `/gouvernement-senegal` |

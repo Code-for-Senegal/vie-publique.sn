@@ -22,12 +22,35 @@ Vie Publique Sénégal is a platform dedicated to providing transparent access t
 - **Council of Ministers**: communiqués, appointments and personality profiles
 - **State Organization**: ministries and public entities, constitutional institutions, organizational chart with decree archives and comparison
 - **Budget**: Senegal's budget explained with visualizations
-- **Elections**: electoral dashboard (presidential, legislative, local) with results maps and statistics
+- **Elections**: electoral dashboard (presidential, legislative, local) with results maps and statistics — see [Electoral platform](#electoral-platform)
 - **Public Projects**: dashboards tracking public programs (PRES, PIP)
 - **Podcasts**: civic podcast episodes
 - **Stay Informed**: newsletter, RSS feeds, push notifications and a mobile app (Android/iOS)
 
 > 📋 See the [CHANGELOG](CHANGELOG.md) for the main features shipped over time.
+
+## Electoral platform
+
+🗳️ **[www.vie-publique.sn/elections-senegal](https://www.vie-publique.sn/elections-senegal)** — the
+election module of this repository, live for the **2024 presidential** and **2024 legislative**
+elections.
+
+- **What is available**: one dashboard per election (candidates or coalitions, results, documents,
+  statistics), candidate / coalition / constituency pages, the electoral map of polling stations by
+  revision of the voter register (national and diaspora), a voter guide (videos), electoral
+  legislation. Also built and switched on per election: photo upload of tally sheets (PV) by
+  authenticated observers, and one page per municipal list for local elections.
+- **Not available yet**: a documented public API, downloadable open data and OCR of tally sheets —
+  their actual state is described in the replication guide.
+- **Origin**: started for the **November 2024 legislative elections** as an election-night
+  results site, then rebuilt from December 2025 as a generic, multi-election dashboard, with
+  support from AfricTivistes' [Election Civic Tech Fund](https://electioncivictechfund.africtivistes.com/fr/projects/4).
+- **Reused abroad**: the same stack (Nuxt + Directus) and data model power the electoral platform
+  of the Association of Bloggers of Benin — [election.blogueurs.bj](https://election.blogueurs.bj),
+  code in [vie-publique-senegal/election.blogueurs.bj](https://github.com/vie-publique-senegal/election.blogueurs.bj).
+- **Documentation**: start with the **[replication guide](docs/modules/elections/replication-guide.md)**
+  (architecture, data model, adapting the platform to another country, limits), then the
+  [module documentation](docs/modules/elections/) (data model, business rules, maps, data entry).
 
 ## Social Networks
 
@@ -95,9 +118,11 @@ share a single message format:
 
 ### Prerequisites
 
-- Node.js (v18 or higher)
-- npm or yarn
-- Docker (for local development)
+- Node.js **22 or higher** (`engines` in `package.json`; CI and the Docker image use Node 24)
+- npm
+- A [Directus](https://directus.io) instance with the expected collections: the site reads all
+  its content from the CMS (see `CMS_API_URL` and `NUXT_CMS_API_KEY` in `.env.example`)
+- Docker (optional)
 
 ### Installation
 
@@ -112,60 +137,38 @@ cd vie-publique.sn
 
 ```bash
 npm install
-# or
-yarn install
 ```
 
 3. Create a `.env` file based on `.env.example` and fill in the required environment variables.
 
-4. Start the development server:
-
-**For Linux/macOS:**
+4. Start the development server (http://localhost:3000):
 
 ```bash
 npm run dev
-# or
-yarn dev
-```
-
-**For Windows PowerShell:**
-
-```bash
-npm run dev-win
-# or
-yarn dev-win
 ```
 
 ## Development
 
 ### Available Scripts
 
-- `npm run dev` - Start development server (Linux/macOS)
-- `npm run dev-win` - Start development server (Windows PowerShell)
+- `npm run dev` - Start development server
 - `npm run build` - Build for production
 - `npm run generate` - Generate static project
 - `npm run preview` - Preview production build
 - `npm run lint` - Run ESLint
 - `npm run lint:fix` - Fix ESLint issues
-- `npm run format` - Format code with Prettier
+- `npm run format` - Format the whole repository with Prettier (⚠️ not for routine use, see [Before Committing](#before-committing))
 - `npm run test` - Run tests with Vitest
 - `npm run test:ui` - Run tests with UI
 - `npm run test:coverage` - Generate test coverage report
-
-### Cross-Platform Development
-
-The project includes separate scripts for different operating systems to handle PDF worker file copying:
-
-- **Linux/macOS**: Uses Unix commands (`mkdir -p`, `cp`)
-- **Windows**: Uses PowerShell commands (`if not exist`, `mkdir`, `copy`)
 
 ## Code Style & Formatting
 
 This project uses a strict code style to ensure consistency across the team.
 
-### VSCode Setup (Recommended)
+### Editor Setup (Recommended)
 
-When you open the project in VSCode, you'll be prompted to install recommended extensions. Click **"Install All"** or install them manually:
+Recommended VSCode extensions:
 
 - **ESLint** - JavaScript/TypeScript linting
 - **Prettier** - Code formatting
@@ -175,32 +178,35 @@ When you open the project in VSCode, you'll be prompted to install recommended e
 
 ### Auto-formatting
 
-Once extensions are installed, your code will be **automatically formatted on save** (Ctrl+S / Cmd+S).
+Enable **format on save** in your editor so Prettier applies `.prettierrc` automatically (the `.vscode/` folder is not versioned).
 
 ### Code Conventions
 
 - **Quotes**: Single quotes `'` (not double quotes `"`)
-- **Semicolons**: None (disabled)
+- **Semicolons**: Always
 - **Indentation**: 2 spaces
 - **Trailing commas**: Always
-- **Line endings**: Auto (LF on Unix, CRLF on Windows)
+- **Line width**: 100
+- **Line endings**: LF
 
 ### Before Committing
 
 Always run before creating a commit to ensure code quality:
 
 ```bash
-npm run format && npm run lint:fix
+npm run lint:fix
+npx prettier --write <changed files>
 ```
+
+Format **only the files you changed**: many historical files are not yet Prettier-compliant, and a
+repository-wide `npm run format` would bury your change in an unreadable diff (see
+[`docs/guidelines/formatage-prettier.md`](docs/guidelines/formatage-prettier.md)).
 
 ### Configuration Files
 
 - `.prettierrc` - Prettier formatting rules
 - `.editorconfig` - Universal editor settings
-- `.vscode/settings.json` - VSCode-specific settings
 - `eslint.config.mjs` - ESLint rules
-
-For more details on VSCode setup, see [`.vscode/README.md`](.vscode/README.md)
 
 ## Testing
 
@@ -281,11 +287,14 @@ Financial contributions help us fund:
 ## Documentation
 
 Technical documentation lives in [`docs/`](docs/README.md) — the master index maps every domain
-(architecture, SEO, infra, feature modules…) to its canonical doc.
+(architecture, SEO, infra, feature modules…) to its canonical doc. To reuse the electoral
+platform elsewhere, start with the [replication guide](docs/modules/elections/replication-guide.md).
 
 ## Contributing
 
-We welcome contributions! Please feel free to submit a Pull Request.
+We welcome contributions! Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md), then feel free to submit a Pull Request. Security issues:
+see [SECURITY.md](SECURITY.md).
 
 ## License
 
