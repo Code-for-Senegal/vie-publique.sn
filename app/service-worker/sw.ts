@@ -84,8 +84,11 @@ if (import.meta.env.PROD) {
       try {
         const cache = await caches.open(CACHE_NAMES.HTML);
 
-        // Essayer la même URL (ignoreSearch pour gérer les query params UTM de la PWA)
-        const cached = await cache.match(request, { ignoreSearch: true });
+        // Essayer d'abord la même adresse, paramètres compris (un mode d'affichage demandé par
+        // paramètre — `?compat=1` sur /migrations — ne doit pas recevoir une autre variante),
+        // puis sans les paramètres (query params UTM de la PWA).
+        const cached =
+          (await cache.match(request)) ?? (await cache.match(request, { ignoreSearch: true }));
         if (cached) {
           console.log('[SW] Fallback : page cachée servie');
           return cached;

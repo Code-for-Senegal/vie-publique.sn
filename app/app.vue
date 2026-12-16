@@ -33,7 +33,14 @@ onMounted(() => {
 
   // Protection anti-boucle de reload : max 1 reload automatique toutes les 10s
   const RELOAD_GUARD_KEY = 'vpsn-last-reload';
+  // Jamais de rechargement ni de notification pendant une présentation de l'Observatoire
+  // des migrations (mode présentation, carte en plein écran, modes de compatibilité).
+  const onStage = () =>
+    ['obs-presenting', 'obs-fullscreen', 'obs-compat'].some((name) =>
+      document.documentElement.classList.contains(name),
+    );
   const canAutoReload = () => {
+    if (onStage()) return false;
     const last = sessionStorage.getItem(RELOAD_GUARD_KEY);
     if (last && Date.now() - Number(last) < 10_000) return false;
     sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
@@ -79,6 +86,7 @@ onMounted(() => {
     // SW mis à jour après déploiement — notifier l'utilisateur au lieu de forcer un reload
     // Le reload immédiat peut afficher un 500 si le serveur est encore en cours de déploiement
     if (event.data?.type === 'SW_UPDATED') {
+      if (onStage()) return;
       toast('Mise à jour disponible', {
         description: 'Une nouvelle version est disponible.',
         action: {

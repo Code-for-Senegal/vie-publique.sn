@@ -160,6 +160,36 @@ export type MigrationsMapView = (typeof MIGRATIONS_MAP_VIEWS)[number]['id'];
 export const useMigrationsActiveSection = () =>
   useState<string>('migrations-active-section', () => MIGRATIONS_SECTIONS[0]!.id);
 
+/**
+ * Mode de compatibilité, pour un écran dont le navigateur rend mal les effets graphiques :
+ * `?compat=1` = rendu simplifié (SVG sans masque, filtre ni animation, hauteurs fixes) ;
+ * `?compat=2` = en plus, la carte de l'ouverture devient une image fixe. `?compat=0` le
+ * quitte. Lu par le layout au rendu serveur ; l'état suit la navigation dans la section.
+ */
+export type MigrationsCompat = 'off' | 'simple' | 'image';
+
+export const parseMigrationsCompat = (value: unknown): MigrationsCompat | null => {
+  const v = Array.isArray(value) ? value[0] : value;
+  if (v === '1') return 'simple';
+  if (v === '2') return 'image';
+  if (v === '0') return 'off';
+  return null;
+};
+
+export const useMigrationsCompat = () =>
+  useState<MigrationsCompat>('migrations-compat', () => 'off');
+
+/**
+ * Image de secours de la carte de l'ouverture : capture de la carte d'origine (mêmes
+ * teintes, même cadrage, fondus des bords inclus), produite par
+ * `npm run migrations:carte-secours`. À régénérer si la carte de l'ouverture change.
+ */
+export const MIGRATIONS_HERO_FALLBACK = {
+  src: '/migrations-media/carte/ouverture-secours-1400.webp',
+  small: '/migrations-media/carte/ouverture-secours-700.webp',
+  size: 1400,
+} as const;
+
 /** Mode présentation (une figure à la fois) : ouvert depuis l'en-tête, géré par le tableau de bord. */
 export const useMigrationsPresenting = () =>
   useState<boolean>('migrations-presenting', () => false);

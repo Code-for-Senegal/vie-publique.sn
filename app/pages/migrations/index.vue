@@ -17,6 +17,7 @@ import {
 } from '#shared/migrations-periods';
 import {
   MIGRATIONS_LEGACY_ANCHORS,
+  MIGRATIONS_HERO_FALLBACK,
   MIGRATIONS_LEGACY_FIGURES,
   MIGRATIONS_NAME,
   MIGRATIONS_MAP_DEFAULT_VIEW,
@@ -24,6 +25,7 @@ import {
   MIGRATIONS_PATHS,
   MIGRATIONS_SECTIONS,
   type MigrationsMapView,
+  useMigrationsCompat,
   useMigrationsPresenting,
 } from '~/config/migrations';
 import photosJson from '~/assets/data/migrations/photos.json';
@@ -321,6 +323,11 @@ const showDepartures = () => {
   mapSelected.value = '';
 };
 /** Clic sur un pays de la carte d'ouverture : même pays, dans la carte détaillée. */
+/** Description de la carte de l'ouverture : lue sur la carte comme sur son image de secours. */
+const heroMapSummary = computed(
+  () =>
+    `Le Sénégal est mis en évidence. Pays d’embarquement cités par l’OIM : ${embarkation?.countries.join(', ') ?? 'non disponibles'}. Destination : îles Canaries. Les courbes sont schématiques.`,
+);
 const openRoutePlace = (id: string) => {
   mapView.value = 'route';
   mapSelected.value = id;
@@ -352,6 +359,25 @@ if (queryValue('fiche')) {
 // ─── Section active, anciennes ancres, mode présentation ─────────────────────
 
 const presenting = useMigrationsPresenting();
+/** Mode de compatibilité : `image` remplace la carte de l'ouverture par une image fixe. */
+const compat = useMigrationsCompat();
+const heroMapBox = ref<HTMLElement | null>(null);
+/**
+ * Garde-fou : si, une fois la page montée, la carte de l'ouverture n'occupe pas une place
+ * plausible dans son bandeau (hauteur ou largeur écrasée, carte hors du bandeau), l'image de
+ * secours la remplace. Ne détecte qu'une mise en page fausse : une carte bien placée mais
+ * mal peinte (masque, filtre) ne se voit pas d'ici — d'où `?compat=1`.
+ */
+const checkHeroMap = () => {
+  const box = heroMapBox.value;
+  const map = box?.querySelector('svg');
+  const band = box?.closest('.obs-hero-band');
+  if (!box || !map || !band || compat.value === 'image') return;
+  const m = map.getBoundingClientRect();
+  const b = band.getBoundingClientRect();
+  const seen = Math.min(m.bottom, b.bottom) - Math.max(m.top, b.top);
+  if (m.width < 160 || m.height < 160 || seen < 160) compat.value = 'image';
+};
 
 useMigrationsSectionSpy(
   MIGRATIONS_SECTIONS.map((s) => s.id),
@@ -379,6 +405,7 @@ onMounted(() => {
     frontexView.value = wanted;
     nextTick(() => document.getElementById('fig-frontex-senegal')?.scrollIntoView());
   }
+  checkHeroMap();
   // « Mode présentation » demandé depuis une autre page de l'Observatoire.
   if (queryValue('presentation') === '1') nextTick(() => (presenting.value = true));
 });
@@ -458,14 +485,27 @@ useHead({
 
         <!-- Carte réelle de la côte ouest-africaine, fondue dans le bandeau -->
         <div class="obs-hero-map">
-          <div class="obs-hero-mapcrop">
+          <div ref="heroMapBox" class="obs-hero-mapcrop">
+            <!-- Image de secours (`?compat=2`, ou carte mal placée) : capture de la même carte -->
+            <img
+              v-if="compat === 'image'"
+              class="obs-hero-mapimg"
+              :src="MIGRATIONS_HERO_FALLBACK.src"
+              :srcset="`${MIGRATIONS_HERO_FALLBACK.small} 700w, ${MIGRATIONS_HERO_FALLBACK.src} 1400w`"
+              sizes="(min-width: 1024px) 50rem, 100vw"
+              :width="MIGRATIONS_HERO_FALLBACK.size"
+              :height="MIGRATIONS_HERO_FALLBACK.size"
+              :alt="`Carte de la côte ouest-africaine et des îles Canaries. ${heroMapSummary}`"
+              decoding="async"
+            />
             <MigrationsMap
+              v-else
               uid="obs-ouverture-carte"
               view="route"
               arcs
               animate
               title="Carte de la côte ouest-africaine et des îles Canaries"
-              :description="`Le Sénégal est mis en évidence. Pays d’embarquement cités par l’OIM : ${embarkation?.countries.join(', ') ?? 'non disponibles'}. Destination : îles Canaries. Les courbes sont schématiques. Choisir un pays ouvre la carte détaillée.`"
+              :description="`${heroMapSummary} Choisir un pays ouvre la carte détaillée.`"
               :cited="embarkation?.countries ?? []"
               :selected="heroHover"
               atmosphere
@@ -479,6 +519,15 @@ useHead({
             <p v-if="heroPlaceLabel" class="obs-t1 font-semibold" aria-live="polite">
               {{ heroPlaceLabel }}
             </p>
+            <!-- Image de secours : elle n'est pas cliquable, ce lien mène à la carte interactive -->
+            <a
+              v-if="compat === 'image'"
+              href="#carte"
+              class="obs-hero-info obs-hero-maplink"
+              @click="mapView = 'route'"
+            >
+              Ouvrir la carte interactive <span aria-hidden="true">↓</span>
+            </a>
             <!-- Le bouton reste dans la page pendant qu'un pays est nommé (seulement masqué) :
                  sinon la tabulation le sauterait en quittant le dernier repère de la carte. -->
             <button
@@ -1424,7 +1473,13 @@ useHead({
   margin-top: 0.25rem;
 }
 
-/* Même SVG que la carte détaillée, recadré sur la côte. */
+/* Même SVG que la carte détaillée, recadré sur la côte.
+   ⚠️ Fondus des bords : UN SEUL calque de masque par élément (le cadre, puis le SVG), jamais
+   `mask-composite`. Le préfixage automatique traduit `mask-composite: intersect` en
+   `-webkit-mask-composite: source-in, xor` : sur trois calques, les navigateurs qui ne lisent
+   que la forme préfixée (Chrome et Edge avant la version 120, anciens Safari) effaçaient
+   presque toute la carte (incident du 15/12/2026, en direct). Deux masques simples emboîtés
+   donnent le même rendu partout. */
 .theme-migrations .obs-hero-mapcrop {
   width: 100%;
   aspect-ratio: 1 / 1.14;
@@ -1432,10 +1487,18 @@ useHead({
   mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 97%, transparent);
 }
 
-.theme-migrations .obs-hero-mapcrop svg {
+.theme-migrations .obs-hero-mapcrop svg,
+.theme-migrations .obs-hero-mapimg {
   width: 122%;
   max-width: none;
   margin: -6% 0 0 -17%;
+}
+
+/* Image de secours : mêmes dimensions que la carte, fondus déjà dans l'image. */
+.theme-migrations .obs-hero-mapimg {
+  display: block;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .theme-migrations .obs-hero-mapcrop .obs-map-label {
@@ -1465,6 +1528,13 @@ useHead({
   align-items: center;
   gap: 0.35rem;
   color: var(--obs-ink-2);
+}
+
+.theme-migrations .obs-hero-maplink {
+  color: var(--obs-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 
 .theme-migrations .obs-hero-info.is-covered {
@@ -1543,13 +1613,17 @@ useHead({
   /* Tablette : carte moins haute, dessinée plus petite et calée à droite, l'océan à gauche. */
   .theme-migrations .obs-hero-mapcrop {
     aspect-ratio: 1 / 0.72;
-    mask-image:
-      linear-gradient(to bottom, transparent, #000 5%, #000 97%, transparent),
-      linear-gradient(to right, transparent 22%, #000 42%);
-    mask-composite: intersect;
   }
 
+  /* Fondu vers l'océan, à gauche : masque du SVG (22 % → 42 % du cadre, soit 0 → 25,64 %
+     du SVG, qui commence à 22 % et occupe 78 % de la largeur). */
   .theme-migrations .obs-hero-mapcrop svg {
+    width: 78%;
+    margin: -4% 0 0 22%;
+    mask-image: linear-gradient(to right, transparent, #000 25.64%);
+  }
+
+  .theme-migrations .obs-hero-mapimg {
     width: 78%;
     margin: -4% 0 0 22%;
   }
@@ -1562,7 +1636,15 @@ useHead({
 @media (min-width: 1024px) {
   /* Le bandeau prend la hauteur de l'écran moins les indicateurs : ils restent visibles. */
   .theme-migrations .obs-hero-band {
-    --obs-hero-h: clamp(30rem, calc(100svh - 14.75rem), 50rem);
+    --obs-hero-h: clamp(30rem, calc(100vh - 14.75rem), 50rem);
+  }
+
+  /* `svh` seulement s'il est compris : dans une variable, une unité inconnue n'est pas
+     écartée à la lecture et rendrait la hauteur du bandeau invalide. */
+  @supports (height: 100svh) {
+    .theme-migrations .obs-hero-band {
+      --obs-hero-h: clamp(30rem, calc(100svh - 14.75rem), 50rem);
+    }
   }
 
   /* Le bloc de texte couvre toute la largeur : il laisse passer la souris vers la carte. */
@@ -1604,19 +1686,28 @@ useHead({
     align-items: flex-end;
   }
 
+  /* Carré de la hauteur du bandeau, en longueurs explicites. ⚠️ Ne pas revenir à
+     `width: auto` + `height: 100%` : WebKit (Safari) donne alors une largeur nulle au cadre,
+     calé à droite, et la carte sort entièrement du bandeau. */
   .theme-migrations .obs-hero-mapcrop {
-    width: auto;
-    height: 100%;
+    width: var(--obs-hero-h);
+    height: var(--obs-hero-h);
+    flex: none;
     aspect-ratio: auto;
     overflow: visible;
-    mask-image:
-      linear-gradient(to right, transparent, #000 20%),
-      linear-gradient(to left, transparent, #000 16%), linear-gradient(to top, transparent, #000 5%);
-    mask-composite: intersect;
+    /* Fondus gauche et droit en un seul dégradé ; le bas est porté par le SVG. */
+    mask-image: linear-gradient(to right, transparent, #000 20%, #000 84%, transparent);
   }
 
   .theme-migrations .obs-hero-mapcrop svg {
-    width: auto;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    mask-image: linear-gradient(to top, transparent, #000 5%);
+  }
+
+  .theme-migrations .obs-hero-mapimg {
+    width: 100%;
     height: 100%;
     margin: 0;
   }

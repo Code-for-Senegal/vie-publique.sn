@@ -148,6 +148,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Types | `types/migrations.ts` |
 | Contenus Directus liés (lecture seule) | `server/api/migrations/ressources.get.ts` |
 | Import, validation, carte, événements, portraits | `scripts/migrations/` (`source/annexe-v2.json`, `source/lieux.json`, `source/editorial.json`, `source/evenements.csv`, `source/modele-evenements.csv`, `source/modele-portraits.csv`) |
+| Mode de compatibilité, image de secours de la carte, contrôle visuel | `app/config/migrations.ts` (`useMigrationsCompat`), `public/migrations-media/carte/`, `scripts/migrations/generate-hero-fallback.mjs`, `scripts/migrations/check-hero-map.mjs` |
 | Tests + fiches fictives de démonstration | `test/unit/migrations/model.test.ts`, `test/fixtures/migrations/demo.ts` |
 
 ## Mettre à jour les données
@@ -772,6 +773,7 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 14/12/2026 | Chiffres clés : période de chaque indicateur sur sa propre ligne, en blanc ; sous 375 px, bouton « 2026 » seul et rappel « 2026 : données provisoires » près de la date | Distinguer les arrivées (janvier – novembre) du bilan humain (janvier – mai) ; 2023 passait seul à la ligne à 320 px |
 | 15/12/2026 | Bandeau des visages après les chiffres clés, à l'essai ; grille des portraits alignée par rangées communes | Retour du journaliste partenaire : visibilité des visages dès l'accueil ; les noms sur deux lignes décalaient les précisions des cartes voisines |
 | 16/12/2026 | Bandeau validé : prénoms et âges, fond sable clair, titre « Les visages du drame », lien « Découvrir leurs histoires », répartition ≈ 30 / 70 sur ordinateur ; variante sans prénoms, autres fonds et paramètres `?bandeau` / `?fond` supprimés | Arbitrage après essai ; le titre ne rattache plus les portraits aux chiffres de la période affichée |
+| 16/12/2026 | Carte de l'ouverture : masques simples sans `mask-composite`, cadre en longueurs explicites, repli `vh` ; mode de compatibilité `?compat=1` / `?compat=2` et image de secours ; contrôle visuel `migrations:carte-verifier` | Carte presque invisible en direct le 15/12 (Chrome < 120 : masque mal préfixé) ; carte absente sur Safari ordinateur |
 
 ## Bandeau « Les visages du drame », après les chiffres clés (validé le 16/12/2026)
 
@@ -826,6 +828,115 @@ Forme unique : la variante sans prénoms, les fonds blanc et marine et les param
   une capture pleine page prise sans attendre montre des emplacements vides — ce n'est pas un
   défaut de la page (contrôlé le 16/12/2026 : 24 / 24 photographies chargées à 1 440, 768,
   390 et 320 px). `tmp/captures-migrations/capturer.cjs` attend désormais les images.
+
+## Robustesse de l'affichage et mode de compatibilité (16/12/2026)
+
+**Incident.** Le 15/12/2026, en direct à la télévision, la carte de l'ouverture était presque
+invisible sur l'ordinateur du plateau : seul un liseré en bas du bandeau et une lueur au bord
+droit. Le reste de la page fonctionnait.
+
+**Cause n° 1 — masque mal traduit pour les anciens navigateurs** (certitude élevée : rendu
+reproduit trait pour trait, navigateur du plateau non identifié). Les fondus de la carte
+utilisaient trois calques `mask-image` réunis par `mask-composite: intersect`. Le préfixage
+automatique (autoprefixer) y ajoutait `-webkit-mask-composite: source-in, xor`. Les
+navigateurs qui ne lisent que la forme préfixée — **Chrome et Edge avant la version 120
+(décembre 2023)**, anciens Safari — appliquaient donc « ou exclusif » entre deux calques : la
+carte n'apparaissait plus que là où un seul des deux était opaque (les 5 % du bas, les 16 % de
+droite). Reproduit dans Chrome actuel en forçant `mask-composite: intersect, exclude`
+(équivalent standard) : même image que la capture de l'émission. Non rejoué dans un vrai
+Chrome < 120 (Chromium 119 ne démarre pas sur le poste de développement).
+
+**Cause n° 2 — carte absente sur Safari ordinateur** (confirmée, WebKit, y compris sur le site
+en ligne le 16/12). À partir de 1 024 px, le cadre de la carte était en `width: auto` +
+`height: 100%` dans une colonne flex calée à droite : WebKit lui donnait une largeur nulle et
+la carte sortait entièrement du bandeau. Sans rapport avec l'incident du plateau, découverte
+en testant.
+
+**Corrections (rendu normal inchangé : moins de 10 pixels d'écart sous Chrome).**
+
+- Fondus : **un seul calque de masque par élément**, sans composition — le cadre
+  (`.obs-hero-mapcrop`) porte les fondus gauche et droit en un dégradé, le SVG porte le bas.
+  ⚠️ **Ne jamais réintroduire `mask-composite`** ni plusieurs calques de masque dans la
+  section : un test unitaire l'interdit.
+- Cadre de la carte en longueurs explicites (`width` et `height` = `--obs-hero-h`).
+- `svh` : valeur de repli en `vh`, la valeur en `svh` sous `@supports (height: 100svh)`. Dans
+  une variable CSS, une unité inconnue n'est pas écartée à la lecture : elle rend invalide la
+  hauteur qui l'utilise. Les six `max-height` en `dvh` (menus, sommaire, fiche de la carte)
+  sont doublées d'une ligne en `vh`.
+
+**Trois niveaux de rendu.**
+
+| Niveau | Déclenchement | Ce qui change |
+| --- | --- | --- |
+| A — complet | par défaut | rien : masques simples, relief, halos, animation du tracé |
+| B — simplifié | `?compat=1` | classe `obs-compat` sur `<html>` : aucun filtre (SVG compris), aucune animation ni transition, aucun masque ni palier côtier sur la carte de l'ouverture, hauteur du bandeau fixe (34 rem). Pays, tracés, couleurs, libellés et interactions conservés ; carte de la section 05 et graphiques inchangés hors animations |
+| C — image | `?compat=2`, ou automatiquement si la carte est mal placée | niveau B + la carte de l'ouverture est une image WebP fixe (capture de la carte d'origine, fondus inclus). La carte interactive reste en section 05 |
+
+- **Activation sans compilation** : le paramètre est lu par le layout **au rendu serveur**
+  (`parseMigrationsCompat`, `useMigrationsCompat` dans `app/config/migrations.ts`) — la classe
+  est dans le HTML reçu, JavaScript n'est pas nécessaire. Il se combine aux autres
+  (`?presentation=1&compat=1`) et vaut sur toutes les pages de la section. L'état suit la
+  navigation interne ; un rechargement sur une adresse sans le paramètre revient au rendu
+  normal ; `?compat=0` le quitte.
+- **Garde-fou automatique** (`checkHeroMap`, `index.vue`) : une fois la page montée, si la
+  carte de l'ouverture fait moins de 160 px ou sort du bandeau, le niveau C la remplace. Il ne
+  voit qu'une mise en page fausse : une carte bien placée mais mal peinte (masque, filtre)
+  n'est pas détectable depuis la page — c'est le rôle de `?compat=1`.
+- **Sans JavaScript** : la carte SVG est dans le HTML du serveur et s'affiche (vérifié).
+- **Accessibilité des rendus de secours** : au niveau B la carte garde son nom, sa
+  description (`<desc>`), ses repères au clavier et l'ouverture de la carte détaillée ; au
+  niveau C l'image porte la même description en texte alternatif (`heroMapSummary`) et un lien
+  visible « Ouvrir la carte interactive » mène à la section 05.
+- **Sur scène, ni notification ni rechargement** : en mode présentation, en carte plein écran
+  et dans les deux modes de compatibilité, la notification « Mise à jour disponible » n'est
+  ni créée ni affichée, et le rechargement automatique après une erreur de chargement de
+  module est suspendu (`onStage` dans `app/app.vue`, règle `[data-sonner-toaster]` du
+  layout). Ailleurs sur le site, rien ne change.
+- **Caches** : le rendu serveur de `/migrations` n'est pas mis en cache (aucune règle `swr`)
+  et l'état du mode est propre à chaque requête ; le CDN ne met pas ce HTML en cache
+  (`cf-cache-status: DYNAMIC`, vérifié le 16/12/2026) ; le service worker range chaque
+  adresse, paramètres compris, sous sa propre clé (réseau d'abord). Seul son secours en cas
+  d'erreur du serveur ignorait les paramètres : il cherche désormais d'abord l'adresse exacte.
+  Si une autre variante est tout de même resservie, Nuxt réaligne l'adresse affichée sur la
+  page reçue : mode et adresse restent cohérents.
+- **Image de secours** : `public/migrations-media/carte/ouverture-secours-1400.webp` (324 ko)
+  et `-700.webp` (106 ko), produites par `npm run migrations:carte-secours` (serveur local
+  démarré ; capture de la vraie carte sur fond transparent). **À régénérer après toute
+  modification de la carte de l'ouverture.** Chargées seulement au niveau C.
+
+**Contrôle du rendu réellement visible.** `npm run migrations:carte-verifier`
+(`scripts/migrations/check-hero-map.mjs`) photographie la page et compte les pixels de terres
+et de sable dans le cadre de la carte, puis vérifie que le repère « Sénégal » est dans le
+bandeau, sur du sable. Rendu normal : ≈ 57 % de terres, 2,5 % de sable ; rendu de l'incident :
+11 % et 0 % ; seuils : 15 % et 0,8 %. Variables : `ENGINES`, `SIZES`, `QUERY`, `DSF` (zoom),
+`JS=0`, `GPU=0`, `SHOTS`. Firefox et WebKit demandent les navigateurs de test de Playwright.
+À lancer avant toute présentation publique et après toute retouche de l'ouverture.
+`test/unit/migrations/robustesse-affichage.test.ts` garde les règles de style ci-dessus.
+
+**Audit du reste du tableau de bord (16/12/2026).** Les 12 figures (carte de la section 05,
+graphiques, anneaux, matrice) sont visibles sous Chrome, Firefox et WebKit, à 1 366 et 390 px ;
+mode présentation correct dans les trois moteurs, avec ou sans `compat`. Aucun autre masque
+ni filtre SVG dans la section (les icônes de l'interface sont dessinées par un masque simple,
+compris partout). Risques restants, sans effet sur la visibilité : `subgrid` (bandeau des
+visages, grille des portraits : sans lui, les légendes ne sont plus alignées entre cartes),
+`:has()` (chronologie : mise en page des vignettes), `aspect-ratio` (Safari < 15 : cadres
+d'image de hauteur libre), `text-wrap: balance`.
+
+**Chargement initial sur mobile lent (site en ligne, 16/12/2026, téléphone simulé, processeur
+ralenti ×4).** « 4G lente » (1,6 Mbit/s, 150 ms) : premier affichage 1,9 s, chargement 2,9 s,
+679 ko en 69 requêtes. « 3G » (400 kbit/s, 400 ms) : premier affichage 5,8 s, chargement
+10,3 s. L'élément le plus grand est du texte (pas d'image à attendre). Postes : scripts
+479 ko dont 199 ko de tiers (mesure d'audience), HTML 69 ko compressé (369 ko brut : 132 ko de
+SVG en ligne dont les deux cartes, 69 ko de styles en ligne), styles 48 ko, images 75 ko.
+Pistes, sans refonte : différer les scripts tiers après le premier affichage ; ne pas
+dessiner deux fois les contours des pays (ouverture et section 05) ; hydratation différée
+des sections sous la ligne de flottaison ; réduire les styles du site injectés en ligne.
+
+**Limites.** Pas de Chrome < 120 ni d'ancien Safari réels testés ; WebKit non testé sur le
+build de production local (ce serveur impose HTTPS, que WebKit applique à `localhost`) ;
+aucun essai sur Windows ni sur écran externe physique. Le script du site vise des navigateurs
+récents : sur un navigateur très ancien, la page s'affiche (HTML du serveur) mais peut rester
+sans interactions.
 
 ## Ouverture (version unique depuis le 14/12/2026)
 

@@ -25,6 +25,8 @@
     "migrations:evenements": "node scripts/migrations/import-evenements.ts",
     "migrations:preview-private": "node scripts/migrations/preview-private.ts",
     "migrations:check": "node scripts/migrations/import-snapshot.ts --check",
+    "migrations:carte-secours": "node scripts/migrations/generate-hero-fallback.mjs",
+    "migrations:carte-verifier": "node scripts/migrations/check-hero-map.mjs",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage"

@@ -152,6 +152,13 @@ Règles qui ne se devinent pas dans le code :
   intermédiaires). La **période** de chaque chiffre clé garde sa propre ligne (les sources ne
   couvrent pas les mêmes mois). En-tête de la section : navigation complète à partir de
   1 100 px seulement (`min-[1100px]:`), sinon elle touche « Observatoire ».
+- **Robustesse de l'affichage** (incident en direct du 15/12/2026) : dans la section, **jamais
+  de `mask-composite` ni plusieurs calques de masque sur un élément** (le préfixage automatique
+  les traduit mal : carte invisible avant Chrome 120) ; cadre de la carte de l'ouverture en
+  longueurs explicites (sinon elle disparaît sous Safari) ; `svh` / `dvh` toujours avec un
+  repli `vh`. `?compat=1` = rendu simplifié, `?compat=2` = carte de l'ouverture en image
+  (`npm run migrations:carte-secours` après toute retouche de cette carte). Contrôle du rendu
+  **réellement visible** : `npm run migrations:carte-verifier`.
 - **Bandeau « Les visages du drame »** (après les chiffres clés, `FacesBand.vue`) : forme
   unique depuis le 16/12/2026 (prénom + âge, fond sable clair ; plus de `?bandeau` / `?fond`).
   Sélection dans `app/assets/data/migrations/visages-accueil.json` (tenu à la main, intégration

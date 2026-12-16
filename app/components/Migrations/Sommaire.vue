@@ -35,6 +35,7 @@ const active = useMigrationsActiveSection();
   position: sticky;
   /* Sous l'en-tête collant (3,5 rem) */
   top: 5.5rem;
+  max-height: calc(100vh - 7rem);
   max-height: calc(100dvh - 7rem);
   overflow-y: auto;
 }

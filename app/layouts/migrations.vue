@@ -9,7 +9,9 @@ import {
   MIGRATIONS_PATHS,
   MIGRATIONS_RESOURCE_SECTIONS,
   MIGRATIONS_SECTIONS,
+  parseMigrationsCompat,
   useMigrationsActiveSection,
+  useMigrationsCompat,
   useMigrationsPresenting,
 } from '~/config/migrations';
 
@@ -45,6 +47,22 @@ const onSheet = computed(() => path.value.startsWith(`${MIGRATIONS_PATHS.faces}/
 
 const active = useMigrationsActiveSection();
 const presenting = useMigrationsPresenting();
+
+// Mode de compatibilité (`?compat=1` ou `2`) : lu ici, au rendu serveur, pour que la classe
+// soit dans le HTML dès le premier affichage, sans attendre JavaScript. L'état est conservé
+// pendant la navigation dans la section ; `?compat=0` le quitte.
+const compat = useMigrationsCompat();
+const readCompat = (value: unknown) => {
+  const wanted = parseMigrationsCompat(value);
+  if (wanted) compat.value = wanted;
+};
+readCompat(route.query.compat);
+watch(() => route.query.compat, readCompat);
+const themeClass = computed(() =>
+  compat.value === 'off'
+    ? 'theme-migrations'
+    : `theme-migrations obs-compat${compat.value === 'image' ? ' obs-compat-image' : ''}`,
+);
 
 /** Sommaire de la page en cours (aucun sur l'annuaire et les fiches). */
 const pageSections = computed(() =>
@@ -172,7 +190,7 @@ useSeoMeta({
 });
 
 useHead({
-  htmlAttrs: { class: 'theme-migrations' },
+  htmlAttrs: { class: themeClass },
   // ⚠️ Section en TEST : `noindex` posé ici pour qu'aucune page ne puisse l'oublier,
   // et section hors sitemap (`sitemap.exclude`, nuxt.config.ts). Pas de Disallow
   // robots.txt : le crawler doit pouvoir lire ce noindex. Au lancement, passer
@@ -774,6 +792,7 @@ html.theme-migrations body,
 }
 
 .theme-migrations .obs-mobilemenu {
+  max-height: calc(100vh - 3.5rem);
   max-height: calc(100dvh - 3.5rem);
   overflow-y: auto;
   border-bottom: 1px solid var(--obs-rule);
@@ -1013,9 +1032,11 @@ html.theme-migrations body,
   }
 }
 
-/* Mode présentation et carte en plein écran : ni notification de mise à jour, ni
-   invite d'installation, ni outils de développement par-dessus ce qui est projeté.
-   (Règles limitées à cette section : le reste du site n'est pas touché.) */
+/* Mode présentation, carte en plein écran et modes de compatibilité (utilisés devant un
+   public) : ni notification de mise à jour, ni invite d'installation, ni outils de
+   développement par-dessus ce qui est projeté. La section n'émet elle-même aucune
+   notification. (Règles limitées à cette section : le reste du site n'est pas touché.) */
+html.theme-migrations.obs-compat [data-sonner-toaster],
 html.theme-migrations:is(.obs-presenting, .obs-fullscreen) [data-sonner-toaster],
 html.theme-migrations:is(.obs-presenting, .obs-fullscreen) #nuxt-devtools-container,
 html.theme-migrations:is(.obs-presenting, .obs-fullscreen) nuxt-devtools-frame,
@@ -1034,6 +1055,42 @@ html.theme-migrations [data-sonner-toaster] {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ── Mode de compatibilité (`?compat=1`) : le contenu sans les effets ──
+   Pour un écran dont le navigateur rend mal masques, filtres ou unités récentes. Aucun
+   filtre (ceux des SVG compris : la propriété CSS prime sur l'attribut), aucune animation,
+   aucun masque sur la carte de l'ouverture ; les hauteurs ne dépendent plus de la fenêtre.
+   Pays, tracés, couleurs, libellés et interactions sont conservés. Les masques ne sont pas
+   retirés partout : les icônes de l'interface sont dessinées par un masque simple. */
+.theme-migrations.obs-compat *,
+.theme-migrations.obs-compat *::before,
+.theme-migrations.obs-compat *::after {
+  transition: none !important;
+  animation: none !important;
+  filter: none !important;
+  scroll-behavior: auto !important;
+}
+
+.theme-migrations.obs-compat .obs-hero-mapcrop,
+.theme-migrations.obs-compat .obs-hero-mapcrop svg {
+  mask-image: none !important;
+}
+
+/* Sans fondu, l'océan et les paliers côtiers dessineraient un carré aux bords nets : le
+   fond du bandeau suffit. */
+.theme-migrations.obs-compat .obs-hero-mapcrop .obs-map-ocean {
+  fill: transparent;
+}
+
+.theme-migrations.obs-compat .obs-hero-mapcrop .obs-map-coast {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .theme-migrations.obs-compat .obs-hero .obs-hero-band {
+    --obs-hero-h: 34rem;
   }
 }
 </style>

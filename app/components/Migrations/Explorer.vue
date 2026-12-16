@@ -1512,6 +1512,7 @@ const figure = computed(() => {
     right: 0;
     bottom: 0;
     left: 0;
+    max-height: 70vh;
     max-height: 70dvh;
     overflow-y: auto;
     padding: 0.9rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
@@ -1565,6 +1566,7 @@ const figure = computed(() => {
 }
 
 .obs-explorer-shell.is-full .obs-explorer-map {
+  max-height: calc(100vh - 16rem);
   max-height: calc(100dvh - 16rem);
 }
 
@@ -1658,6 +1660,7 @@ const figure = computed(() => {
 }
 
 :global(html.obs-presenting .is-presented .obs-explorer-map) {
+  max-height: calc((100vh - 3.5rem) / var(--obs-present-zoom, 1) - 19rem);
   max-height: calc((100dvh - 3.5rem) / var(--obs-present-zoom, 1) - 19rem);
 }
 
@@ -1665,6 +1668,7 @@ const figure = computed(() => {
    défile, pas la figure projetée. */
 @media (min-width: 1024px) {
   :global(html.obs-presenting .is-presented .obs-explorer-panel) {
+    max-height: calc((100vh - 3.5rem) / var(--obs-present-zoom, 1) - 12.5rem);
     max-height: calc((100dvh - 3.5rem) / var(--obs-present-zoom, 1) - 12.5rem);
     overflow-y: auto;
     padding-right: 0.5rem;
