@@ -71,6 +71,7 @@
 - [`modules/dashboard/`](./modules/dashboard/) — dashboards RAC et projets publics
 - [`audits/audit-recherche-2026-07.md`](./audits/audit-recherche-2026-07.md) — checklist recherche Typesense
 - [`infra/todo-migration-minio-r2.md`](./infra/todo-migration-minio-r2.md) — migration stockage assets MinIO → Cloudflare R2 (INFRA-9/INFRA-2)
+- [`infra/todo-migration-depot-github.md`](./infra/todo-migration-depot-github.md) — un seul dépôt GitHub : transfert de `Code-for-Senegal/vie-publique.sn` (39 étoiles) vers `vie-publique-senegal`, archivage du fork (reporté)
 - [`guidelines/formatage-prettier.md`](./guidelines/formatage-prettier.md#chantier--passer-tout-le-dépôt-au-format-à-faire-avec-léquipe) — passage de tout le dépôt à Prettier + garde-fous (à faire avec l'équipe, après merge des branches en cours)
 
 ## 📌 Statut des docs
