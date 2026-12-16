@@ -1,0 +1,4 @@
+{
+  "_lisezMoi": "BROUILLONS de la chronologie : fiches non validées par la rédaction (statut « brouillon » du fichier source). Chargé UNIQUEMENT par le serveur de développement, pour relecture ; absent du build de production. Ne pas éditer à la main : npm run migrations:evenements. Pour publier une fiche : validation = publie dans scripts/migrations/source/evenements.csv.",
+  "evenements": []
+}

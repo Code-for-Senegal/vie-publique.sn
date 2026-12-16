@@ -43,8 +43,8 @@ La séparation est **éditoriale, pas technique** :
 | `confidentialite` | 100 % hardcodé | Complet | — |
 | `barometre-politique` | 100 % hardcodé | noindex (volontaire, projet en dev) | — |
 | `travailler-avec-nous` | 100 % hardcodé | Complet | À fusionner dans « Nous rejoindre » |
-| `recrutement/index` | **Offres hardcodées** (2, toutes expirées) | Pas de JSON-LD, **pas de breadcrumb** | Mauvais signal (vitrine d'offres mortes) |
-| `recrutement/[slug]` | Offres hardcodées | Pas de `JobPosting` JSON-LD | Pas d'éligibilité Google for Jobs |
+| `recrutement/index` | ✅ Directus `vp_jobs` via `/api/vp-jobs` (11/2026) | Breadcrumb OK, en-tête refait (pattern listing) | — |
+| `recrutement/[slug]` | ✅ Directus `vp_jobs` via `/api/vp-jobs/[slug]` (11/2026) | ✅ `JobPosting` JSON-LD (offres ouvertes seulement) | URLs conservées (pas de fusion dans « Nous rejoindre ») |
 
 ### Manques structurels
 
@@ -253,13 +253,17 @@ La séparation est **éditoriale, pas technique** :
 
 ### Phase 5 — Nous rejoindre (fusion travailler-avec-nous + recrutement)
 
-- [ ] Directus : créer `vp_jobs` (§4.4), migrer les 2 offres hardcodées
-- [ ] API : `server/api/vp-jobs/index.get.ts` + `[slug].get.ts`
+- [x] Directus : `vp_jobs` créée et peuplée (11/2026) — schéma étendu vs §4.4 : `remote`,
+      `city`, `country`, `salary_min`/`salary_max`/`salary_currency`/`salary_period`
+      (le `salary` texte seul ne permet pas un `baseSalary` valide)
+- [x] API : `server/api/vp-jobs/index.get.ts` + `[slug].get.ts`
+      (⚠️ filtre `status = published` obligatoire : la policy du token lit aussi les brouillons)
 - [ ] Page `app/pages/a-propos/nous-rejoindre.vue` : adhésion (avec docs `category=bylaws` liés),
       bénévolat/contribution, partenariats (contenu de travailler-avec-nous), offres ouvertes
       (état vide positif si aucune)
-- [ ] Détail offre : `app/pages/a-propos/nous-rejoindre/[slug].vue` (ou garder l'URL
-      `/a-propos/recrutement/[slug]`) avec JSON-LD **`JobPosting`** (éligibilité Google for Jobs)
+- [x] Détail offre : **URL `/a-propos/recrutement/[slug]` CONSERVÉE** (déjà indexée) avec JSON-LD
+      **`JobPosting`** émis pour les offres `job_status = open` uniquement. Les offres closes
+      restent publiées (pas de 404) mais sans balisage.
 - [ ] Redirections 301 (`routeRules` nuxt.config.ts) : `/a-propos/travailler-avec-nous` et
       `/a-propos/recrutement` → `/a-propos/nous-rejoindre` (slug détail conservé ou redirigé)
 - [ ] Mettre à jour footer, hub, breadcrumbs, `llms.txt`, sitemap

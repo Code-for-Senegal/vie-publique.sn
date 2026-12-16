@@ -9,6 +9,21 @@ const buildTime = new Date().toISOString();
 const gitCommit =
   process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || process.env.GIT_COMMIT || null; // null au lieu de 'unknown' pour les conditions
 
+// Origine de l'API RAG (banc d'essai chat) : le navigateur l'appelle EN DIRECT,
+// il faut donc l'autoriser dans `connect-src`. Sur *.vie-publique.sn elle est déjà
+// couverte par l'entrée générique ; cet ajout explicite couvre le cas d'une URL
+// hors domaine, pour qu'un changement d'hôte ne casse pas la CSP en silence.
+// ⚠️ La CSP est figée AU BUILD : changer cette URL en production exige un REBUILD,
+// pas seulement une variable d'environnement.
+let ragApiOrigin: string | null = null;
+try {
+  if (process.env.NUXT_PUBLIC_RAG_API_URL) {
+    ragApiOrigin = new URL(process.env.NUXT_PUBLIC_RAG_API_URL).origin;
+  }
+} catch {
+  console.warn('[config] NUXT_PUBLIC_RAG_API_URL invalide — ignorée dans la CSP');
+}
+
 const securityConfig =
   process.env.NODE_ENV === 'production'
     ? {
@@ -54,6 +69,8 @@ const securityConfig =
               'https://*.ingest.de.sentry.io',
               // Cloudflare Web Analytics (beacon injecté par le proxy Cloudflare)
               'https://cloudflareinsights.com',
+              // API RAG appelée en direct par le navigateur (banc d'essai chat)
+              ...(ragApiOrigin ? [ragApiOrigin] : []),
             ],
             'script-src': [
               "'self'",
@@ -119,11 +136,37 @@ const securityConfig =
             'object-src': ["'none'"],
             'child-src': ["'self'", 'blob:'],
             'worker-src': ["'self'", 'blob:'],
+            // ⚠️ SANS cette directive, la lecture vocale wolof est BLOQUÉE par
+            // le navigateur. `media-src` n'était pas déclarée, la CSP retombait
+            // donc sur `default-src 'self'`, qui refuse `blob:` et `data:` — or
+            // l'audio rendu par POST /speak arrive en blob, et l'amorce iOS est
+            // une data-URL. Aucune requête réseau n'échouait : les trois appels
+            // /speak revenaient en 200, et c'est le chargement du média qui
+            // était refusé. Diagnostiqué le 2026-09-05 sur la production.
+            //
+            // Invisible en développement : `security.headers` y vaut false. Même
+            // piège que `Permissions-Policy: microphone` (docs/modules/chat/voix.md § 2).
+            'media-src': ["'self'", 'blob:', 'data:'],
             'report-uri': ['/api/csp-report'],
           },
           strictTransportSecurity: {
             maxAge: 31536000,
             includeSubdomains: true,
+          },
+          // Rendu EXPLICITE plutôt que laissé au défaut de nuxt-security : sans
+          // cette ligne sous les yeux, on ne devine pas que le site interdit le
+          // micro sur TOUTES ses pages (`microphone=()`). Le vocal du chat est
+          // ré-autorisé pour `/chat/**` SEULEMENT, via `routeRules` — voir
+          // docs/modules/chat/voix.md § Permissions-Policy.
+          // ⚠️ En dev, `headers: false` : cet en-tête n'existe pas. Un micro qui
+          // marche en local ne prouve donc RIEN pour la production ; la seule
+          // vérification valable est `npm run build && npm run preview`.
+          permissionsPolicy: {
+            camera: [],
+            'display-capture': [],
+            fullscreen: [],
+            geolocation: [],
+            microphone: [],
           },
         },
         rateLimiter: {
@@ -181,37 +224,85 @@ export default defineNuxtConfig({
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/cms/, ''),
           },
-          '/docs': {
-            target: `${process.env.CMS_API_URL}/assets`,
-            changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/docs/, ''),
-          },
+          // NB : pas d'entrée '/docs' ici — servie par server/routes/docs/[...path].ts
+          // (proxy + canonical), qui doit s'exécuter aussi en dev.
         }
       : {},
   },
 
   // Configuration hybride : routeRules + fallback API
   routeRules: {
+    // Service worker : JAMAIS de cache long (revalidation à chaque visite, l'ETag
+    // rend ça gratuit). Sans ça, l'origine envoyait max-age=14400 et Cloudflare
+    // cachait sw.js 4 h au edge → les mises à jour du SW (et donc du precache PWA)
+    // mettaient jusqu'à 4 h à atteindre les utilisateurs après un déploiement.
+    '/sw.js': { headers: { 'cache-control': 'no-cache' } },
+    // --- SWR HTML (PERF-7, docs/audits/audit-web-vitals-2026-07.md) ---
+    // Le HTML rendu est caché côté Nitro et resservi instantanément ; à expiration,
+    // le visiteur reçoit la copie "stale" pendant que Nitro re-rend en arrière-plan.
+    // TTL courts sur les pages chaudes : fraîcheur quasi inchangée (les API Directus
+    // derrière sont déjà cachées ~1 h), TTFB sans rendu SSR ni latence Directus.
+    // ⚠️ Vérifié le 16/07/2026 : le cache SWR incluant la query, la pagination
+    // ?page=N reste correcte (IDs disjoints page 1 vs 2 — cf. CLAUDE.md § listes).
+    '/': { swr: 120 },
+    '/actualites': { swr: 120 },
+    '/actualites/**': { swr: 300 },
+    '/dossiers': { swr: 300 },
+    '/dossiers/**': { swr: 600 },
+    '/documents': { swr: 600 },
+    '/documents/**': { swr: 600 },
+    '/conseil-des-ministres': { swr: 300 },
+    '/conseil-des-ministres/**': { swr: 600 },
     // Essayer routeRules en premier
     '/cms/**': {
       proxy: `${process.env.CMS_API_URL || 'https://cms.vie-publique.sn'}/assets/**`,
       headers: { 'cache-control': 'max-age=31536000, immutable' },
     },
-    '/docs/**': {
-      proxy: `${process.env.CMS_API_URL || 'https://cms.vie-publique.sn'}/assets/**`,
-      headers: { 'cache-control': 'max-age=86400' },
-    },
-    // Headers pour les API de fallback
-    '/api/**': {
-      headers: { 'cache-control': 'no-cache' },
-    },
+    // '/docs/**' : servi par server/routes/docs/[...path].ts (proxy + Link canonical
+    // par fichier — une routeRule proxy ne permet que des headers statiques).
+    // ⚠️ Pas de routeRule `cache-control` sur '/api/**' : les routes en
+    // `defineCachedEventHandler` (budget, assemblée, élections…) posent leur
+    // propre `max-age` par-dessus, donc la règle ne tenait pas et laissait
+    // croire à une garantie inexistante. Le TTL d'une API se règle dans son
+    // handler (`maxAge`), pas ici. Mesuré le 11/11/2026 : Cloudflare ne cache
+    // de toute façon rien sur /api/** (cf-cache-status: DYNAMIC).
     // Pages carte : désactiver SSR (WebGL client-only)
     '/carte/**': { ssr: false },
+    // Banc d'essai chat : /chat pointe POUR L'INSTANT sur la liste (2026-12-10),
+    // qui mène à l'interface vocale. Avant : la variante par défaut
+    // (CHAT_DEFAULT_VARIANT, app/config/chat-variants.ts), à rétablir ici en dur
+    // le moment venu — nuxt.config ne peut pas importer de module applicatif.
+    // ⚠️ 302 et NON 301 : la cible changera au fil des POC, et un 301 resterait
+    // caché indéfiniment dans le navigateur des testeurs. Le jour du lancement
+    // public, /chat deviendra une page à part entière.
+    '/chat': { redirect: { to: '/chat/liste', statusCode: 302 } },
+    // Micro ré-autorisé sur les seules pages de conversation. Le reste du site
+    // conserve `microphone=()`. Sans cette exception, le bouton micro
+    // fonctionnerait en dev (où les en-têtes sont désactivés) et serait mort en
+    // production — le pire des scénarios, parce qu'il ne se voit qu'après coup.
+    // `(self)` n'accorde rien : il rend seulement la demande de permission
+    // POSSIBLE. L'utilisateur doit toujours l'accorder dans son navigateur.
+    '/chat/**': {
+      security: { headers: { permissionsPolicy: { microphone: ['self'] } } },
+    },
     // Redirections SEO
+    // `/collectivites-territoriales/communes` est un segment parent sans page
+    // propre : il n'existe que pour porter les fiches. Un visiteur qui remonte
+    // l'URL à la main doit tomber sur l'annuaire, pas sur un 404 — et un crawler
+    // ne doit pas garder une erreur en mémoire pour un chemin qu'il déduira
+    // toujours des fiches. (Les segments `regions` et `departements`, eux, ont
+    // leur propre page de hub : aucune règle à écrire.)
+    '/collectivites-territoriales/communes': {
+      redirect: { to: '/collectivites-territoriales', statusCode: 301 },
+      prerender: true,
+    },
     '/budget': { redirect: { to: '/budget-senegal', statusCode: 301 }, prerender: true },
     '/budget/**': { redirect: { to: '/budget-senegal', statusCode: 301 }, prerender: true },
     '/publications': { redirect: { to: '/actualites', statusCode: 301 }, prerender: true },
     '/publications/**': { redirect: { to: '/actualites', statusCode: 301 }, prerender: true },
+    // Page de liens (remplace le Linktree) : URL canonique FR `/liens`
+    '/links': { redirect: { to: '/liens', statusCode: 301 }, prerender: true },
+    '/linktree': { redirect: { to: '/liens', statusCode: 301 }, prerender: true },
     // Redirections des anciennes URLs anglaises vers françaises
     '/about/privacy': {
       redirect: { to: '/a-propos/confidentialite', statusCode: 301 },
@@ -248,6 +339,13 @@ export default defineNuxtConfig({
     },
     '/budget-etat-senegal': { redirect: { to: '/budget-senegal', statusCode: 301 } },
     '/budget-etat-senegal/**': { redirect: { to: '/budget-senegal/**', statusCode: 301 } },
+    // Législation électorale : page supprimée, consolidation vers /documents/elections
+    '/elections-senegal/legislation': {
+      redirect: { to: '/documents/elections', statusCode: 301 },
+    },
+    '/elections-senegal/legislation/**': {
+      redirect: { to: '/documents/elections', statusCode: 301 },
+    },
     '/nomination-senegal/conseil-des-ministres-07-aout': {
       redirect: { to: '/nomination-senegal', statusCode: 301 },
     },
@@ -270,10 +368,74 @@ export default defineNuxtConfig({
       redirect: { to: '/a-propos/recrutement', statusCode: 301 },
       prerender: true,
     },
+    // URLs courtes à communiquer (réseaux, signatures de mail) → page Recrutement
+    '/recrutement': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
+    '/recrutement/**': { redirect: { to: '/a-propos/recrutement/**', statusCode: 301 } },
+    '/job': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
+    '/jobs': { redirect: { to: '/a-propos/recrutement', statusCode: 301 } },
     '/conseil-des-ministres/conseil-des-ministres-*': {
       redirect: { to: '/conseil-des-ministres', statusCode: 301 },
     },
     '/medias/liste-officielle': { redirect: { to: '/medias', statusCode: 301 }, prerender: true },
+    // Ancien système soirée électorale législatives 2024 (/elections/**) → dashboard
+    // multi-élections /elections-senegal (pages supprimées 2026-07, docs/modules/elections/).
+    // Les règles spécifiques priment sur les wildcards (radix router Nitro).
+    '/elections': { redirect: { to: '/elections-senegal', statusCode: 301 } },
+    '/elections/legislatives/guide-electoral': {
+      redirect: { to: '/elections-senegal/guide-electoral', statusCode: 301 },
+    },
+    // bureaux-temoins n'a pas d'équivalent dans la nouvelle arbo → racine carte
+    '/elections/legislatives/carte-electorale/bureaux-temoins': {
+      redirect: { to: '/elections-senegal/carte-electorale', statusCode: 301 },
+    },
+    // nationale/[department] et diaspora/[country] existent à l'identique côté nouveau
+    '/elections/legislatives/carte-electorale': {
+      redirect: { to: '/elections-senegal/carte-electorale', statusCode: 301 },
+    },
+    '/elections/legislatives/carte-electorale/**': {
+      redirect: { to: '/elections-senegal/carte-electorale/**', statusCode: 301 },
+    },
+    '/elections/legislatives/resultats/deputes': {
+      redirect: { to: '/assemblee-nationale/deputes', statusCode: 301 },
+    },
+    '/elections/legislatives/resultats': {
+      redirect: {
+        to: '/elections-senegal/legislatives-2024/resultats',
+        statusCode: 301,
+      },
+    },
+    '/elections/legislatives/resultats/**': {
+      redirect: {
+        to: '/elections-senegal/legislatives-2024/resultats',
+        statusCode: 301,
+      },
+    },
+    '/elections/legislatives/statistiques': {
+      redirect: {
+        to: '/elections-senegal/legislatives-2024/statistiques',
+        statusCode: 301,
+      },
+    },
+    // Catch-all (dont /elections/legislatives et /elections/legislatives/[id])
+    '/elections/**': {
+      redirect: { to: '/elections-senegal/legislatives-2024', statusCode: 301 },
+    },
+    // Ancien dashboard /elections-senegal/dashboard/[type]/[year] → pages par slug
+    '/elections-senegal/dashboard/legislative/2024': {
+      redirect: { to: '/elections-senegal/legislatives-2024', statusCode: 301 },
+    },
+    '/elections-senegal/dashboard/**': {
+      redirect: { to: '/elections-senegal/scrutins', statusCode: 301 },
+    },
+    // Ancien annuaire Système A (state_entity) supprimé 2026-07 → Système B
+    // (docs/modules/etat/todo-supprimer-systeme-a.md). Le splat /annuaire/<slug>
+    // retombe sur /etat-senegal/<slug> ; les entités sans page publique font 404.
+    '/etat-senegal/annuaire': {
+      redirect: { to: '/etat-senegal/organisation', statusCode: 301 },
+    },
+    '/etat-senegal/annuaire/**': {
+      redirect: { to: '/etat-senegal/**', statusCode: 301 },
+    },
     '/code-senegal': { redirect: { to: '/documents/codes', statusCode: 301 } },
     '/code-senegal/**': { redirect: { to: '/documents/codes', statusCode: 301 } },
     // Legacy /portraits/<slug> : résolu vers /personnalites/<id>/<slug> par le
@@ -384,16 +546,23 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     'nuxt-gtag',
     '@nuxtjs/seo',
-    // FIXME? Temporairement désactivé - incompatible avec Nuxt 4
-    // '@nuxtjs/web-vitals',
+    // RUM : assuré par Cloudflare Web Analytics (beacon injecté par le proxy,
+    // dashboard zone → Analytics → Web analytics). @nuxtjs/web-vitals désinstallé
+    // (mort : dernière release 04/2024, jamais compatible Nuxt 4) — PERF-11.
     '@nuxt/image',
     '@vueuse/motion/nuxt',
     '@nuxt/eslint',
     '@pinia/nuxt',
     '@nuxtjs/leaflet',
+    // PERF-8 : @nuxtjs/leaflet pousse leaflet.css dans le CSS GLOBAL (module.mjs:38,
+    // sans option pour désactiver) → ce mini-module inline, exécuté juste après,
+    // retire cette injection. Le CSS est importé à la place dans les composants
+    // Election/ElectionMap* qui rendent réellement une carte Leaflet.
+    (_inlineOptions: unknown, nuxt: { options: { css: string[] } }) => {
+      nuxt.options.css = nuxt.options.css.filter((c) => !String(c).includes('leaflet'));
+    },
     '@vite-pwa/nuxt',
     '@vueuse/nuxt',
-    '@nuxtjs/mdc',
     'nuxt-security',
     '@sentry/nuxt/module',
   ],
@@ -413,13 +582,9 @@ export default defineNuxtConfig({
     sunuElectionApiUrl: process.env.SUNU_ELECTION_API_URL,
     sunuElectionApiKey: process.env.SUNU_ELECTION_API_KEY,
 
-    // Configuration SMTP pour Nodemailer
-    smtpHost: process.env.SMTP_HOST,
-    smtpPort: process.env.SMTP_PORT,
-    smtpSecure: process.env.SMTP_SECURE,
-    smtpUser: process.env.SMTP_USER,
-    smtpPassword: process.env.SMTP_PASSWORD,
-    smtpFromEmail: process.env.SMTP_FROM_EMAIL,
+    // E-mails transactionnels (Resend) — ex. confirmation de don
+    resendApiKey: process.env.RESEND_API_KEY,
+    resendFromEmail: process.env.RESEND_FROM_EMAIL,
     brevoApiUrl: process.env.BREVO_API_URL,
     brevoApiKey: process.env.BREVO_API_KEY,
     brevoListId: process.env.BREVO_LIST_ID,
@@ -443,6 +608,16 @@ export default defineNuxtConfig({
       firebaseAppId: process.env.NUXT_PUBLIC_FIREBASE_APP_ID,
       firebaseMeasurementId: process.env.NUXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
       firebaseVapidKey: process.env.NUXT_PUBLIC_FIREBASE_VAPID_KEY,
+      // Banc d'essai chat — chaque URL de backend est une variable de config.
+      // Appelée EN DIRECT par le navigateur (pas de proxy Nitro) : le tenant est
+      // résolu depuis l'Origin et le quota est par IP. Voir docs/modules/chat/.
+      ragApiUrl: process.env.NUXT_PUBLIC_RAG_API_URL || 'https://rag.vie-publique.sn',
+      // Langue du vocal (dictée + lecture). JAMAIS codée en dur : le wolof est
+      // la cible d'une version suivante, et une variante pourra surcharger cette
+      // valeur via `voiceLang` dans app/config/chat-variants.ts.
+      // Contrairement à `ragApiUrl` (figée au build par la CSP), celle-ci est lue
+      // au runtime : la changer ne demande PAS de rebuild.
+      voiceLang: process.env.NUXT_PUBLIC_VOICE_LANG || 'fr-FR',
       // Sentry (monitoring d'erreurs) — DSN vide = désactivé (voir docs/infra/sentry.md)
       sentry: {
         dsn: process.env.NUXT_PUBLIC_SENTRY_DSN || '',
@@ -457,7 +632,12 @@ export default defineNuxtConfig({
       nodeEnv: process.env.NODE_ENV || 'development',
     },
   },
-  css: ['~/assets/css/app.css', 'maplibre-gl/dist/maplibre-gl.css'],
+  // PERF-8 : PAS de CSS cartographique ici — le tableau `css:` est GLOBAL (bundlé
+  // dans entry.css, render-blocking sur 100 % des pages). maplibre-gl.css (~70 Ko)
+  // est importé dans app/components/map/SenegalMap.vue et leaflet.css dans les
+  // composants Election/ElectionMap* : Vite les rattache au chunk du composant,
+  // chargé uniquement sur les pages cartes (CSS garanti avant le rendu du composant).
+  css: ['~/assets/css/app.css'],
   colorMode: {
     preference: 'dark', // default value of $nuxt.colorMode.preference
   },
@@ -592,7 +772,11 @@ export default defineNuxtConfig({
   sitemap: {
     sources: ['/api/__sitemap__/urls'],
     // La recherche interne est noindex (règle SEO §10 CLAUDE.md) → hors sitemap
-    exclude: ['/recherche'],
+    // Le banc d'essai chat est interne : noindex + hors sitemap, mais PAS de
+    // Disallow robots.txt (fichier public → publierait l'inventaire des POC).
+    // L'Observatoire des migrations est en maquette (données simulées) : noindex posé
+    // par son layout + hors sitemap, même logique que le chat (pas de Disallow).
+    exclude: ['/recherche', '/chat', '/chat/**', '/migrations', '/migrations/**'],
   },
 
   // Robots.txt
@@ -615,12 +799,9 @@ export default defineNuxtConfig({
       '/publications/enquetes',
       '/publications/institutions',
       '/barometre-politique',
-      '/elections/legislatives/resultats/global',
       '/publications/recrutement',
       '/quiz',
       '/chatbot',
-      '/chat-bot',
-      '/etat-senegal/annuaire',
       '/a-propos/barometre-politique',
       '/a-propos/charte-dons',
       '/don/bictorys',
@@ -639,11 +820,25 @@ export default defineNuxtConfig({
       name: 'Vie Publique Sénégal',
       url: 'https://www.vie-publique.sn',
       logo: 'https://www.vie-publique.sn/social-image.png',
+      // Entité Wikidata + profils officiels (voir docs/modules/a-propos/wikipedia-wikidata.md)
+      sameAs: [
+        'https://www.wikidata.org/wiki/Q140571616',
+        'https://x.com/ViePubliqueSN',
+        'https://www.facebook.com/ViePubliqueSenegal',
+        'https://www.instagram.com/viepubliquesn/',
+        'https://www.linkedin.com/company/vie-publique-sn/',
+        'https://github.com/Code-for-Senegal/vie-publique.sn',
+        'https://play.google.com/store/apps/details?id=sn.viepublique.app',
+        'https://apps.apple.com/app/id6757257552',
+      ],
     },
   },
   gtag: {
     enabled: !!process.env.GTAG_ID,
     id: process.env.GTAG_ID,
+    // Init différée à l'idle/1ʳᵉ interaction (app/plugins/analytics-idle.client.ts) :
+    // gtag.js coûtait ~330 ms de main thread mobile pendant l'hydratation (INP).
+    initMode: 'manual',
   },
   image: {
     // Provider pour les images locales et du proxy
@@ -694,17 +889,7 @@ export default defineNuxtConfig({
           src: 'pwa-512x512.png',
           sizes: '512x512',
           type: 'image/png',
-        },
-        {
-          src: 'pwa-512x512.png',
-          sizes: '512x512',
-          type: 'image/png',
           purpose: 'any',
-        },
-        {
-          src: 'pwa-1024x1024.png',
-          sizes: '1024x1024',
-          type: 'image/png',
         },
         {
           src: 'pwa-1024x1024.png',
@@ -817,21 +1002,22 @@ export default defineNuxtConfig({
         client_mode: ['navigate-existing', 'auto'],
       },
     },
-    // Note: avec strategies: 'injectManifest', les options workbox
-    // (clientsClaim, skipWaiting, navigateFallback) sont IGNORÉES.
-    // Le SW custom (sw.ts) gère tout directement.
-    workbox: {
-      globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
-      maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-      cleanupOutdatedCaches: true,
-    },
     injectManifest: {
-      // Precache UNIQUEMENT les assets essentiels (icônes, favicon).
-      // Les JS/CSS hashés (/_nuxt/*) sont gérés par CacheFirst en runtime :
-      // cache miss → réseau → cache. Pas besoin de les precacher.
-      // Precacher tout JS/CSS ralentit l'installation du SW et si un seul
-      // fichier échoue → le SW ne s'installe pas → l'ancien reste actif.
-      globPatterns: ['**/*.{png,svg,ico,webp}'],
+      // Precache UNIQUEMENT les assets essentiels du shell PWA (~0,5 MB) :
+      // icônes du manifest, favicon, badge de notification. PAS de glob large :
+      // '**/*.{png,svg,ico,webp}' précachait 123 images = 43 MB re-téléchargés
+      // à chaque mise à jour du SW (PERF-1). Les autres images ET les JS/CSS
+      // hashés (/_nuxt/*) sont couverts en runtime par les routes CacheFirst
+      // de app/service-worker/sw.ts. Precacher trop ralentit l'installation du
+      // SW et un seul fichier en échec bloque son installation.
+      globPatterns: [
+        'pwa-192x192.png',
+        'pwa-256x256.png',
+        'pwa-512x512.png',
+        'pwa-1024x1024.png',
+        'favicon.ico',
+        'badge-72x72.png',
+      ],
       maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
     },
     client: {
@@ -848,32 +1034,4 @@ export default defineNuxtConfig({
     },
   },
   compatibilityDate: '2025-07-15',
-  // Used by the AI Chat to highlight code
-  mdc: {
-    headings: {
-      anchorLinks: false,
-    },
-    highlight: {
-      langs: [
-        'ts',
-        'js',
-        'html',
-        'css',
-        'json',
-        'md',
-        'yaml',
-        'bash',
-        'css',
-        'py',
-        'tsx',
-        'jsx',
-        'go',
-        'rust',
-        'java',
-        'kotlin',
-        'swift',
-        'csharp',
-      ],
-    },
-  },
 });

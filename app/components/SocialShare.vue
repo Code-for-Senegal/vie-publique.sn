@@ -34,9 +34,12 @@ const handleShare = async () => {
   if (navigator.share) {
     isSharing.value = true
     try {
+      // Pas de champ `text` : sur mobile, la cible de partage ne retient souvent
+      // qu'un seul champ texte et `text` prend le pas sur `url` (le lien est alors
+      // perdu, seul le titre est collé). Avec `title` + `url` seuls, Android met le
+      // titre en objet et l'URL en corps, et iOS garde son aperçu riche.
       await navigator.share({
         title: props.title,
-        text: props.description || props.title,
         url: currentUrl.value,
       })
       shareSuccess.value = true

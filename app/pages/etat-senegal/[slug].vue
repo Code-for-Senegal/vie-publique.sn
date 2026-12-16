@@ -6,7 +6,13 @@ const { decree, entity, children, breadcrumb, pending, error } = useEtatOrganisa
 
 watchEffect(() => {
   if (error.value) {
-    throw createError({ statusCode: 404, statusMessage: 'Entité publique introuvable' });
+    // Ne traduire en 404 que si l'API a vraiment répondu 404 : une erreur
+    // transitoire (réseau mobile, CMS indisponible) sur une entité existante
+    // ne doit pas être présentée comme « introuvable » (vu via Sentry).
+    if (error.value.statusCode === 404) {
+      throw createError({ statusCode: 404, statusMessage: 'Entité publique introuvable' });
+    }
+    throw createError({ statusCode: 503, statusMessage: 'Erreur de chargement de la page' });
   }
 });
 
@@ -374,9 +380,10 @@ useHead({
             <div>
               <!-- Présentation : le body riche prime (il porte ses propres titres).
                    Le chapô (description) ne s'affiche que s'il n'y a PAS de body, pour
-                   éviter le doublon de titre/intro. -->
+                   éviter le doublon de titre/intro. Fiche minimale (ni description ni
+                   body) : repli sur le texte généré (type, rattachement, décret) pour ne
+                   jamais laisser la colonne principale vide. -->
               <div
-                v-if="entity.description || entity.body"
                 class="mb-6 rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800/50"
               >
                 <div
@@ -386,12 +393,12 @@ useHead({
                   <h2 class="text-sm font-semibold text-gray-900 dark:text-white">Présentation</h2>
                 </div>
                 <div class="px-5 py-4">
-                  <!-- Chapô : seulement quand il n'y a pas de body -->
+                  <!-- Chapô (ou repli généré) : seulement quand il n'y a pas de body -->
                   <p
-                    v-if="entity.description && !entity.body"
+                    v-if="!entity.body"
                     class="text-sm leading-relaxed text-gray-700 dark:text-gray-300"
                   >
-                    {{ entity.description }}
+                    {{ entity.description || pageDescription }}
                   </p>
 
                   <!-- Body riche : clampé si long, avec fondu + « Lire la suite » -->
@@ -399,7 +406,7 @@ useHead({
                     <div
                       class="prose-a:text-primary-600 dark:prose-a:text-primary-400 prose prose-sm max-w-none overflow-hidden transition-all prose-headings:text-gray-900 prose-p:text-gray-600 prose-strong:text-gray-900 prose-li:text-gray-600 prose-img:rounded-xl dark:prose-headings:text-white dark:prose-p:text-gray-300 dark:prose-strong:text-white dark:prose-li:text-gray-300"
                       :class="isBodyLong && !bodyExpanded ? 'max-h-64' : ''"
-                      v-html="entity.body"
+                      v-html="rewriteCmsContent(entity.body)"
                     />
                     <div
                       v-if="isBodyLong && !bodyExpanded"

@@ -1,302 +1,375 @@
 <script setup lang="ts">
+import {
+  contractTypeLabel,
+  deadlineHint,
+  employmentTypeMap,
+  jobStateLabel,
+  salaryUnitTextMap,
+} from '~/config/jobs.config';
+
+// ⚠️ ORDRE DES DÉCLARATIONS (anti-TDZ, cf. CLAUDE.md §6) :
+// (1) route / data-fetch → (2) helpers → (3) computed & schémas → (4) useSeoMeta/useHead EN DERNIER.
+// Un helper déclaré après un schéma qui l'appelle compile, mais plante à
+// l'hydratation client (500 en accès direct, invisible au curl).
+
+const { siteName, siteUrl } = useSiteMetadata();
 const route = useRoute();
-const slug = route.params.slug as string;
 
-// Données hardcodées temporaires (à migrer vers Directus)
-const jobsData: Record<string, any> = {
-  journaliste: {
-    id: 'journaliste',
-    slug: 'journaliste',
-    title: 'Journaliste Polyvalent',
-    description:
-      'Vie-publique.sn recherche un journaliste polyvalent pour enrichir ses contenus et couvrir les actualités.',
-    date: '2024-11-18',
-    deadline: '2024-11-23',
-    salary: '150 k -200 k FCFA',
-    location: 'Télétravail',
-    type: 'Prestation',
-    duration: '6 mois',
-    category: 'Journalisme',
-    status: 'expired',
-    sections: [
-      {
-        title: 'Contexte',
-        content:
-          "Vie-publique.sn est une plateforme citoyenne dédiée à la transparence et à l'accès à l'information publique au Sénégal. Nous recherchons un journaliste polyvalent pour enrichir nos contenus, couvrir les actualités, et contribuer à la promotion de l'engagement civique.",
-      },
-      {
-        title: 'Description du Poste et Missions principales',
-        content:
-          "En tant que journaliste polyvalent vous jouerez un rôle clé dans la valorisation des informations publiques officielles et sa vulgarisation.",
-        subsections: [
-          {
-            title: '1. Rédaction de contenus',
-            items: [
-              "Produire des contenus (articles, vidéos, tribunes et résumés d'actualités) sur des sujets liés à la politique, l'économie, les droits humains, et la gouvernance",
-              'Synthétiser des rapports et documents publics pour les rendre accessibles au grand public',
-              'Adapter les contenus à différents supports : blog, newsletters, réseaux sociaux',
-            ],
-          },
-          {
-            title: "2. Couverture d'événements",
-            items: [
-              "Assurer la couverture journalistique d'événements publics, conférences, et tables rondes",
-            ],
-          },
-          {
-            title: '3. Interviews',
-            items: [
-              "Réaliser des interviews de personnalités clés ou d'experts",
-              'Animer des podcasts',
-            ],
-          },
-          {
-            title: '4. Création multimédia',
-            items: [
-              'Contribuer à la production de contenus visuels et audiovisuels (capsules vidéo, infographies, podcasts)',
-              "Collaborer avec l'équipe pour garantir une présentation attractive des contenus",
-            ],
-          },
-          {
-            title: '5. Veille et recherche',
-            items: [
-              'Assurer une veille active sur les actualités politiques et sociales au Sénégal',
-              'Identifier des sujets pertinents et proposer des angles innovants pour nos publications',
-            ],
-          },
-        ],
-      },
-      {
-        title: 'Missions accessoires',
-        items: [
-          'Assistant opérationnel',
-          "Démarches administratives ponctuelles pour l'association",
-        ],
-      },
-      {
-        title: 'Profil recherché',
-        items: [
-          'Diplôme en journalisme, communication, ou disciplines connexes',
-          'Carte de presse',
-          "Minimum 2 ans d'expérience en rédaction journalistique ou communication",
-          'Excellentes capacités rédactionnelles en français (wolof est un atout)',
-          'Bonne maîtrise des outils numériques et des réseaux sociaux',
-          'Notions en création visuelle et audiovisuelle appréciées (Canva, montage vidéo)',
-          "Sens de l'organisation, rigueur, et capacité à respecter les délais",
-          "Intérêt marqué pour les thématiques liées à la démocratie, la bonne gouvernance et l'actualité publique",
-        ],
-      },
-      {
-        title: 'Conditions',
-        items: [
-          'Type de contrat : Prestation de service',
-          'Durée : 6 mois (renouvelable selon performance)',
-          'Rémunération : Entre 150 000 et 200 000 FCFA + forfait internet par mois selon profil et expérience',
-          "Lieu de travail : Télétravail avec déplacements ponctuels pour des événements et mission au Sénégal",
-        ],
-      },
-      {
-        title: 'Comment postuler',
-        content: `Envoyez votre CV à l'adresse suivante : **contact@vie-publique.sn**\n\navec l'objet : **Candidature Journaliste**\n\n**Date limite de candidature :** Samedi 23 Novembre 2024`,
-      },
-      {
-        title: 'À propos de Vie-publique.sn',
-        content:
-          "Vie-publique.sn promeut un accès facilité à l'information publique au Sénégal. Notre plateforme est participative, open source, et indépendante de toute affiliation politique.",
-      },
-    ],
-  },
-  'community-manager': {
-    id: 'community-manager',
-    slug: 'community-manager',
-    title: 'Community Manager',
-    description:
-      'Vie-publique.sn recherche un community manager pour gérer sa présence sur les réseaux sociaux.',
-    date: '2024-11-18',
-    deadline: '2024-11-23',
-    salary: '150 000 FCFA',
-    location: 'Télétravail',
-    type: 'Prestation',
-    duration: '6 mois',
-    category: 'Communication',
-    status: 'expired',
-    sections: [
-      {
-        title: 'Description du poste',
-        content:
-          "Nous recherchons un community manager motivé, avec une appétence particulière pour les thématiques liées à la démocratie, la bonne gouvernance, l'actualité économique et politique au Sénégal.",
-      },
-      {
-        title: 'Missions principales',
-        items: [
-          'Gestion et animation des réseaux sociaux (Twitter, LinkedIn, Facebook, Instagram etc.)',
-          'Création et planification de contenus engageants et informatifs',
-          'Interaction avec la communauté et gestion des messages/commentaires',
-          "Suivi et analyse des performances des publications via des outils d'analyse",
-          'Proposition de nouvelles stratégies de communication pour renforcer la visibilité de Vie-publique.sn',
-          'Rapport hebdomadaire des flux et messages sur les RS',
-          'Proposition de calendrier mensuel',
-        ],
-      },
-      {
-        title: 'Profil recherché',
-        items: [
-          "À l'aise avec les outils numériques et les réseaux sociaux",
-          "Capacité à utiliser des outils d'IA pour l'aide à la rédaction",
-          'Excellente maîtrise de la communication digitale',
-          'Intérêt marqué pour les sujets de citoyenneté et de transparence',
-          "Fort intérêt pour l'actualité politique et sociale au Sénégal",
-          'Familiarité avec les outils de gestion de réseaux sociaux (Buffer, Hootsuite, etc.)',
-          "Autonomie et sens de l'organisation",
-          'De préférence bilingue',
-        ],
-      },
-      {
-        title: 'Conditions',
-        items: [
-          "Période d'essai : 1 mois",
-          'Type de contrat : Prestation de service, 6 mois, travail à distance.',
-          'Rémunération : entre 100 000 et 150 000 FCFA / mois + forfait internet',
-          "Évolution : Possibilité d'embauche selon l'évolution de l'association",
-        ],
-      },
-      {
-        title: 'Comment postuler',
-        content: `Envoyez votre CV à l'adresse suivante : **contact@vie-publique.sn**\n\nAvec l'objet : **Candidature CM**\n\n**Date limite candidatures :** Samedi 23 Novembre 2024`,
-      },
-      {
-        title: 'À propos de Vie-publique.sn',
-        content:
-          "Vie-publique.sn est une initiative citoyenne, sous forme d'association, dédiée à la promotion de la transparence et de l'accessibilité à l'information publique au Sénégal. Notre objectif est de rendre les affaires publiques compréhensibles et accessibles à tous à travers des contenus engageants et informatifs.",
-      },
-    ],
-  },
-};
+const slug = computed(() => route.params.slug as string);
+// `await` : voir useVpJob — indispensable pour que le `throw` ci-dessous parte
+// AVANT que le statut de la réponse soit figé (sinon soft 404 en 200).
+const { job, loading, error } = await useVpJob(slug);
 
-const job = computed(() => jobsData[slug]);
-
-// 404 si offre non trouvée
-if (!job.value) {
+// 404 propre : offre introuvable OU brouillon (l'API renvoie 404 dans les deux cas).
+// Une panne transitoire (CMS, réseau → 503) ne doit PAS devenir un 404 indexable.
+// `fatal: true` : rend la page d'erreur ET pose le vrai code HTTP côté serveur.
+if (error.value && error.value.statusCode !== 404) {
   throw createError({
-    statusCode: 404,
-    statusMessage: 'Offre non trouvée',
+    statusCode: 503,
+    statusMessage: 'Erreur de chargement de la page',
     fatal: true,
   });
 }
+if (error.value || !job.value) {
+  throw createError({ statusCode: 404, statusMessage: 'Offre non trouvée', fatal: true });
+}
 
-// SEO
-const seoTitle = `${job.value.title} - Recrutement | Vie-publique.sn`;
-const seoDescription = job.value.description;
+// ---- Helpers (déclarés AVANT tout computed/getter qui les utilise) ----
+
+// cleanCmsText : strip HTML + décode les entités + NFKC (retire le pseudo-gras
+// astral qui casse le JSON-LD → GSC « Truncated Unicode character »).
+const { cleanCmsText, truncateText } = useCleanText();
+
+/**
+ * Normalise le HTML riche pour le JSON-LD SANS retirer les balises : Google
+ * accepte (et recommande) du HTML dans `JobPosting.description`. On applique
+ * seulement NFKC, qui replie les caractères pseudo-gras du plan astral — la
+ * cause réelle des surrogates orphelins. Pas de strip ici, contrairement aux
+ * valeurs `useSeoMeta` qui passent, elles, par `cleanCmsText`.
+ */
+const normalizeForJsonLd = (html?: string | null): string => (html ?? '').normalize('NFKC');
+
+// Objet prérempli : les candidatures arrivent triables par poste.
+const mailtoUrl = computed(() => {
+  const j = job.value;
+  if (!j?.apply_email) return undefined;
+  return `mailto:${j.apply_email}?subject=${encodeURIComponent(`Candidature – ${j.title}`)}`;
+});
+
+const applyUrl = computed(() => job.value?.apply_url || mailtoUrl.value);
+
+// ---- Schéma JSON-LD JobPosting ----
+
+/**
+ * Émis UNIQUEMENT pour une offre ouverte : Google demande de retirer le balisage
+ * d'une offre qui n'est plus pourvoyable. Une offre `closed`/`filled` reste
+ * accessible (URL indexée) mais sans JobPosting.
+ *
+ * Chaque propriété nullable est OMISE si vide — jamais émise à `null`, ce qui
+ * invaliderait le balisage. En production, 3 offres sur 5 n'ont ni `salary_min`
+ * ni `contract_type`.
+ */
+const jobPostingSchema = computed(() => {
+  const j = job.value;
+  if (!j || j.job_status !== 'open') return null;
+
+  const employmentType = j.contract_type ? employmentTypeMap[j.contract_type] : undefined;
+
+  // Rémunération : seulement si un montant numérique existe.
+  const baseSalary =
+    j.salary_min != null
+      ? {
+          '@type': 'MonetaryAmount',
+          currency: j.salary_currency,
+          value: {
+            '@type': 'QuantitativeValue',
+            // Montant fixe → `value` ; fourchette → `minValue`/`maxValue`.
+            ...(j.salary_max != null && j.salary_max !== j.salary_min
+              ? { minValue: j.salary_min, maxValue: j.salary_max }
+              : { value: j.salary_min }),
+            unitText: salaryUnitTextMap[j.salary_period],
+          },
+        }
+      : undefined;
+
+  // Lieu : `jobLocation` dès qu'on a une ville. Une offre 100 % télétravail n'en
+  // a pas et satisfait l'exigence « jobLocation OU jobLocationType » via
+  // `jobLocationType` ci-dessous.
+  const jobLocation = j.city
+    ? {
+        '@type': 'Place',
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: j.city,
+          addressCountry: j.country,
+        },
+      }
+    : undefined;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'JobPosting',
+    title: j.title,
+    description: normalizeForJsonLd(j.content),
+    datePosted: j.publish_date,
+    ...(j.deadline ? { validThrough: j.deadline } : {}),
+    ...(employmentType ? { employmentType } : {}),
+    hiringOrganization: {
+      '@type': 'Organization',
+      name: siteName,
+      sameAs: siteUrl,
+      logo: `${siteUrl}/logos/logo-transparent-carre.png`,
+    },
+    ...(jobLocation ? { jobLocation } : {}),
+    ...(j.remote
+      ? {
+          jobLocationType: 'TELECOMMUTE',
+          applicantLocationRequirements: { '@type': 'Country', name: j.country },
+        }
+      : {}),
+    ...(baseSalary ? { baseSalary } : {}),
+    ...(j.category ? { industry: j.category } : {}),
+    url: `${siteUrl}/a-propos/recrutement/${j.slug}`,
+  };
+});
+
+// ---- SEO (EN DERNIER) ----
+
+// `seo_title`/`seo_description` sont nullables (null partout aujourd'hui) : on
+// compose un repli. Pas de marque dans le titre — le titleTemplate global
+// ajoute déjà « | Vie-Publique.sn » (CLAUDE.md §9).
+const seoTitle = computed(() =>
+  job.value ? job.value.seo_title || `${job.value.title} - Recrutement` : 'Recrutement',
+);
+const seoDescription = computed(() =>
+  truncateText(cleanCmsText(job.value?.seo_description || job.value?.description), 160),
+);
 
 useSeoMeta({
-  title: seoTitle,
-  description: seoDescription,
-  ogTitle: seoTitle,
-  ogDescription: seoDescription,
-  twitterTitle: seoTitle,
-  twitterDescription: seoDescription,
+  title: () => seoTitle.value,
+  description: () => seoDescription.value,
+  ogTitle: () => seoTitle.value,
+  ogDescription: () => seoDescription.value,
+  twitterTitle: () => seoTitle.value,
+  twitterDescription: () => seoDescription.value,
+});
+
+// `key` OBLIGATOIRE : sans elle, un `script: () => [...]` réactif AJOUTE un 2e
+// nœud à l'hydratation au lieu de le remplacer → JobPosting dupliqué dans le DOM
+// (invisible au curl, vu par le test Rich Results).
+// Pas de BreadcrumbList ici : <AppBreadcrumb> est la source unique (CLAUDE.md §7).
+useHead({
+  script: () =>
+    [
+      jobPostingSchema.value && {
+        key: 'ld-jobposting',
+        type: 'application/ld+json',
+        innerHTML: JSON.stringify(jobPostingSchema.value),
+      },
+    ].filter(Boolean),
 });
 </script>
 
 <template>
-  <div class="container mx-auto min-h-screen px-4 py-8 pb-16">
-    <AppBreadcrumb
-      :items="[
-        { label: 'À propos', to: '/a-propos/qui-sommes-nous' },
-        { label: 'Recrutement', to: '/a-propos/recrutement' },
-        { label: job.title || 'Offre' },
-      ]"
-    />
+  <!-- Pas de fond dark explicite : on hérite du body global (#15202B).
+       pb généreux sur mobile : la bottom-nav flottante ne doit pas masquer le contenu. -->
+  <div class="min-h-screen bg-white pb-32 dark:bg-transparent lg:pb-12">
+    <div class="container mx-auto max-w-3xl px-4 py-4 md:py-6">
+      <AppBreadcrumb
+        :items="[
+          { label: 'À propos', to: '/a-propos/qui-sommes-nous' },
+          { label: 'Recrutement', to: '/a-propos/recrutement' },
+          { label: job?.title || 'Offre' },
+        ]"
+      />
 
-    <!-- En-tête -->
-    <div class="mb-8">
-      <div class="mb-4 flex items-start justify-between">
-        <div class="flex-1">
-          <h1 class="mb-2 text-3xl font-bold text-gray-900 md:text-4xl dark:text-white">
+      <div v-if="loading" class="mt-2 space-y-4">
+        <USkeleton class="h-4 w-24" />
+        <USkeleton class="h-10 w-3/4" />
+        <USkeleton class="h-6 w-full" />
+        <USkeleton class="h-64 w-full" />
+      </div>
+
+      <template v-else-if="job">
+        <!-- En-tête éditorial : surtitre (rubrique) → titre → chapô → méta.
+             Même hiérarchie que les pages détail récentes (cf. DossierHero). -->
+        <header class="mt-2">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p
+              v-if="job.category"
+              class="text-xs font-semibold uppercase tracking-wide text-sky-600 dark:text-sky-400"
+            >
+              {{ job.category }}
+            </p>
+            <!-- Badge d'état seulement quand l'offre N'EST PLUS ouverte : sur une
+                 offre ouverte, « Ouvert » est l'état par défaut et n'apporte rien. -->
+            <span
+              v-if="job.job_status !== 'open'"
+              class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+            >
+              {{ jobStateLabel[job.job_status] ?? 'Clôturé' }}
+            </span>
+          </div>
+
+          <h1
+            class="mt-1.5 text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl"
+          >
             {{ job.title }}
           </h1>
-          <p class="text-lg text-gray-600 dark:text-gray-400">{{ job.description }}</p>
-        </div>
-        <UBadge v-if="job.status === 'expired'" color="gray" size="lg" class="ml-4">
-          Expiré
-        </UBadge>
-        <UBadge v-else color="green" size="lg" class="ml-4"> Ouvert </UBadge>
-      </div>
 
-      <!-- Infos clés -->
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <div class="flex items-center space-x-2 text-gray-700 dark:text-gray-300">
-          <UIcon name="i-heroicons-calendar" class="h-5 w-5" />
-          <span class="text-sm">Publié le {{ $dateformatWithDayName(job.date) }}</span>
-        </div>
-        <div class="flex items-center space-x-2 text-gray-700 dark:text-gray-300">
-          <UIcon name="i-heroicons-clock" class="h-5 w-5" />
-          <span class="text-sm">Limite : {{ $dateformatWithDayName(job.deadline) }}</span>
-        </div>
-        <div class="flex items-center space-x-2 text-gray-700 dark:text-gray-300">
-          <UIcon name="i-heroicons-banknotes" class="h-5 w-5" />
-          <span class="text-sm">{{ job.salary }}</span>
-        </div>
-        <div class="flex items-center space-x-2 text-gray-700 dark:text-gray-300">
-          <UIcon name="i-heroicons-map-pin" class="h-5 w-5" />
-          <span class="text-sm">{{ job.location }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Contenu principal -->
-    <div class="prose prose-sm mx-auto max-w-4xl sm:prose lg:prose-lg dark:prose-invert">
-      <div v-for="(section, idx) in job.sections" :key="idx" class="mb-8">
-        <h2 v-if="section.title" class="mb-4 text-2xl font-bold">{{ section.title }}</h2>
-        <div v-if="section.content" class="whitespace-pre-wrap text-gray-600 dark:text-gray-300" v-html="section.content"></div>
-
-        <ul v-if="section.items" class="list-disc space-y-2 pl-6">
-          <li v-for="(item, i) in section.items" :key="i">{{ item }}</li>
-        </ul>
-
-        <div v-if="section.subsections" class="space-y-6">
-          <div v-for="(subsection, subIdx) in section.subsections" :key="subIdx" class="ml-4">
-            <h3 class="mb-3 text-xl font-semibold">{{ subsection.title }}</h3>
-            <ul class="list-disc space-y-2 pl-6">
-              <li v-for="(item, i) in subsection.items" :key="i">{{ item }}</li>
-            </ul>
+          <!-- Offre clôturée : annoncé AVANT la lecture, pas seulement en bas de page. -->
+          <div
+            v-if="job.job_status !== 'open'"
+            class="mt-4 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <span class="font-semibold text-gray-900 dark:text-white">
+              {{
+                job.job_status === 'filled' ? 'Ce poste est pourvu.' : 'Cette offre est clôturée.'
+              }}
+            </span>
+            Les candidatures ne sont plus acceptées.
+            <NuxtLink
+              to="/a-propos/recrutement"
+              class="font-medium text-sky-600 hover:underline dark:text-sky-400"
+              >Voir les offres ouvertes</NuxtLink
+            >
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- CTA Postuler -->
-    <div class="mt-12 border-t pt-8">
-      <div class="mx-auto max-w-2xl text-center">
-        <h3 class="mb-4 text-2xl font-bold">Intéressé(e) par ce poste ?</h3>
-        <p class="mb-6 text-gray-600 dark:text-gray-400">
-          Envoyez votre candidature à
-          <a href="mailto:contact@vie-publique.sn" class="font-semibold text-blue-600 hover:underline"
-            >contact@vie-publique.sn</a
+          <p class="mt-3 text-base leading-relaxed text-gray-600 dark:text-gray-300 sm:text-lg">
+            {{ job.description }}
+          </p>
+
+          <div
+            class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-gray-400"
           >
-        </p>
-        <div class="flex justify-center gap-4">
-          <UButton
-            to="/a-propos/recrutement"
-            color="gray"
-            variant="outline"
-            size="lg"
-            icon="i-heroicons-arrow-left"
+            <span>Publié le {{ $dateformat(job.publish_date) }}</span>
+          </div>
+
+          <!-- Conditions : liste de définitions séparée par de fines bordures,
+               plutôt qu'une grille d'icônes. Chaque entrée est conditionnelle
+               (champs nullables en base). -->
+          <dl
+            class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-100 py-4 dark:border-gray-700 sm:flex sm:flex-wrap sm:gap-x-12"
           >
-            Retour aux offres
-          </UButton>
-          <UButton
-            v-if="job.status !== 'expired'"
-            to="mailto:contact@vie-publique.sn"
-            color="primary"
-            size="lg"
-            icon="i-heroicons-paper-airplane"
-            external
-          >
-            Postuler
-          </UButton>
+            <div v-if="job.deadline">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Date limite
+              </dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ $dateformat(job.deadline) }}
+                <span
+                  v-if="job.job_status === 'open' && deadlineHint(job.deadline)"
+                  class="block text-amber-700 dark:text-amber-400"
+                >
+                  {{ deadlineHint(job.deadline) }}
+                </span>
+              </dd>
+            </div>
+            <div v-if="job.location">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Lieu</dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ job.location }}
+              </dd>
+            </div>
+            <div v-if="job.contract_type">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Contrat
+              </dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ contractTypeLabel[job.contract_type] }}
+              </dd>
+            </div>
+            <div v-if="job.duration">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Durée
+              </dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ job.duration }}
+              </dd>
+            </div>
+            <div v-if="job.salary">
+              <dt class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Rémunération
+              </dt>
+              <dd class="mt-0.5 text-sm font-medium text-gray-900 dark:text-white">
+                {{ job.salary }}
+              </dd>
+            </div>
+          </dl>
+        </header>
+
+        <!-- Corps de l'offre : HTML riche rédigé dans Directus (h2/h3/ul/p/strong).
+             rewriteCmsContent proxifie les images CMS et ajoute loading=lazy.
+             `max-w-none` : la largeur de lecture est déjà posée par le conteneur. -->
+        <div class="prose prose-sm mt-8 max-w-none dark:prose-invert sm:prose">
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <div v-html="rewriteCmsContent(job.content)"></div>
         </div>
-      </div>
+
+        <!-- Candidature : UNIQUEMENT ici, après l'offre (choix éditorial). Pas de bouton
+             « Postuler » en haut de page : on veut des candidats qui ont lu l'offre. -->
+        <aside
+          class="mt-10 rounded-2xl bg-gray-50 p-6 ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700"
+        >
+          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+            {{ job.job_status === 'open' ? 'Postuler' : 'Cette offre est clôturée' }}
+          </h2>
+          <!-- Deux phrases distinctes plutôt qu'une incise : une ponctuation collée
+               après un lien conditionnel produit un espace parasite au rendu
+               (« …sn , avant le »). -->
+          <p
+            v-if="job.job_status === 'open'"
+            class="mt-1.5 text-sm text-gray-600 dark:text-gray-400"
+          >
+            <template v-if="job.apply_email">
+              Envoyez votre candidature à
+              <a
+                :href="mailtoUrl"
+                class="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                >{{ job.apply_email }}</a
+              >
+            </template>
+            <template v-else>Les candidatures se font via le lien ci-dessous.</template>
+          </p>
+          <p
+            v-if="job.job_status === 'open' && job.deadline"
+            class="mt-0.5 text-sm text-gray-500 dark:text-gray-500"
+          >
+            Date limite : {{ $dateformat(job.deadline) }}
+          </p>
+          <!-- `v-if` explicite, PAS `v-else` : le `v-else` se rattachait au bloc
+               « Date limite » et s'affichait à tort sur une offre ouverte sans date limite. -->
+          <p
+            v-if="job.job_status !== 'open'"
+            class="mt-1.5 text-sm text-gray-600 dark:text-gray-400"
+          >
+            Les candidatures ne sont plus acceptées pour ce poste. Consultez les offres encore
+            ouvertes.
+          </p>
+
+          <div class="mt-4 flex flex-wrap gap-3">
+            <UButton
+              v-if="job.job_status === 'open' && applyUrl"
+              :to="applyUrl"
+              color="primary"
+              size="md"
+              icon="i-heroicons-paper-airplane"
+              external
+            >
+              Postuler
+            </UButton>
+            <UButton
+              to="/a-propos/recrutement"
+              color="gray"
+              variant="ghost"
+              size="md"
+              icon="i-heroicons-arrow-left"
+            >
+              Toutes les offres
+            </UButton>
+          </div>
+        </aside>
+      </template>
     </div>
   </div>
 </template>

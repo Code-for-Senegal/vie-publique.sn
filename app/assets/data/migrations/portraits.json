@@ -1,0 +1,747 @@
+{
+  "_lisezMoi": "Fiches complètes des portraits publiés (« Les visages du drame »). Fichier produit par `npm run migrations:portraits -- <lot.csv>`, avec portraits-index.json : ne pas le remplir à la main. Il ne contient que des champs publics validés. Mention du journaliste partenaire : `npm run migrations:portraits -- --attribution oui`, UNIQUEMENT après son accord.",
+  "attribution": {
+    "active": true
+  },
+  "dateActualisation": "2026-12-13",
+  "portraits": [
+    {
+      "id": "DIS-001",
+      "slug": "amdy-moustapha-fall",
+      "nomPublic": "Amdy Moustapha Fall",
+      "statut": "signale",
+      "age": "35 ans",
+      "dernieresNouvelles": "26 août 2024",
+      "signalement": "octobre 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mbour puis Mauritanie",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/amdy-moustapha-fall.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 19 octobre 2024",
+          "url": "https://x.com/autruicomoi/status/1847597470093566359"
+        },
+        {
+          "type": "article",
+          "media": "lamaisondesreporters.sn",
+          "titre": "Article sur lamaisondesreporters.sn",
+          "url": "https://lamaisondesreporters.sn/migrants-portes-disparus/"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-003",
+      "slug": "moustapha-toumbou",
+      "nomPublic": "Moustapha Toumbou",
+      "statut": "signale",
+      "age": "34 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Missirah",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/moustapha-toumbou.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 16 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1725276632338801028"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-004",
+      "slug": "mouhamed-ka",
+      "nomPublic": "Mouhamed Ka",
+      "statut": "signale",
+      "age": "25 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Rufisque",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/mouhamed-ka.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 17 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1725533319851303218"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-005",
+      "slug": "demba-ousseynou-sow",
+      "nomPublic": "Démba Ousseynou Sow",
+      "statut": "signale",
+      "age": "19 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": "30 octobre 2023",
+      "departLieu": "Bargny",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/demba-ousseynou-sow.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 17 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1725604349118730640"
+        },
+        {
+          "type": "article",
+          "media": "lamaisondesreporters.sn",
+          "titre": "Article sur lamaisondesreporters.sn",
+          "url": "https://lamaisondesreporters.sn/migrants-portes-disparus/"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-014",
+      "slug": "fallou-gueye",
+      "nomPublic": "Fallou Gueye",
+      "statut": "signale",
+      "age": "31 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": "17 octobre 2023",
+      "departLieu": "Kayar",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/fallou-gueye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 24 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1728139598314840489"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-017",
+      "slug": "badou-diouf",
+      "nomPublic": "Badou Diouf",
+      "statut": "signale",
+      "age": "36 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Joal",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/badou-diouf.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 27 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1729170962304925913"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-018",
+      "slug": "fara-diouf",
+      "nomPublic": "Fara Diouf",
+      "statut": "signale",
+      "age": "20 ans",
+      "dernieresNouvelles": "",
+      "signalement": "novembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Joal",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/fara-diouf.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 27 novembre 2023",
+          "url": "https://x.com/autruicomoi/status/1729171193142636975"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-021",
+      "slug": "cheikh-diagne",
+      "nomPublic": "Cheikh Diagne",
+      "statut": "signale",
+      "age": "25 ans",
+      "dernieresNouvelles": "",
+      "signalement": "décembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/cheikh-diagne.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 18 décembre 2023",
+          "url": "https://x.com/autruicomoi/status/1736852241171067352"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-024",
+      "slug": "amar-kante",
+      "nomPublic": "Amar Kanté",
+      "statut": "signale",
+      "age": "23 ans",
+      "dernieresNouvelles": "",
+      "signalement": "décembre 2023",
+      "annee": 2023,
+      "localite": null,
+      "departDate": "3 juillet 2022",
+      "departLieu": "Rufisque",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/amar-kante.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 22 décembre 2023",
+          "url": "https://x.com/autruicomoi/status/1738115045148541195"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-026",
+      "slug": "lamine-gueye",
+      "nomPublic": "Lamine Gueye",
+      "statut": "signale",
+      "age": "34 ans",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mbour",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/lamine-gueye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 5 janvier 2024",
+          "url": "https://x.com/autruicomoi/status/1743366840527527951"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-027",
+      "slug": "boubacar-camara",
+      "nomPublic": "Boubacar Camara",
+      "statut": "signale",
+      "age": "29 ans",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": "2 octobre 2023",
+      "departLieu": "Mbour",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/boubacar-camara.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 5 janvier 2024",
+          "url": "https://x.com/autruicomoi/status/1743367915443736965"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-028",
+      "slug": "cheikh-tidiane-faye",
+      "nomPublic": "Cheikh Tidiane Faye",
+      "statut": "signale",
+      "age": "la trentaine",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/cheikh-tidiane-faye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 6 janvier 2024",
+          "url": "https://x.com/autruicomoi/status/1743599430991745363"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-029",
+      "slug": "mohamed-niang",
+      "nomPublic": "Mohamed Niang",
+      "statut": "signale",
+      "age": "20 ans",
+      "dernieresNouvelles": "",
+      "signalement": "février 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": "8 novembre 2022",
+      "departLieu": "Gambie",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/mohamed-niang.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 17 février 2024",
+          "url": "https://x.com/autruicomoi/status/1758988208073801777"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-030",
+      "slug": "cheikh-sadhibou-sarr",
+      "nomPublic": "Cheikh Sadhibou Sarr",
+      "statut": "signale",
+      "age": "25 ans",
+      "dernieresNouvelles": "",
+      "signalement": "mars 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/cheikh-sadhibou-sarr.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 4 mars 2024",
+          "url": "https://x.com/autruicomoi/status/1764775327019008404"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-031",
+      "slug": "abdoulaye-diop",
+      "nomPublic": "Abdoulaye Diop",
+      "statut": "signale",
+      "age": "la trentaine",
+      "dernieresNouvelles": "",
+      "signalement": "avril 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Nouakchott",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/abdoulaye-diop.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 4 avril 2024",
+          "url": "https://x.com/autruicomoi/status/1775970175847682456"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-033",
+      "slug": "cheikh-ndiguel-sene",
+      "nomPublic": "Cheikh Ndiguel Sène",
+      "statut": "signale",
+      "age": "30 ans",
+      "dernieresNouvelles": "",
+      "signalement": "juillet 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mbour",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/cheikh-ndiguel-sene.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 5 juillet 2024",
+          "url": "https://x.com/autruicomoi/status/1809282240196612300"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-034",
+      "slug": "modou-gueye",
+      "nomPublic": "Modou Gueye",
+      "statut": "signale",
+      "age": "40 ans",
+      "dernieresNouvelles": "",
+      "signalement": "août 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mbour",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/modou-gueye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 18 août 2024",
+          "url": "https://x.com/autruicomoi/status/1825290714948730943"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-035",
+      "slug": "modou-ndiaye",
+      "nomPublic": "Modou Ndiaye",
+      "statut": "signale",
+      "age": "25 ans",
+      "dernieresNouvelles": "",
+      "signalement": "août 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Maroc",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/modou-ndiaye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 27 août 2024",
+          "url": "https://x.com/autruicomoi/status/1828489852523794749"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-042",
+      "slug": "serigne-saliou-samb",
+      "nomPublic": "Serigne Saliou Samb",
+      "statut": "signale",
+      "age": "28 ans",
+      "dernieresNouvelles": "",
+      "signalement": "septembre 2024",
+      "annee": 2024,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mbour",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/serigne-saliou-samb.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 24 septembre 2024",
+          "url": "https://x.com/autruicomoi/status/1838554203427373228"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-047",
+      "slug": "gaidy-samb",
+      "nomPublic": "Gaïdy Samb",
+      "statut": "signale",
+      "age": "30 ans",
+      "dernieresNouvelles": "",
+      "signalement": "février 2025",
+      "annee": 2025,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Mauritanie",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/gaidy-samb.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 11 février 2025",
+          "url": "https://x.com/autruicomoi/status/1889311102078468594"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-048",
+      "slug": "alioune-ndiaye",
+      "nomPublic": "Alioune Ndiaye",
+      "statut": "signale",
+      "age": "la vingtaine",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2026",
+      "annee": 2026,
+      "localite": null,
+      "departDate": null,
+      "departLieu": "Gambie",
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/alioune-ndiaye.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 13 janvier 2026",
+          "url": "https://x.com/autruicomoi/status/2011036315593392372"
+        },
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 13 janvier 2026",
+          "url": "https://x.com/autruicomoi/status/2011036012064227614"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-049",
+      "slug": "ibrahima-ba",
+      "nomPublic": "Ibrahima Ba",
+      "statut": "signale",
+      "age": "la vingtaine",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2026",
+      "annee": 2026,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/ibrahima-ba.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 13 janvier 2026",
+          "url": "https://x.com/autruicomoi/status/2011036587166232846"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-050",
+      "slug": "madicke-niang",
+      "nomPublic": "Madické Niang",
+      "statut": "signale",
+      "age": "la vingtaine",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2026",
+      "annee": 2026,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/madicke-niang.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 13 janvier 2026",
+          "url": "https://x.com/autruicomoi/status/2011036758897836340"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    },
+    {
+      "id": "DIS-051",
+      "slug": "tapha-diouf",
+      "nomPublic": "Tapha Diouf",
+      "statut": "signale",
+      "age": "la vingtaine",
+      "dernieresNouvelles": "",
+      "signalement": "janvier 2026",
+      "annee": 2026,
+      "localite": null,
+      "departDate": null,
+      "departLieu": null,
+      "recit": "",
+      "chronologie": [],
+      "photo": {
+        "src": "/migrations-media/portraits/tapha-diouf.jpg",
+        "credit": "publication d’Ayoba Faye sur X"
+      },
+      "liens": [
+        {
+          "type": "publication",
+          "media": "Ayoba Faye sur X",
+          "titre": "Publication d’origine du 13 janvier 2026",
+          "url": "https://x.com/autruicomoi/status/2011036930998485100"
+        }
+      ],
+      "sourcePublique": null,
+      "miseAJour": "2026-12-13",
+      "evenementId": null
+    }
+  ]
+}

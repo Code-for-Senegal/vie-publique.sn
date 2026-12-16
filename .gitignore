@@ -1,3 +1,5 @@
+tmp
+
 # Nuxt dev/build outputs
 .output
 .data
@@ -39,3 +41,6 @@ coverage/
 *.lcov
 
 .vscode/
+
+# Rapports du relevé global (scripts/releve-global.sh)
+.releve/

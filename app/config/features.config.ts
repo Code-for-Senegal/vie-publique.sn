@@ -21,6 +21,15 @@ export interface FeatureFlag {
  * Utilisée comme fallback si Directus est indisponible
  */
 export const DEFAULT_FEATURES: Record<string, FeatureFlag> = {
+  // Campagnes temporaires. Ce défaut sert de FALLBACK : créer le flag dans
+  // Directus (`vp_feature_flags`) permet de couper la bannière en production
+  // sans redéploiement (cache 5 min). Contenu : app/config/campaign.config.ts
+  campaign_parole_aux_jeunes: {
+    key: 'campaign_parole_aux_jeunes',
+    enabled: true,
+    environments: ['dev', 'test', 'production'],
+    description: "Bannière d'accueil — consultation « La parole aux jeunes » (Kaddu)",
+  },
   // Menu principal
   menu_actualites: {
     key: 'menu_actualites',
@@ -87,6 +96,17 @@ export const DEFAULT_FEATURES: Record<string, FeatureFlag> = {
     enabled: true,
     environments: ['dev', 'test'],
     description: 'Menu Chatbot (beta)',
+  },
+  // Vocal du banc d'essai (dictée + lecture). Ce défaut sert de FALLBACK quand
+  // Directus est injoignable ; le flag `chat_voice` de `vp_feature_flags` prime
+  // et permet de couper en production sans redéploiement (cache 5 min).
+  // Hors production tant que la recette sur appareils réels n'est pas faite —
+  // voir docs/modules/chat/voix.md § Recette.
+  chat_voice: {
+    key: 'chat_voice',
+    enabled: true,
+    environments: ['dev', 'test'],
+    description: 'Chat — dictée vocale et lecture des réponses (docs/modules/chat/voix.md)',
   },
   menu_recherche: {
     key: 'menu_recherche',

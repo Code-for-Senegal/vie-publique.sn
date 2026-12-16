@@ -50,6 +50,17 @@ Cette feuille de route présente les grandes évolutions prévues pour la platef
   - Amélioration de la version mobile (responsive, ergonomie)
   - Hiérarchisation de l’information (typographie, couleur, navigation)
   - Accessibilité (polices lisibles, contraste, navigation clavier)
+- [ ] **À trancher — portée des couleurs de variation (budget)** _(nov. 2026)_
+  - Règle actuelle : vert = hausse, rouge = baisse, **sans jugement**. Exceptions neutres
+    (gris) déjà posées sur le déficit et les dépenses, car le vert y était lu comme une
+    amélioration. Liste : `CODES_VARIATION_NEUTRE` dans `app/composables/useBudget.ts`.
+  - **Question 1** : les **recettes** relèvent de la même logique (« recettes en hausse »
+    = pression fiscale accrue). Les passer en neutre aussi, ou garder le directionnel ?
+  - **Question 2** : les **lignes ministère / programme** gardent le vert/rouge sur des
+    dizaines de lignes. Un budget de ministère qui monte n'est pas plus « bon » qu'un qui
+    baisse — même sujet, mais à bien plus grande échelle visuelle.
+  - Enjeu : sur un site de transparence, vert/rouge revient à qualifier une politique
+    publique. Décision **éditoriale**, pas technique — d'où le report.
 
 ---
 

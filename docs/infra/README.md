@@ -9,8 +9,15 @@
 
 ## Vue d'ensemble
 
-Hébergement : **VPS Hostinger** (KVM, AlmaLinux). DNS chez **OVH**. Orchestration par
-**Coolify** (Docker) sur chaque VPS. **Pas d'API gateway, pas de CDN/WAF (Cloudflare) devant.**
+Hébergement : **VPS Hostinger** (KVM, AlmaLinux). DNS + CDN/WAF chez **Cloudflare** depuis le
+09/07/2026 (migration OVH → Cloudflare ; zone en Full (strict), certains sous-domaines internes
+protégés par **Cloudflare Access**) — configuration : [`cloudfare.md`](./cloudfare.md).
+Orchestration par **Coolify** (Docker) sur les VPS PROD et TEST ; le VPS n8n utilise son propre
+`docker-compose` + Traefik (template Hostinger), **pas Coolify**. Pas d'API gateway.
+
+> ⚠️ Les certificats **d'origine** (Traefik/Let's Encrypt) restent à la charge de chaque VPS et
+> leur renouvellement peut échouer silencieusement derrière Cloudflare : voir
+> [`cloudfare.md`](./cloudfare.md) § « Certificats d'ORIGINE » (incident 09/2026).
 
 | VPS | Rôle | Contenu |
 | --- | --- | --- |
@@ -54,9 +61,10 @@ Navigateur ──HTTPS──> Traefik (Coolify) ──> Frontend Nuxt (SSR)
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/`) → build `Dockerfile.optimized` → push **ghcr.io** →
-webhook **Coolify** (event « Packages ») → pull image + redémarrage conteneur.
-Détail : [`./ci-cd-github.md`](./ci-cd-github.md).
+GitHub Actions (`.github/workflows/_ci-cd.yml`) : tests + Sonar (PR develop) ; push
+`develop`/`prod` → build `Dockerfile.optimized` → push **ghcr.io** (`latest` = prod) ; push
+`prod` → webhook **Coolify**, qui rebuilde depuis le repo (**Nixpacks** — les images ghcr ne
+servent pas encore au déploiement). Détail : [`./ci-cd-github.md`](./ci-cd-github.md).
 
 ## Sauvegardes
 
@@ -68,6 +76,8 @@ Détail : [`./ci-cd-github.md`](./ci-cd-github.md).
 - **Uptime Kuma** (<https://kuma.vpsn.cloud>, sur VPS TEST) : checks HTTP des endpoints (`/api/health`, Directus `/server/health`, etc.).
 - **Sentry** (erreurs applicatives front + Nitro) : [`sentry.md`](./sentry.md).
 - Vue d'ensemble du monitoring (schéma) : [`monitoring.md`](./monitoring.md).
+- **Relevé global périodique** (sécu externe, perf, SEO, trafic, cache, e-mail) :
+  [`releve-global.md`](./releve-global.md) — catalogue d'outils, procédure, journal.
 - Plan Prometheus/Grafana/Alertmanager décrit dans [`supervision-infra.md`](./supervision-infra.md) — **non déployé** à ce jour.
 
 ## Sécurité infra

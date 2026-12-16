@@ -1,6 +1,6 @@
 # PRD - Annuaire des Personnalités Publiques
 
-**Dernière mise à jour** : 2026-05-30
+**Dernière mise à jour** : 2026-07-18
 **Status** : Migration terminée (positions -> public_persons + public_person_appointments)
 
 ---
@@ -123,8 +123,9 @@ Deux collections normalisées dans le groupe "Annuaire" du CMS :
 | sort | integer | non | Ordre d'affichage |
 | person | integer -> public_persons | oui | La personnalité (M2O) |
 | position_title | text | oui | Intitulé du poste (ex: "Ministre des Finances") |
-| position_category | string | oui | Catégorie (Ministre, Directeur général, PCA, Ambassadeur...) |
-| position_category_slug | string | non | Slug de la catégorie (pour filtres URL) |
+| category | integer -> public_position_categories | non | Catégorie de fonction (M2O, référentiel ci-dessous). Porte la distinction élu / nommé. **Source à lire** côté site. |
+| position_category | string | oui | **Abandonné** (2026-09-28) : doublon texte de `category.label`, plus lu par le site, à supprimer dans Directus dès que les workflows n8n posent `category` |
+| position_category_slug | string | non | **Abandonné** : doublon texte de `category.slug`, même sort |
 | organization_label | text | oui | Organisme (ex: "Ministère de l'Économie") |
 | appointment_date | datetime | oui | Date de prise de fonction |
 | end_date | datetime | non | Date de fin de fonction |
@@ -207,6 +208,43 @@ Nouveau : `public_person_appointments.position_category` sur la table des nomina
 
 **Impact** : pour afficher le type d'une personne, il faut passer par sa nomination actuelle (`current_appointment -> position_category`).
 
+#### P4 bis : Référentiel `public_position_categories` (élu / nommé) — 2026-09-28
+
+Les deux listes déroulantes texte `position_category` / `position_category_slug` ne disaient
+pas comment on accède à la fonction (un maire est élu, un préfet est nommé). La distinction
+porte sur la **catégorie**, pas sur le mandat : elle vit dans une table de référence,
+`public_position_categories` (une ligne par catégorie), reliée par le m2o
+`public_person_appointments.category`.
+
+| Champ | Type | Description |
+|-------|------|-------------|
+| slug | string, unique | Clé stable = ancienne valeur de `position_category_slug` (`maire`, `ministre`…). Porte les URL et le paramètre `?category=` : ne change jamais |
+| label | string | Libellé affiché = ancienne valeur de `position_category` |
+| mandate_type | `elected` / `appointed` / null | Élu / nommé. `null` = non classé (`autre`) |
+| sort | integer | Ordre d'affichage des catégories (filtres, groupes) |
+| status | draft / published / archived | |
+
+Le référentiel et le rattachement des mandats sont versionnés et rejoués par le dépôt
+`vpsn-data-platform` (`modules/annuaire-personnalites-publiques/`, fichier
+`data/position-categories.json` + scripts `poser-categories-de-fonction.mjs` et
+`rattacher-mandats-categorie.mjs`).
+
+**Côté site** : les lecteurs de l'annuaire (`/api/public-persons`, `/stats`, `/[id]`,
+`/api/government/categories`) lisent `current_appointment.category.{slug,label,mandate_type}`
+(voir `server/utils/position-category.ts`) ; les champs texte ne sont plus lus, un mandat
+sans `category` est simplement « non classé ». Le filtre **Élus / Nommés / Non classés** de
+`/personnalites-senegal` (`?mandat=elected|appointed|unclassified`) en découle ; les non
+classés restent comptés dans le total, et l'option « Non classés » disparaît d'elle-même
+quand il n'en reste aucun. Les autres lecteurs (gouvernement actuel et historique,
+dirigeants, `llms.txt`, communes) filtrent aussi sur `category.slug` : **plus rien côté
+site ne lit `position_category` / `position_category_slug`**. Leur
+retrait dans Directus est une opération versionnée du dépôt `vpsn-data-platform`
+(`retirer-champs-categorie-texte.mjs`).
+
+⚠️ Piège permission : la relation `category.*` disparaît silencieusement si le rôle du jeton
+CMS n'a pas le droit Read sur `public_position_categories` (posé sur le dev par
+`reconcile-frontend-policy.mjs`, à rejouer sur test et prod).
+
 #### P5 : Prédécesseur structuré
 
 Ancien : `positions.predecessor` = texte libre ("Moussa Diop").
@@ -236,11 +274,14 @@ Nouveau : `public_person_appointments.predecessor` = FK vers `public_persons` + 
 
 | Endpoint | Méthode | Source | Cache | Usage |
 |----------|---------|--------|-------|-------|
-| `/api/public-persons` | GET | `public_persons` + `current_appointment` | 1h | Liste paginée avec nomination actuelle |
-| `/api/public-persons/:id` | GET | `public_persons` + appointments | 1h | Détail + historique nominations |
-| `/api/public-persons/stats` | GET | `public_person_appointments` | 1h | Stats par catégorie, genre |
+| `/api/public-persons` | GET | `public_persons` + `current_appointment` | 5 min (prod) | Liste paginée avec nomination actuelle |
+| `/api/public-persons/:id` | GET | `public_persons` + appointments | 5 min (prod) | Détail + historique nominations |
+| `/api/public-persons/stats` | GET | `public_person_appointments` | 5 min (prod) | Stats par catégorie, genre |
 | ~~`/api/public-persons/resolve/:id/:slug`~~ | ~~GET~~ | - | - | ~~Supprimé (IDs préservés, pas besoin de résolution)~~ |
-| `/api/government/current` | GET | `public_persons` + `public_person_appointments` | 6h | Gouvernement actuel (migré) |
+| `/api/government/current` | GET | `public_persons` + `public_person_appointments` | 5 min (prod) | Gouvernement actuel (migré) |
+
+> Cache : 5 min en prod, 0 en dev (`maxAge` conditionné à `NODE_ENV`), « à augmenter après
+> stabilisation » — voir les `defineCachedEventHandler` de chaque endpoint.
 
 ### 4.3 Nouveaux composables
 
@@ -379,8 +420,7 @@ Alimentée par les nouvelles collections, avec refonte complète du design et du
 
 **Data flow** :
 
-- API : `GET /api/government/current` → filtre `public_persons` où `current_appointment.position_category _in ['Premier Ministre', 'Ministre', "Secrétaire d'État"]` et `is_current = true`
-- Le filtre ne vérifie **pas** le `status` de l'appointment (uniquement `public_persons.status = published`)
+- API : `GET /api/government/current` → filtre `public_persons` où `current_appointment.position_category _in ['Premier Ministre', 'Ministre', "Secrétaire d'État"]`, `is_current = true` et `status = published` (voir §9.1)
 - Le champ M2O `current_appointment` sur `public_persons` doit être renseigné pour que la personne apparaisse
 - PM : `position_category = "Premier Ministre"` → card hero photo-centric
 - Ministres : `position_category = "Ministre"` → grille portrait cards
@@ -673,13 +713,53 @@ Nomination   ←→ Document source (décret)
 
 ## 9. Points d'attention CMS
 
-### 9.1 Cohérence des statuts d'appointments
+### 9.1 Cohérence des statuts d'appointments : « draft invisible partout »
 
-L'API `government/current` ne filtre **pas** sur le `status` de l'appointment (uniquement sur `public_persons.status = published`). En revanche, l'API `stats` et la page `/personnalites-senegal` filtrent sur `public_person_appointments.status = published`. Les appointments doivent être publiés pour apparaître de manière cohérente sur toutes les pages.
+**Règle (appliquée 2026-07-18)** : une nomination en statut `draft` (ou `archived`) est invisible
+sur **toutes** les vues. Tous les endpoints filtrent `public_person_appointments.status = published` :
 
-### 9.2 Champ M2O `current_appointment`
+- **liste** `/api/public-persons` : le filtre de base exige `current_appointment.status = published`
+  → une personne dont la nomination pointée par le M2O est draft **disparaît de l'annuaire**
+  (même si elle a d'anciennes nominations publiées), et réapparaît à la publication ;
+- **stats** `/api/public-persons/stats` : même filtre de base que la liste (pastilles/total alignés) ;
+- **détail** `/api/public-persons/[id]` : l'historique filtre `status = published`, le fallback M2O
+  ignore une nomination non publiée, et une **personne** non publiée renvoie 404 ;
+- **gouvernement** `/api/government/current` et **llms.txt** : `status = published` sur la nomination.
 
-Le champ `current_appointment` sur `public_persons` est un raccourci M2O vers `public_person_appointments`. Il doit être renseigné manuellement dans Directus pour que la personne apparaisse sur la page gouvernement et dans les filtres par catégorie. Si ce champ est `null`, la personne est invisible même si un appointment `is_current = true` existe dans la table des nominations.
+**⚠️ Piège éditorial constaté (2026-07-17, cas réel)** : publier une nouvelle nomination en
+oubliant de passer son statut à `published` — le M2O `current_appointment` avait été repointé
+dessus, la nomination draft s'affichait dans l'annuaire (avant le fix) mais pas en fiche détail
+(incohérence entre les deux pages). Depuis le fix : la personne disparaît simplement de l'annuaire
+tant que la nomination n'est pas publiée. **Checklist nouvelle nomination : (1) créer la
+nomination et la passer `published`, (2) repointer `current_appointment`, (3) clôturer l'ancienne
+nomination (`is_current = false` + `end_date`, voir §9.2).**
+
+Avant ce fix, l'API `government/current` ne filtrait pas le `status` de l'appointment ; c'est
+désormais homogène partout.
+
+### 9.2 Champ M2O `current_appointment` = « dernière nomination connue » (PAS « poste en cours »)
+
+Le champ `current_appointment` sur `public_persons` est un raccourci M2O **dénormalisé** vers
+`public_person_appointments`. Malgré son nom, sa sémantique effective dans tout le code est
+**« dernière nomination connue »** — c'est le booléen `is_current` (+ `end_date`) sur la
+nomination qui porte le vrai statut « en cours / terminé » :
+
+- l'annuaire `/personnalites-senegal` et `/nomination-senegal` s'appuient sur ce M2O pour le
+  tri (`-current_appointment.appointment_date`), les filtres et l'affichage — Directus ne sait
+  pas trier une liste paginée par un champ O2M, c'est la raison d'être de ce pointeur ;
+- toutes les vues « actuel strict » (`/gouvernement-senegal`, `llms.txt`, compteurs stats)
+  filtrent en plus sur `current_appointment.is_current = true` — un pointeur vers une
+  nomination terminée ne peut donc PAS y faire apparaître un ex-ministre ;
+- l'UI liste et la fiche détail affichent le badge « Fin de fonction » quand `is_current = false`.
+
+**⚠️ Règle éditoriale à la fin d'une fonction** (ex. remaniement) : sur la nomination, mettre
+`is_current = false` + `end_date` (+ `end_reason`), mais **NE JAMAIS vider `current_appointment`**
+sur la personne — le laisser pointer sur la nomination terminée (ou la repointer sur la nouvelle
+nomination si la personne enchaîne sur un autre poste). Si ce champ est `null`, la personne
+devient **invisible dans l'annuaire** même si ses nominations existent (bug rencontré en
+juillet 2026 : 20 ex-ministres des gouvernements précédents avaient disparu de
+`/personnalites-senegal` parce que leur `current_appointment` avait été vidé au lieu d'être
+laissé sur la nomination terminée).
 
 ### 9.3 Unicité du Premier Ministre actif
 

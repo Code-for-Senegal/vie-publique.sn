@@ -1,0 +1,1226 @@
+{
+  "dateConsolidation": "2026-12-12",
+  "sources": [
+    {
+      "id": "ES23-24",
+      "organisme": "Ministère espagnol de l’Intérieur / DSN",
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "publication": "Bilan des flux 2024",
+      "periode": "2023–2024",
+      "typePublication": "annuel",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://www.dsn.gob.es/es/actualidad/ultima-hora/nacional-flujos-migratorios-irregulares-03ene025",
+      "urlDocument": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2024/24_informe_quincenal_acumulado_01-01_al_31-12-2024.pdf"
+    },
+    {
+      "id": "ES25",
+      "organisme": "Ministère espagnol de l’Intérieur / DSN",
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "publication": "Bilan des flux 2025",
+      "periode": "2025",
+      "typePublication": "annuel",
+      "anneeReference": 2025,
+      "provisoire": false,
+      "url": "https://www.dsn.gob.es/en/node/29394",
+      "urlDocument": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2025/23_informe_quincenal_acumulado_01-01_al_31-12-2025.pdf"
+    },
+    {
+      "id": "ES26",
+      "organisme": "Ministère espagnol de l’Intérieur",
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "publication": "Bulletin au 30 novembre, p. 7",
+      "periode": "Janvier–novembre 2025 et 2026",
+      "typePublication": "intermediaire",
+      "anneeReference": null,
+      "provisoire": true,
+      "url": "https://www.interior.gob.es/opencms/export/sites/default/.galleries/galeria-de-prensa/documentos-y-multimedia/balances-e-informes/2026/21_informe_quincenal_acumulado_01-01_al_30-11-2026.pdf#page=7",
+      "urlDocument": null
+    },
+    {
+      "id": "CIL25",
+      "organisme": "CILMI / CCADM, via APS",
+      "groupe": "CILMI",
+      "publication": "Présentation des chiffres du CCADM",
+      "periode": "2024–2025",
+      "typePublication": "annuel",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://aps.sn/migration-irreguliere-le-nombre-de-senegalais-arrives-aux-iles-canaries-en-baisse-en-2025-responsable-climi/",
+      "urlDocument": null
+    },
+    {
+      "id": "CILB",
+      "organisme": "CILMI (Comité Interministériel de Lutte contre la Migration Irrégulière)",
+      "groupe": "CILMI",
+      "publication": "Bilan des actions 2024–2025",
+      "periode": "3 septembre 2024 – 31 décembre 2025 · chiffres utilisés pour 2025",
+      "typePublication": "annuel",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://cilmi.gouv.sn/rapport-2024-2025-du-cilmi-bilan-des-actions-et-resultats-telechargez-le-pdf/",
+      "urlDocument": "https://cilmi.gouv.sn/"
+    },
+    {
+      "id": "OIM-AM",
+      "organisme": "OIM Sénégal / DTM-DAMT",
+      "groupe": "OIM",
+      "publication": "Suivi des lieux de départ, avril–mai 2026",
+      "periode": "Avril–mai 2026",
+      "typePublication": "bulletin",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DAMT%20SENEGAL%20Avril-Mai%20FR_0.pdf#page=1",
+      "urlDocument": null
+    },
+    {
+      "id": "OIM-FM",
+      "organisme": "OIM Sénégal / DTM-DAMT",
+      "groupe": "OIM",
+      "publication": "Suivi des lieux de départ, février–mars 2026",
+      "periode": "Février–mars 2026",
+      "typePublication": "bulletin",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://dtm.iom.int/dtm_download_track/104221?file=1&id=68176&type=node#page=1",
+      "urlDocument": null
+    },
+    {
+      "id": "OIM-DJ",
+      "organisme": "OIM Sénégal / DTM-DAMT",
+      "groupe": "OIM",
+      "publication": "Suivi des lieux de départ, déc. 2025–janv. 2026",
+      "periode": "Décembre 2025 – janvier 2026",
+      "typePublication": "bulletin",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://dtm.iom.int/reports/senegal-departure-areas-monitoring-tool-movements-canary-islands-december-2025-january-2026",
+      "urlDocument": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DAMT%20SENEGAL%20Dec%20-%20Janv%20EN_0.pdf"
+    },
+    {
+      "id": "CF23",
+      "organisme": "Caminando Fronteras",
+      "groupe": "Caminando Fronteras",
+      "publication": "Suivi du droit à la vie",
+      "periode": "2023",
+      "typePublication": "annuel",
+      "anneeReference": 2023,
+      "provisoire": false,
+      "url": "https://caminandofronteras.org/fr/monitoreo/suivi-droit-a-la-vie-2023/",
+      "urlDocument": "https://bit.ly/3OKXkW6"
+    },
+    {
+      "id": "CF24",
+      "organisme": "Caminando Fronteras",
+      "groupe": "Caminando Fronteras",
+      "publication": "Suivi du droit à la vie",
+      "periode": "1er janvier – 15 décembre 2024",
+      "typePublication": "annuel",
+      "anneeReference": 2024,
+      "provisoire": false,
+      "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-annee-2024/",
+      "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2024/12/DALV2024_FR-WEB-3.pdf"
+    },
+    {
+      "id": "CF25",
+      "organisme": "Caminando Fronteras",
+      "groupe": "Caminando Fronteras",
+      "publication": "Suivi du droit à la vie",
+      "periode": "1er janvier – 15 décembre 2025",
+      "typePublication": "annuel",
+      "anneeReference": 2025,
+      "provisoire": false,
+      "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-2025/",
+      "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2025/12/Monitoreo-Derecho-a-la-Vida-2025-ES_Web.pdf"
+    },
+    {
+      "id": "CF26",
+      "organisme": "Caminando Fronteras",
+      "groupe": "Caminando Fronteras",
+      "publication": "Suivi du droit à la vie",
+      "periode": "1er janvier – 31 mai 2026",
+      "typePublication": "intermediaire",
+      "anneeReference": null,
+      "provisoire": true,
+      "url": "https://caminandofronteras.org/fr/monitoreo/suivi-du-droit-a-la-vie-cinq-premiers-mois-de-2026/",
+      "urlDocument": "https://caminandofronteras.org/wp-content/uploads/2026/06/Informe-DALV-5-meses-2026-ESP-dig_compressed.pdf"
+    },
+    {
+      "id": "FRONTEX",
+      "organisme": "Frontex",
+      "groupe": "Frontex",
+      "publication": "Migratory Map · détections mensuelles",
+      "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026",
+      "typePublication": "mensuel",
+      "anneeReference": null,
+      "provisoire": false,
+      "url": "https://www.frontex.europa.eu/what-we-do/monitoring-and-risk-analysis/migratory-map/",
+      "urlDocument": "https://www.frontex.europa.eu/assets/Migratory_routes/2026/Monthly_detections_of_IBC_20261202.xlsx"
+    },
+    {
+      "id": "HCR25",
+      "organisme": "HCR Espagne",
+      "groupe": "HCR",
+      "publication": "Spain Sea and Land Arrivals",
+      "periode": "2025",
+      "typePublication": "annuel",
+      "anneeReference": 2025,
+      "provisoire": false,
+      "url": "https://data.unhcr.org/en/documents/download/120563",
+      "urlDocument": null
+    },
+    {
+      "id": "FRONTEX-CP",
+      "organisme": "Frontex",
+      "groupe": "Frontex",
+      "publication": "Communiqué · franchissements irréguliers, dix premiers mois de 2026",
+      "periode": "Janvier – octobre 2026",
+      "typePublication": "intermediaire",
+      "anneeReference": null,
+      "provisoire": true,
+      "url": "https://www.frontex.europa.eu/media-centre/news/news-release/frontex-irregular-border-crossings-into-the-eu-down-29-in-the-first-ten-months-of-2026-Yj3qp4",
+      "urlDocument": null
+    }
+  ],
+  "observations": [
+    {
+      "vue": "Arrivées",
+      "indicateur": "Arrivées par voie maritime",
+      "segment": "Toutes nationalités",
+      "periode": "2023 · année complète",
+      "valeur": 39910,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "ES23-24",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 5"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Arrivées par voie maritime",
+      "segment": "Toutes nationalités",
+      "periode": "2024 · année complète",
+      "valeur": 46843,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "ES23-24",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 5"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Arrivées par voie maritime",
+      "segment": "Toutes nationalités",
+      "periode": "2025 · année complète",
+      "valeur": 17788,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "ES25",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Arrivées par voie maritime",
+      "segment": "Toutes nationalités",
+      "periode": "1er janv.–30 nov. 2025",
+      "valeur": 16807,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "ES26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Embarcations arrivées",
+      "segment": "Toutes",
+      "periode": "1er janv.–30 nov. 2025",
+      "valeur": 255,
+      "unite": "embarcations",
+      "perimetre": "Canaries",
+      "idSource": "ES26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Arrivées par voie maritime",
+      "segment": "Toutes nationalités",
+      "periode": "1er janv.–30 nov. 2026",
+      "valeur": 29081,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "ES26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Arrivées",
+      "indicateur": "Embarcations arrivées",
+      "segment": "Toutes",
+      "periode": "1er janv.–30 nov. 2026",
+      "valeur": 315,
+      "unite": "embarcations",
+      "perimetre": "Canaries",
+      "idSource": "ES26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Arrivées de ressortissants sénégalais",
+      "segment": "Nationalité sénégalaise",
+      "periode": "2024",
+      "valeur": 9554,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "CIL25",
+      "audit": "secondaire",
+      "auditLibelle": "Source secondaire, à confirmer",
+      "repere": "APS · citation de Modou Diagne"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Arrivées de ressortissants sénégalais",
+      "segment": "Nationalité sénégalaise",
+      "periode": "2025",
+      "valeur": 4918,
+      "unite": "personnes",
+      "perimetre": "Canaries",
+      "idSource": "CIL25",
+      "audit": "secondaire",
+      "auditLibelle": "Source secondaire, à confirmer",
+      "repere": "APS · citation de Modou Diagne"
+    },
+    {
+      "vue": "Focus Sénégal",
+      "indicateur": "Personnes interpellées",
+      "segment": "Opérations recensées",
+      "periode": "2025",
+      "valeur": 6662,
+      "unite": "personnes",
+      "perimetre": "Sénégal",
+      "idSource": "CILB",
+      "audit": "officiel-incomplet",
+      "auditLibelle": "Site officiel, rapport complet à obtenir",
+      "repere": "CILMI · compteurs 2025"
+    },
+    {
+      "vue": "Focus Sénégal",
+      "indicateur": "Embarcations arraisonnées",
+      "segment": "Opérations recensées",
+      "periode": "2025",
+      "valeur": 63,
+      "unite": "embarcations",
+      "perimetre": "Sénégal",
+      "idSource": "CILB",
+      "audit": "officiel-incomplet",
+      "auditLibelle": "Site officiel, rapport complet à obtenir",
+      "repere": "CILMI · compteurs 2025"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Toutes routes",
+      "periode": "2023",
+      "valeur": 6618,
+      "unite": "personnes",
+      "perimetre": "Routes vers l’Espagne",
+      "idSource": "CF23",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 4"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Toutes routes",
+      "periode": "1er janv.–15 déc. 2024",
+      "valeur": 10457,
+      "unite": "personnes",
+      "perimetre": "Routes vers l’Espagne",
+      "idSource": "CF24",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 5"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Route atlantique",
+      "periode": "1er janv.–15 déc. 2024",
+      "valeur": 9757,
+      "unite": "personnes",
+      "perimetre": "Route atlantique vers les Canaries",
+      "idSource": "CF24",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Toutes routes",
+      "periode": "1er janv.–15 déc. 2025",
+      "valeur": 3090,
+      "unite": "personnes",
+      "perimetre": "Routes vers l’Espagne",
+      "idSource": "CF25",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 8"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Route atlantique",
+      "periode": "1er janv.–15 déc. 2025",
+      "valeur": 1906,
+      "unite": "personnes",
+      "perimetre": "Route atlantique vers les Canaries",
+      "idSource": "CF25",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 11"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Toutes routes",
+      "periode": "1er janv.–31 mai 2026",
+      "valeur": 1317,
+      "unite": "personnes",
+      "perimetre": "Routes vers l’Espagne",
+      "idSource": "CF26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 2"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Route atlantique",
+      "periode": "1er janv.–31 mai 2026",
+      "valeur": 635,
+      "unite": "personnes",
+      "perimetre": "Route atlantique vers les Canaries",
+      "idSource": "CF26",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 7"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Hommes",
+      "periode": "Déc. 2025–janv. 2026",
+      "valeur": 84,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-DJ",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Femmes",
+      "periode": "Déc. 2025–janv. 2026",
+      "valeur": 14,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-DJ",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Enfants",
+      "periode": "Déc. 2025–janv. 2026",
+      "valeur": 2,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-DJ",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Hommes",
+      "periode": "Févr.–mars 2026",
+      "valeur": 79,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Femmes",
+      "periode": "Févr.–mars 2026",
+      "valeur": 17,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Enfants",
+      "periode": "Févr.–mars 2026",
+      "valeur": 4,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Hommes",
+      "periode": "Avril–mai 2026",
+      "valeur": 95,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Femmes",
+      "periode": "Avril–mai 2026",
+      "valeur": 4,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Sexe / âge selon catégories OIM",
+      "segment": "Enfants",
+      "periode": "Avril–mai 2026",
+      "valeur": 1,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Sénégalaise",
+      "periode": "Avril–mai 2026",
+      "valeur": 46,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Gambienne",
+      "periode": "Avril–mai 2026",
+      "valeur": 19,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Guinéenne",
+      "periode": "Avril–mai 2026",
+      "valeur": 1,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Non renseignée",
+      "periode": "Avril–mai 2026",
+      "valeur": 34,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Carte",
+      "indicateur": "Personnes à bord de départs signalés",
+      "segment": "Pays d’embarquement : Sénégal",
+      "periode": "Févr.–mars 2026",
+      "valeur": 336,
+      "unite": "personnes",
+      "perimetre": "Littoral sénégalais suivi",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Carte",
+      "indicateur": "Embarcations parties (signalées)",
+      "segment": "Pays d’embarquement : Sénégal",
+      "periode": "Févr.–mars 2026",
+      "valeur": 2,
+      "unite": "embarcations",
+      "perimetre": "Littoral sénégalais suivi",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Carte",
+      "indicateur": "Personnes à bord de départs signalés",
+      "segment": "Pays d’embarquement : Sénégal",
+      "periode": "Avril–mai 2026",
+      "valeur": 1295,
+      "unite": "personnes",
+      "perimetre": "Littoral sénégalais suivi",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Carte",
+      "indicateur": "Embarcations parties (signalées)",
+      "segment": "Pays d’embarquement : Sénégal",
+      "periode": "Avril–mai 2026",
+      "valeur": 8,
+      "unite": "embarcations",
+      "perimetre": "Littoral sénégalais suivi",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Carte",
+      "indicateur": "Pays d’embarquement comparés",
+      "segment": "Maroc, Mauritanie, Sénégal, Gambie",
+      "periode": "Avril–mai 2026",
+      "valeur": null,
+      "unite": null,
+      "perimetre": "Route atlantique",
+      "idSource": "OIM-AM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Sénégalaise",
+      "periode": "Févr.–mars 2026",
+      "valeur": 60,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Gambienne",
+      "periode": "Févr.–mars 2026",
+      "valeur": 9,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Profils",
+      "indicateur": "Nationalité des personnes observées",
+      "segment": "Non renseignée",
+      "periode": "Févr.–mars 2026",
+      "valeur": 31,
+      "unite": "%",
+      "perimetre": "Départs observés au Sénégal",
+      "idSource": "OIM-FM",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 1"
+    },
+    {
+      "vue": "Bilan humain",
+      "indicateur": "Victimes documentées",
+      "segment": "Route atlantique",
+      "periode": "2023",
+      "valeur": 6007,
+      "unite": "personnes",
+      "perimetre": "Route atlantique vers les Canaries",
+      "idSource": "CF23",
+      "audit": "verifie",
+      "auditLibelle": "Vérifié dans le document d’origine",
+      "repere": "p. 8"
+    }
+  ],
+  "frontex": {
+    "idSource": "FRONTEX",
+    "edition": "2026-12-02",
+    "route": "Western African Route",
+    "frontiere": "Sea",
+    "nationalite": "Senegal",
+    "unite": "détections",
+    "repere": "onglet Detections_of_IBC, ligne 742",
+    "mois": {
+      "2009": [
+        20,
+        66,
+        57,
+        0,
+        0,
+        13,
+        15,
+        0,
+        15,
+        0,
+        0,
+        0
+      ],
+      "2010": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2011": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "2012": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        9,
+        0,
+        6,
+        0
+      ],
+      "2013": [
+        0,
+        0,
+        5,
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2014": [
+        0,
+        0,
+        0,
+        7,
+        0,
+        6,
+        0,
+        5,
+        0,
+        0,
+        8,
+        0
+      ],
+      "2015": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        16,
+        0,
+        1,
+        1
+      ],
+      "2016": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2017": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        89,
+        136,
+        0
+      ],
+      "2018": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        92,
+        0,
+        0,
+        0,
+        35,
+        0,
+        0
+      ],
+      "2019": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      "2020": [
+        14,
+        10,
+        0,
+        0,
+        222,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2021": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2022": [
+        415,
+        0,
+        0,
+        0,
+        222,
+        0,
+        0,
+        0,
+        0,
+        107,
+        153,
+        0
+      ],
+      "2023": [
+        146,
+        205,
+        21,
+        124,
+        257,
+        960,
+        1258,
+        1424,
+        2176,
+        9075,
+        1672,
+        675
+      ],
+      "2024": [
+        1233,
+        987,
+        264,
+        1025,
+        264,
+        322,
+        794,
+        1962,
+        977,
+        1424,
+        2535,
+        1090
+      ],
+      "2025": [
+        917,
+        532,
+        662,
+        209,
+        148,
+        64,
+        85,
+        216,
+        186,
+        502,
+        1397,
+        428
+      ],
+      "2026": [
+        276,
+        60,
+        59,
+        236,
+        216,
+        150,
+        294,
+        15,
+        655,
+        0
+      ]
+    },
+    "dernierMois": "2026-10",
+    "statuts": [
+      {
+        "mois": "2026-10",
+        "statut": "a_confirmer",
+        "motif": "Dans l’édition du 2 décembre 2026 du fichier, octobre 2026 vaut zéro pour toutes les nationalités de la route ouest-africaine, alors que le communiqué de Frontex du 13 novembre 2026 fait état d’environ 5 100 détections sur cette route ce mois-là.",
+        "references": [
+          "FRONTEX",
+          "FRONTEX-CP"
+        ],
+        "decideLe": "2026-12-13",
+        "reexamen": "Au prochain rafraîchissement du fichier Frontex"
+      }
+    ]
+  },
+  "cartesOIM": {
+    "repere": "Carte 1, page 1 de chaque bulletin",
+    "attribution": "Positions des localités : © contributeurs OpenStreetMap (ODbL), recoupées avec Wikidata et GeoNames, consultés le 12/12/2026",
+    "periodes": [
+      {
+        "idSource": "OIM-DJ",
+        "periode": "Déc. 2025–janv. 2026",
+        "lieux": [
+          {
+            "lieu": "Dakar",
+            "nom": "Dakar",
+            "pirogues": 1,
+            "personnes": 90,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Dakar",
+            "departement": "Dakar",
+            "commune": null,
+            "references": [
+              "OpenStreetMap, relation 12982139"
+            ],
+            "note": "Le bulletin désigne la ville, sans préciser de site : le repère est posé au centre de l’agglomération."
+          },
+          {
+            "lieu": "Joal Fadiouth",
+            "nom": "Joal-Fadiouth",
+            "pirogues": 1,
+            "personnes": 144,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Thiès",
+            "departement": "Mbour",
+            "commune": "Joal-Fadiouth",
+            "references": [
+              "OpenStreetMap, relation 13059661"
+            ],
+            "note": null
+          },
+          {
+            "lieu": "Diamniadio (îles du Saloum)",
+            "nom": "Diamniadio (îles du Saloum)",
+            "pirogues": 1,
+            "personnes": 200,
+            "placement": "place",
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": null,
+            "commune": null,
+            "references": [
+              "OpenStreetMap, nœud 3329032905 (village « Diamniadio », delta du Saloum)"
+            ],
+            "note": "Deux localités portent ce nom au Sénégal. Le bulletin précise « îles du Saloum » : le repère est posé sur le village du delta, pas sur la commune proche de Dakar. Rattachement administratif à confirmer."
+          },
+          {
+            "lieu": "Thiallane",
+            "nom": "Thialane",
+            "pirogues": 1,
+            "personnes": 148,
+            "placement": "place",
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Bassoul",
+            "references": [
+              "OpenStreetMap, nœud 3329034511 (« Tialane »)",
+              "Wikidata Q3528001 (« Thialane », alias « Tialane »)",
+              "GeoNames 2244518"
+            ],
+            "note": "Le bulletin écrit « Thiallane ». Seul village insulaire du delta du Saloum de ce nom (graphies Thialane, Tialane) ; l’homonyme « Bé Thialane », dans l’intérieur des terres, est écarté. Graphie à confirmer auprès de l’OIM."
+          },
+          {
+            "lieu": "Foundiougne",
+            "nom": "Foundiougne",
+            "pirogues": 1,
+            "personnes": 130,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Foundiougne",
+            "references": [
+              "OpenStreetMap, relation 12995360"
+            ],
+            "note": null
+          }
+        ]
+      },
+      {
+        "idSource": "OIM-FM",
+        "periode": "Févr.–mars 2026",
+        "lieux": [
+          {
+            "lieu": "Foundiougne",
+            "nom": "Foundiougne",
+            "pirogues": 2,
+            "personnes": 336,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Foundiougne",
+            "references": [
+              "OpenStreetMap, relation 12995360"
+            ],
+            "note": null
+          }
+        ]
+      },
+      {
+        "idSource": "OIM-AM",
+        "periode": "Avril–mai 2026",
+        "lieux": [
+          {
+            "lieu": "Joal",
+            "nom": "Joal-Fadiouth",
+            "pirogues": 1,
+            "personnes": 150,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Thiès",
+            "departement": "Mbour",
+            "commune": "Joal-Fadiouth",
+            "references": [
+              "OpenStreetMap, relation 13059661"
+            ],
+            "note": "Libellé « Joal » sur la carte du bulletin ; repère de la commune de Joal-Fadiouth."
+          },
+          {
+            "lieu": "Bakouss",
+            "nom": "Bakous",
+            "pirogues": 2,
+            "personnes": 300,
+            "placement": "place",
+            "confiance": "moyenne",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Toubacouta",
+            "references": [
+              "OpenStreetMap, nœud 3329032272 (hameau « Bakous »)"
+            ],
+            "note": "Le bulletin écrit « Bakouss ». Une seule correspondance, dans OpenStreetMap uniquement : un hameau du delta du Saloum, à environ 4 km de Bossinkang, cité par le même bulletin. Absent de Wikidata et de GeoNames : à confirmer auprès de l’OIM."
+          },
+          {
+            "lieu": "Bossinkang",
+            "nom": "Bossinkang",
+            "pirogues": 3,
+            "personnes": 480,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Fatick",
+            "departement": "Foundiougne",
+            "commune": "Toubacouta",
+            "references": [
+              "OpenStreetMap, nœud 3329032815"
+            ],
+            "note": null
+          },
+          {
+            "lieu": "Niafourang",
+            "nom": "Niafarang",
+            "pirogues": 2,
+            "personnes": 365,
+            "placement": "place",
+            "confiance": "elevee",
+            "region": "Ziguinchor",
+            "departement": "Bignona",
+            "commune": "Kataba 1",
+            "references": [
+              "OpenStreetMap, nœud 2386189382 (« Niafarang »)",
+              "Wikidata Q3339418 (« Niafrang », alias « Niafourang »)",
+              "GeoNames 2247319 (variantes « Niafarang », « Niafourang »)"
+            ],
+            "note": "Village côtier de Casamance. La graphie du bulletin, « Niafourang », est attestée comme variante par GeoNames et Wikidata."
+          }
+        ]
+      }
+    ]
+  },
+  "sigles": [
+    {
+      "sigle": "APS",
+      "definition": "Agence de presse sénégalaise"
+    },
+    {
+      "sigle": "CCADM",
+      "definition": "Centre de collecte et d’analyse des données sur la migration, rattaché au CILMI"
+    },
+    {
+      "sigle": "CICR",
+      "definition": "Comité international de la Croix-Rouge, qui aide les familles à rechercher un proche"
+    },
+    {
+      "sigle": "CILEC",
+      "definition": "Comité interministériel de lutte contre l’émigration clandestine, nom du comité dans la stratégie nationale de 2022"
+    },
+    {
+      "sigle": "CILMI",
+      "definition": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "DAMT",
+      "definition": "Departure Areas Monitoring Tool, outil de suivi des zones de départ de l’OIM"
+    },
+    {
+      "sigle": "DNLT",
+      "definition": "Division nationale de lutte contre le trafic de migrants et pratiques assimilées (police, Sénégal)"
+    },
+    {
+      "sigle": "DPAF",
+      "definition": "Direction de la police de l’air et des frontières (Sénégal)"
+    },
+    {
+      "sigle": "DSN",
+      "definition": "Departamento de Seguridad Nacional, département de la sécurité nationale (Espagne)"
+    },
+    {
+      "sigle": "DTM",
+      "definition": "Displacement Tracking Matrix, matrice de suivi des déplacements de l’OIM"
+    },
+    {
+      "sigle": "Frontex",
+      "definition": "Agence européenne de garde-frontières et de garde-côtes"
+    },
+    {
+      "sigle": "HCR",
+      "definition": "Haut-Commissariat des Nations unies pour les réfugiés"
+    },
+    {
+      "sigle": "MMP",
+      "definition": "Missing Migrants Project, base de l’OIM sur les décès et disparitions en migration"
+    },
+    {
+      "sigle": "OIM",
+      "definition": "Organisation internationale pour les migrations"
+    },
+    {
+      "sigle": "SNLMI",
+      "definition": "Stratégie nationale de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "Détection",
+      "definition": "Franchissement irrégulier de frontière enregistré par Frontex. Une même personne peut être comptée plusieurs fois."
+    }
+  ]
+}

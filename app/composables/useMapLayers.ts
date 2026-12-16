@@ -16,13 +16,24 @@ interface UseMapLayersOptions {
   datasets: Ref<MapDatasetConfig[]>;
   geoJsonRegions: Ref<FeatureCollection | null>;
   geoJsonDepartements?: Ref<FeatureCollection | null>;
+  /** Polygones des 553 communes. */
   geoJsonCommunes?: Ref<FeatureCollection | null>;
+  /** Centroïdes des 553 communes — c'est CE fichier qui sert aux étiquettes. */
+  geoJsonCommuneLabels?: Ref<FeatureCollection | null>;
   theme: Ref<'dark' | 'light'>;
   activeFilters: Ref<Record<string, any>>;
   filterConfigs: Ref<FilterConfig[]>;
   viewport: Ref<MapViewport>;
   layerVisibility: Ref<Record<string, boolean>>;
 }
+
+/**
+ * TextLayer ne pré-génère son atlas de glyphes que pour l'ASCII imprimable : sans
+ * ce réglage, tout caractère accentué est rendu comme un blanc (« Kébémer » →
+ * « K b mer »). `'auto'` fait construire l'atlas à partir des textes réellement
+ * affichés — indispensable pour les toponymes sénégalais.
+ */
+const TEXT_CHARACTER_SET = 'auto';
 
 // ─── Utilitaires couleur ─────────────────────────────────────────
 
@@ -67,6 +78,16 @@ function applyFilters(
   });
 }
 
+/**
+ * Feature enrichie d'une entité sans contour cartographié : géométrie Point et donnée
+ * jointe sous `_mapData`, comme les features de la choroplèthe (c'est cette forme que
+ * useMapPopup et l'émission `region-click` de SenegalMap attendent).
+ */
+interface EnrichedPointFeature {
+  geometry: { coordinates: number[] };
+  properties?: { _mapData?: unknown };
+}
+
 // ─── Calcul du centroïde d'une feature GeoJSON ──────────────────
 
 function computeCentroid(feature: any): [number, number] {
@@ -85,6 +106,9 @@ function computeCentroid(feature: any): [number, number] {
           coords.push(coord);
         }
       }
+    } else if (geometry.type === 'Point') {
+      // Communes sans limite cartographiée : le point EST la position
+      coords.push(geometry.coordinates);
     }
   }
 
@@ -107,6 +131,7 @@ export function useMapLayers(options: UseMapLayersOptions) {
     geoJsonRegions,
     geoJsonDepartements,
     geoJsonCommunes,
+    geoJsonCommuneLabels,
     theme,
     activeFilters,
     filterConfigs,
@@ -183,7 +208,14 @@ export function useMapLayers(options: UseMapLayersOptions) {
   // ─── Choroplèthe (GeoJsonLayer) ────────────────────────────────
 
   function buildChoroplethConfig(ds: MapDatasetConfig, data: any[]) {
-    const geoJson = geoJsonRegions.value;
+    // Le fond par défaut reste les régions : les cartes écrites avant l'arrivée
+    // des polygones de commune ne déclarent pas de `geoSource`.
+    const geoSource = ds.geoSource ?? 'regions';
+    const geoJson = {
+      regions: geoJsonRegions.value,
+      departements: geoJsonDepartements?.value ?? null,
+      communes: geoJsonCommunes?.value ?? null,
+    }[geoSource];
     if (!geoJson) return null;
 
     // Construire un Map pour le join rapide
@@ -195,20 +227,41 @@ export function useMapLayers(options: UseMapLayersOptions) {
     }
 
     const geoJoinField = ds.geoJoinField ?? 'code';
+    const sourceFeatures = ds.geoFilter
+      ? geoJson.features.filter((feature) => ds.geoFilter!(feature))
+      : geoJson.features;
 
     // Créer une copie enrichie des features GeoJSON
-    const enrichedFeatures: any[] = geoJson.features.map((feature) => {
+    const enrichedFeatures: any[] = sourceFeatures.map((feature) => {
       const code = feature.properties?.[geoJoinField];
       const itemData = code ? dataMap.get(code) : null;
+      const isPoint = feature.geometry?.type === 'Point';
       return {
         ...feature,
         properties: {
           ...feature.properties,
-          _mapData: itemData,
+          // Les entités sans contour cartographié signalent leur limite jusque dans
+          // l'info-bulle : un point muet se lirait comme une entité oubliée.
+          _mapData: itemData && isPoint ? { ...itemData, contourUnavailable: true } : itemData,
           _hasData: !!itemData,
         },
       };
     });
+
+    // Un GeoJsonLayer de polygones ne rend pas les Point : on les sort du calque de
+    // remplissage et on les sert par un ScatterplotLayer dédié (voir plus bas).
+    const polygonFeatures = enrichedFeatures.filter((f) => f.geometry?.type !== 'Point');
+    const pointFeatures: EnrichedPointFeature[] = enrichedFeatures.filter(
+      (f) => f.geometry?.type === 'Point',
+    );
+
+    /** Couleur d'une entité à partir de sa donnée jointe (mêmes règles que la choroplèthe) */
+    const fillColorFor = (itemData: unknown): RGBAColor => {
+      if (!itemData) return ds.colorScale?.fallback ?? [128, 128, 128, 80];
+      if (ds.getColor) return ds.getColor(itemData);
+      if (ds.getValue && ds.colorScale) return interpolateColor(ds.getValue(itemData), ds.colorScale);
+      return ds.colorScale?.fallback ?? [128, 128, 128, 80];
+    };
 
     const isPickable = ds.pickable ?? true;
 
@@ -216,7 +269,7 @@ export function useMapLayers(options: UseMapLayersOptions) {
       _type: 'choropleth',
       _dsId: ds.id,
       id: `layer-${ds.id}`,
-      data: { ...geoJson, features: enrichedFeatures },
+      data: { ...geoJson, features: polygonFeatures },
       pickable: isPickable,
       autoHighlight: isPickable,
       highlightColor: [255, 255, 255, 50],
@@ -245,41 +298,103 @@ export function useMapLayers(options: UseMapLayersOptions) {
     const currentZoom = viewport.value.zoom;
     const layers: any[] = [choropleth];
 
-    // ─── Labels des régions (toujours visibles) ──────────────────
-    const regionLabelData = (enrichedFeatures as any[])
-      .map((feature: any) => {
-        const centroid = computeCentroid(feature);
-        const name = feature.properties?.name ?? feature.properties?.region ?? '';
-        return { position: centroid, name };
-      })
-      .filter((d: any) => d.name && d.position[0] !== 0);
+    // ─── Entités sans contour cartographié : points cliquables ────────────────
+    // Même comportement de sélection que les polygones (survol, info-bulle, clic) :
+    // les objets gardent la forme `{ properties: { _mapData } }` attendue par
+    // useMapPopup et par l'émission `region-click` de SenegalMap.
+    if (pointFeatures.length > 0) {
+      layers.push({
+        _type: 'scatterplot',
+        _dsId: ds.id,
+        id: `layer-${ds.id}-nogeom-points`,
+        data: pointFeatures,
+        pickable: isPickable,
+        autoHighlight: isPickable,
+        highlightColor: [255, 255, 255, 90],
+        stroked: true,
+        filled: true,
+        radiusUnits: 'pixels',
+        getRadius: 6,
+        radiusMinPixels: 5,
+        radiusMaxPixels: 10,
+        lineWidthMinPixels: 1.5,
+        getPosition: (f: EnrichedPointFeature) => f.geometry.coordinates,
+        getFillColor: (f: EnrichedPointFeature) => fillColorFor(f.properties?._mapData),
+        getLineColor: theme.value === 'dark' ? [255, 255, 255, 200] : [30, 30, 30, 200],
+        updateTriggers: {
+          getFillColor: [data.length, JSON.stringify(Object.keys(activeFilters.value))],
+          getLineColor: [theme.value],
+        },
+      });
+    }
 
-    layers.push({
-      _type: 'text',
-      _dsId: ds.id,
-      id: `layer-${ds.id}-region-labels`,
-      data: regionLabelData,
-      pickable: false,
-      getPosition: (d: any) => d.position,
-      getText: (d: any) => d.name,
-      getSize: currentZoom >= 8 ? 15 : 13,
-      getColor: theme.value === 'dark' ? [255, 255, 255, 230] : [0, 0, 0, 230],
-      getTextAnchor: 'middle',
-      getAlignmentBaseline: 'center',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      fontWeight: 700,
-      outlineWidth: 3,
-      outlineColor: theme.value === 'dark' ? [0, 0, 0, 220] : [255, 255, 255, 220],
-      sizeUnits: 'pixels',
-      billboard: false,
-      updateTriggers: {
-        getColor: [theme.value],
-        getSize: [currentZoom],
-      },
-    });
+    // ─── Labels des features du fond ─────────────────────────────
+    // `featureLabels` les réserve aux zooms élevés sur un fond dense (les 553
+    // communes non filtrées) ; par défaut, toujours affichés.
+    const labelMinZoom = ds.featureLabels?.minZoom ?? 0;
+    if (currentZoom >= labelMinZoom) {
+      const regionLabelData = (enrichedFeatures as any[])
+        .map((feature: any) => {
+          const centroid = computeCentroid(feature);
+          const name = feature.properties?.name ?? feature.properties?.region ?? '';
+          return { position: centroid, name };
+        })
+        .filter((d: any) => d.name && d.position[0] !== 0);
+
+      layers.push({
+        _type: 'text',
+        _dsId: ds.id,
+        id: `layer-${ds.id}-region-labels`,
+        data: regionLabelData,
+        pickable: false,
+        getPosition: (d: any) => d.position,
+        getText: (d: any) => d.name,
+        getSize: ds.featureLabels?.size ?? (currentZoom >= 8 ? 15 : 13),
+        getColor: theme.value === 'dark' ? [255, 255, 255, 230] : [0, 0, 0, 230],
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'center',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        // Pas de halo (`outlineWidth`) : il exigerait `fontSettings.sdf`, dont le rendu
+        // érode les accents — deck.gl se contentait d'avertir sans rien dessiner.
+        characterSet: TEXT_CHARACTER_SET,
+        fontWeight: 700,
+        sizeUnits: 'pixels',
+        billboard: false,
+        updateTriggers: {
+          getColor: [theme.value],
+          getSize: [currentZoom],
+        },
+      });
+    }
+
+    // ─── Limites de département par-dessus le choroplèthe (opt-in) ─
+    if (ds.departementBorders && geoSource !== 'departements' && geoJsonDepartements?.value) {
+      layers.push({
+        _type: 'geojson',
+        _dsId: ds.id,
+        id: `layer-${ds.id}-dept-overlay`,
+        data: geoJsonDepartements.value,
+        pickable: false,
+        stroked: true,
+        filled: false,
+        lineWidthMinPixels: 1.5,
+        opacity: 0.7,
+        getLineColor: theme.value === 'dark' ? [255, 255, 255, 140] : [0, 0, 0, 110],
+        updateTriggers: {
+          getLineColor: [theme.value],
+        },
+      });
+    }
+
+    // ─── Repères de contexte ────────────────────────────────────
+    // Uniquement sous un choroplèthe de régions : superposer les contours de
+    // département à un choroplèthe DE départements les dédoublerait, et étiqueter
+    // les 553 communes au-dessus d'un choroplèthe de communes ferait double emploi
+    // avec ses propres libellés.
+    const withContextLayers = geoSource === 'regions';
 
     // ─── Départements : bordures + labels (zoom ≥ 7) ────────────
-    const deptGeojson = geoJsonDepartements?.value;
+    const deptGeojson = withContextLayers ? geoJsonDepartements?.value : null;
     if (deptGeojson && currentZoom >= 7) {
       // Bordures départements
       layers.push({
@@ -320,9 +435,8 @@ export function useMapLayers(options: UseMapLayersOptions) {
         getTextAnchor: 'middle',
         getAlignmentBaseline: 'center',
         fontFamily: 'Inter, system-ui, sans-serif',
+        characterSet: TEXT_CHARACTER_SET,
         fontWeight: 500,
-        outlineWidth: 2,
-        outlineColor: theme.value === 'dark' ? [0, 0, 0, 180] : [255, 255, 255, 180],
         sizeUnits: 'pixels',
         billboard: false,
         updateTriggers: {
@@ -333,14 +447,18 @@ export function useMapLayers(options: UseMapLayersOptions) {
     }
 
     // ─── Labels des communes (zoom ≥ 9) ─────────────────────────
-    const communeGeojson = geoJsonCommunes?.value;
+    // Source = les CENTROÏDES, pas les polygones : ce bloc lit `coordinates[0]`
+    // et `[1]` comme un couple lng/lat, ce qu'un Polygon ne fournit pas.
+    const communeGeojson = withContextLayers ? geoJsonCommuneLabels?.value : null;
     if (communeGeojson && currentZoom >= 9) {
       const communeLabelData = communeGeojson.features
         .map((feature) => {
-          const coords = feature.geometry?.coordinates;
+          const geometry = feature.geometry;
           const name = feature.properties?.name ?? '';
-          if (!coords || !name) return null;
-          return { position: [coords[0], coords[1]], name };
+          // Garde stricte sur le type : un polygone servi par erreur donnerait
+          // un anneau de coordonnées là où on attend un couple lng/lat.
+          if (geometry?.type !== 'Point' || !name) return null;
+          return { position: geometry.coordinates, name };
         })
         .filter(Boolean);
 
@@ -357,10 +475,9 @@ export function useMapLayers(options: UseMapLayersOptions) {
         getTextAnchor: 'middle',
         getAlignmentBaseline: 'center',
         fontFamily: 'Inter, system-ui, sans-serif',
+        characterSet: TEXT_CHARACTER_SET,
         fontWeight: 400,
         fontStyle: 'italic',
-        outlineWidth: 2,
-        outlineColor: theme.value === 'dark' ? [0, 0, 0, 160] : [255, 255, 255, 160],
         sizeUnits: 'pixels',
         billboard: false,
         updateTriggers: {
@@ -484,9 +601,8 @@ export function useMapLayers(options: UseMapLayersOptions) {
       getTextAnchor: 'middle',
       getAlignmentBaseline: 'center',
       fontFamily: 'Inter, system-ui, sans-serif',
+      characterSet: TEXT_CHARACTER_SET,
       fontWeight: 600,
-      outlineWidth: 2,
-      outlineColor: theme.value === 'dark' ? [0, 0, 0, 200] : [255, 255, 255, 200],
       updateTriggers: {
         getText: [data.length],
         getColor: [theme.value],

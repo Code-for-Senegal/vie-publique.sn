@@ -1,5 +1,8 @@
 /* assets/css/main.css */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+/* Pas de webfont : le site rend en polices système (aucun sélecteur n'utilisait Poppins).
+   Ne pas réintroduire d'@import Google Fonts ici : chaîne render-blocking mesurée à ~2 s
+   sur mobile (PERF-2, docs/audits/audit-web-vitals-2026-07.md). Si une webfont devient
+   nécessaire → module @nuxt/fonts (self-host), jamais un @import CSS. */
 
 /* ========================================
    DARK MODE "DIM" - Twitter/X Inspired
@@ -24,16 +27,16 @@
   --color-bg-card: #1E2732;
   --color-bg-elevated: #22303C;
   --color-bg-hover: #2C3640;
-  
+
   /* Borders & Dividers */
   --color-border: #38444D;
   --color-border-light: #2F3336;
-  
+
   /* Text */
   --color-text-primary: #E7E9EA;
   --color-text-secondary: #8899A6;
   --color-text-muted: #6E767D;
-  
+
   /* Accent blue (Twitter blue) */
   --color-accent: #1D9BF0;
   --color-accent-hover: #1A8CD8;
@@ -41,7 +44,8 @@
 
 /* Override Tailwind dark mode colors with Dim palette */
 .dark body,
-.dark .bg-gray-900 {
+.dark .bg-gray-900,
+.dark .dark\:bg-gray-900 {
   background-color: #15202B !important;
 }
 
@@ -126,6 +130,10 @@
   width: 12px;
   height: 12px;
 }
+
+/* Utility: hide scrollbar while keeping scroll functionality */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 .dark ::-webkit-scrollbar-track {
   background: #15202B;

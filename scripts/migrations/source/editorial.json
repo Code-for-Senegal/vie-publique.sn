@@ -1,0 +1,632 @@
+{
+  "_lisezMoi": "Compléments éditoriaux PUBLICS joints à l'instantané par ID source, et contenu de la bibliothèque documentaire (/migrations/ressources) : descriptions des documents, catalogue des organismes, glossaire. Aucune note interne, aucun lien Drive, aucun contact ici : tout ce fichier part dans le rendu public. `recupere` = le document a été effectivement téléchargé et ouvert par nos soins (sinon la page ne propose que la publication d'origine). Une couverture n'est affichée que si `recupere` est vrai ET que public/migrations-media/couvertures/<id en minuscules>.jpg existe (première page du document). `publieLe` = date de publication ATTESTÉE (page de l'éditeur, nom ou adresse du fichier), sinon null : ne jamais la deviner. `tri` = AAAA-MM, date de publication si connue, sinon fin de la période couverte. `frequence` d'un organisme : null si elle n'est pas connue. `sourcesComplementaires` = documents ajoutés au catalogue par la rédaction (ils ne viennent pas du classeur et n'alimentent aucun graphique). `frontexStatutsMensuels` = décisions éditoriales sur un mois de la série Frontex (`provisoire`, `a_confirmer`, `indisponible`) : la valeur brute reste dans annexe-v2.json, la décision est ici, datée, motivée, sourcée et assortie d'une échéance de réexamen. Ne jamais y inscrire un zéro au seul motif qu'il est un zéro.",
+  "sources": {
+    "ES23-24": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "2023–2024",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "description": "Bilan officiel des arrivées irrégulières en Espagne. Le tableau des Canaries donne les arrivées par la mer en 2023 et en 2024, toutes nationalités confondues.",
+      "limites": "Années civiles. Ce bilan ne ventile pas les arrivées par nationalité.",
+      "publieLe": "3 janvier 2025",
+      "tri": "2025-01",
+      "annees": [
+        2023,
+        2024
+      ],
+      "typePublication": "annuel"
+    },
+    "ES25": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "2025",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "description": "Bilan officiel de l’année 2025 : arrivées par la mer aux Canaries, toutes nationalités confondues.",
+      "limites": "Année civile. Ce bilan ne ventile pas les arrivées par nationalité.",
+      "publieLe": null,
+      "tri": "2025-12",
+      "annees": [
+        2025
+      ],
+      "typePublication": "annuel",
+      "anneeReference": 2025
+    },
+    "ES26": {
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "periode": "Janvier–novembre 2025 et 2026",
+      "langue": "espagnol",
+      "categorie": "Statistiques officielles",
+      "nature": "Arrivées enregistrées en Espagne",
+      "recupere": false,
+      "description": "Bulletin cumulé au 30 novembre 2026 : personnes et embarcations arrivées aux Canaries, comparées à la même période de 2025 (page 7).",
+      "limites": "Données provisoires, à comparer seulement à date égale.",
+      "publieLe": null,
+      "tri": "2026-11",
+      "annees": [
+        2025,
+        2026
+      ],
+      "typePublication": "intermediaire",
+      "provisoire": true
+    },
+    "CIL25": {
+      "groupe": "CILMI",
+      "periode": "2024–2025",
+      "langue": "français",
+      "categorie": "Statistiques officielles",
+      "nature": "Sénégalais arrivés aux Canaries",
+      "recupere": false,
+      "description": "Dépêche de l’Agence de presse sénégalaise qui rapporte les chiffres du CCADM sur les ressortissants sénégalais arrivés aux Canaries en 2024 et en 2025.",
+      "limites": "Source secondaire : le tableau d’origine du CCADM n’a pas été obtenu. Le chiffre porte sur la nationalité, quel que soit le pays d’embarquement.",
+      "publieLe": null,
+      "tri": "2025-12",
+      "annees": [
+        2024,
+        2025
+      ],
+      "typePublication": "annuel"
+    },
+    "CILB": {
+      "groupe": "CILMI",
+      "periode": "3 septembre 2024 – 31 décembre 2025 · chiffres utilisés pour 2025",
+      "langue": "français",
+      "categorie": "Bilan institutionnel",
+      "nature": "Actions de l’État sénégalais",
+      "recupere": false,
+      "description": "Bilan des actions du comité : personnes interpellées et embarcations arraisonnées au Sénégal.",
+      "limites": "Valeurs relevées sur les compteurs du site officiel ; le rapport complet n’a pas été obtenu.",
+      "publieLe": null,
+      "tri": "2025-12",
+      "annees": [
+        2024,
+        2025
+      ],
+      "typePublication": "annuel"
+    },
+    "OIM-AM": {
+      "groupe": "OIM",
+      "periode": "Avril–mai 2026",
+      "langue": "français",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "description": "Bulletin du suivi des zones de départ : départs signalés par les points focaux, nationalités, hommes, femmes et enfants, carte des lieux de départ.",
+      "limites": "Observations des points focaux : la couverture du littoral est partielle et la ventilation par sexe et âge incomplète.",
+      "publieLe": null,
+      "tri": "2026-05",
+      "annees": [
+        2026
+      ],
+      "typePublication": "bulletin"
+    },
+    "OIM-FM": {
+      "groupe": "OIM",
+      "periode": "Février–mars 2026",
+      "langue": null,
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "description": "Bulletin du suivi des zones de départ : départs signalés par les points focaux, nationalités, hommes, femmes et enfants, carte des lieux de départ.",
+      "limites": "Observations des points focaux : la couverture du littoral est partielle.",
+      "publieLe": null,
+      "tri": "2026-03",
+      "annees": [
+        2026
+      ],
+      "typePublication": "bulletin"
+    },
+    "OIM-DJ": {
+      "groupe": "OIM",
+      "periode": "Décembre 2025 – janvier 2026",
+      "langue": "anglais",
+      "categorie": "Bulletin de suivi",
+      "nature": "Départs signalés sur le littoral",
+      "recupere": false,
+      "description": "Bulletin du suivi des zones de départ : profil agrégé des personnes observées et carte des lieux de départ.",
+      "limites": "L’OIM indique que des incohérences empêchent de publier des pourcentages par nationalité pour cette période.",
+      "publieLe": null,
+      "tri": "2026-01",
+      "annees": [
+        2025,
+        2026
+      ],
+      "typePublication": "bulletin"
+    },
+    "CF23": {
+      "groupe": "Caminando Fronteras",
+      "periode": "2023",
+      "langue": null,
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "description": "Rapport annuel du collectif sur les personnes mortes ou disparues sur les routes migratoires vers l’Espagne, route par route.",
+      "limites": "Recensement associatif, distinct des statistiques officielles. Le sous-total de la route atlantique est inclus dans le total toutes routes.",
+      "publieLe": null,
+      "tri": "2023-12",
+      "annees": [
+        2023
+      ],
+      "typePublication": "annuel",
+      "anneeReference": 2023
+    },
+    "CF24": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 15 décembre 2024",
+      "langue": "français",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "description": "Rapport annuel du collectif sur les personnes mortes ou disparues sur les routes migratoires vers l’Espagne, route par route. Bilan arrêté au 15 décembre.",
+      "limites": "Recensement associatif, distinct des statistiques officielles. Le sous-total de la route atlantique est inclus dans le total toutes routes.",
+      "publieLe": "Décembre 2024",
+      "tri": "2024-12",
+      "annees": [
+        2024
+      ],
+      "typePublication": "annuel",
+      "anneeReference": 2024
+    },
+    "CF25": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 15 décembre 2025",
+      "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "description": "Rapport annuel du collectif sur les personnes mortes ou disparues sur les routes migratoires vers l’Espagne, route par route. Bilan arrêté au 15 décembre.",
+      "limites": "Recensement associatif, distinct des statistiques officielles. Le sous-total de la route atlantique est inclus dans le total toutes routes.",
+      "publieLe": "Décembre 2025",
+      "tri": "2025-12",
+      "annees": [
+        2025
+      ],
+      "typePublication": "annuel",
+      "anneeReference": 2025
+    },
+    "CF26": {
+      "groupe": "Caminando Fronteras",
+      "periode": "1er janvier – 31 mai 2026",
+      "langue": "espagnol",
+      "categorie": "Rapport associatif",
+      "nature": "Décès et disparitions documentés",
+      "recupere": true,
+      "description": "Bilan des cinq premiers mois de 2026 : personnes mortes ou disparues sur les routes migratoires vers l’Espagne.",
+      "limites": "Cinq mois seulement : ne se compare pas aux bilans annuels. Recensement associatif, distinct des statistiques officielles.",
+      "publieLe": "Juin 2026",
+      "tri": "2026-06",
+      "annees": [
+        2026
+      ],
+      "typePublication": "intermediaire",
+      "provisoire": true
+    },
+    "FRONTEX": {
+      "groupe": "Frontex",
+      "periode": "Détections mensuelles, janvier 2009 – octobre 2026 · édition du 2 décembre 2026",
+      "langue": "anglais",
+      "categorie": "Jeu de données",
+      "nature": "Détections aux frontières",
+      "recupere": true,
+      "description": "Jeu de données mensuel des détections de franchissements irréguliers des frontières, par route, type de frontière et nationalité.",
+      "limites": "Des détections, pas des personnes : une même personne peut être comptée plus d’une fois. L’année en cours est révisable.",
+      "publieLe": "2 décembre 2026 (édition utilisée)",
+      "tri": "2026-12",
+      "annees": null,
+      "typePublication": "mensuel"
+    },
+    "FRONTEX-CP": {
+      "groupe": "Frontex",
+      "periode": "Janvier – octobre 2026",
+      "langue": "anglais",
+      "categorie": "Communiqué",
+      "nature": "Détections aux frontières",
+      "recupere": false,
+      "description": "Communiqué mensuel de l’agence. Il fait état d’environ 5 100 détections sur la route ouest-africaine en octobre 2026, toutes nationalités confondues, soit quatre fois plus qu’en octobre 2025, et cite les Sénégalais parmi les principales nationalités.",
+      "limites": "Données préliminaires, arrondies et toutes nationalités confondues : le communiqué ne donne pas le nombre de ressortissants sénégalais. Il sert à contrôler le jeu de données mensuel, pas à l’alimenter.",
+      "publieLe": "13 novembre 2026",
+      "tri": "2026-11",
+      "annees": [
+        2026
+      ],
+      "typePublication": "intermediaire",
+      "provisoire": true
+    },
+    "HCR25": {
+      "groupe": "HCR",
+      "periode": "2025",
+      "langue": "anglais",
+      "categorie": "Tableau de bord",
+      "nature": "Arrivées par mer et par terre",
+      "recupere": false,
+      "description": "Tableau de bord des arrivées en Espagne par mer et par terre, par route et par nationalité.",
+      "limites": "Pour les nationalités, le HCR reprend les données de Frontex : ce n’est pas une confirmation indépendante. Aucun de ses chiffres n’alimente un graphique.",
+      "publieLe": null,
+      "tri": "2025-12",
+      "annees": [
+        2025
+      ],
+      "typePublication": "annuel",
+      "anneeReference": 2025
+    }
+  },
+  "sourcesComplementaires": [
+    {
+      "id": "FRONTEX-CP",
+      "organisme": "Frontex",
+      "publication": "Communiqué · franchissements irréguliers, dix premiers mois de 2026",
+      "urlOrigine": "https://www.frontex.europa.eu/media-centre/news/news-release/frontex-irregular-border-crossings-into-the-eu-down-29-in-the-first-ten-months-of-2026-Yj3qp4",
+      "urlControle": null
+    }
+  ],
+  "frontexStatutsMensuels": [
+    {
+      "mois": "2026-10",
+      "statut": "a_confirmer",
+      "motif": "Dans l’édition du 2 décembre 2026 du fichier, octobre 2026 vaut zéro pour toutes les nationalités de la route ouest-africaine, alors que le communiqué de Frontex du 13 novembre 2026 fait état d’environ 5 100 détections sur cette route ce mois-là.",
+      "references": [
+        "FRONTEX",
+        "FRONTEX-CP"
+      ],
+      "decideLe": "2026-12-13",
+      "reexamen": "Au prochain rafraîchissement du fichier Frontex"
+    }
+  ],
+  "sigles": [
+    {
+      "sigle": "APS",
+      "definition": "Agence de presse sénégalaise"
+    },
+    {
+      "sigle": "CCADM",
+      "definition": "Centre de collecte et d’analyse des données sur la migration, rattaché au CILMI"
+    },
+    {
+      "sigle": "CICR",
+      "definition": "Comité international de la Croix-Rouge, qui aide les familles à rechercher un proche"
+    },
+    {
+      "sigle": "CILEC",
+      "definition": "Comité interministériel de lutte contre l’émigration clandestine, nom du comité dans la stratégie nationale de 2022"
+    },
+    {
+      "sigle": "CILMI",
+      "definition": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "DAMT",
+      "definition": "Departure Areas Monitoring Tool, outil de suivi des zones de départ de l’OIM"
+    },
+    {
+      "sigle": "DNLT",
+      "definition": "Division nationale de lutte contre le trafic de migrants et pratiques assimilées (police, Sénégal)"
+    },
+    {
+      "sigle": "DPAF",
+      "definition": "Direction de la police de l’air et des frontières (Sénégal)"
+    },
+    {
+      "sigle": "DSN",
+      "definition": "Departamento de Seguridad Nacional, département de la sécurité nationale (Espagne)"
+    },
+    {
+      "sigle": "DTM",
+      "definition": "Displacement Tracking Matrix, matrice de suivi des déplacements de l’OIM"
+    },
+    {
+      "sigle": "Frontex",
+      "definition": "Agence européenne de garde-frontières et de garde-côtes"
+    },
+    {
+      "sigle": "HCR",
+      "definition": "Haut-Commissariat des Nations unies pour les réfugiés"
+    },
+    {
+      "sigle": "MMP",
+      "definition": "Missing Migrants Project, base de l’OIM sur les décès et disparitions en migration"
+    },
+    {
+      "sigle": "OIM",
+      "definition": "Organisation internationale pour les migrations"
+    },
+    {
+      "sigle": "SNLMI",
+      "definition": "Stratégie nationale de lutte contre la migration irrégulière (Sénégal)"
+    },
+    {
+      "sigle": "Détection",
+      "definition": "Franchissement irrégulier de frontière enregistré par Frontex. Une même personne peut être comptée plusieurs fois."
+    }
+  ],
+  "organismes": [
+    {
+      "id": "interieur-espagne",
+      "groupe": "Ministère espagnol de l’Intérieur",
+      "nom": "Ministère de l’Intérieur (Espagne)",
+      "sigle": null,
+      "description": "Administration espagnole qui enregistre les arrivées irrégulières sur le territoire. Ses bilans sont aussi relayés par le Département de la sécurité nationale (DSN).",
+      "donnees": "Personnes et embarcations arrivées par la mer, par zone d’arrivée, dont les îles Canaries.",
+      "perimetre": "Espagne. Les chiffres repris ici sont ceux des îles Canaries.",
+      "frequence": "Bulletin cumulé publié deux fois par mois.",
+      "limites": "Toutes nationalités confondues : ces bilans ne disent ni la nationalité, ni le pays de départ. Les chiffres de l’année en cours sont provisoires.",
+      "site": {
+        "libelle": "interior.gob.es",
+        "url": "https://www.interior.gob.es/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-arrivees-annuelles",
+          "libelle": "Arrivées annuelles aux Canaries"
+        },
+        {
+          "ancre": "fig-arrivees-a-date",
+          "libelle": "Arrivées à date égale"
+        }
+      ]
+    },
+    {
+      "id": "cilmi",
+      "groupe": "CILMI",
+      "nom": "Comité interministériel de lutte contre la migration irrégulière (Sénégal)",
+      "sigle": "CILMI",
+      "description": "Comité qui coordonne l’action de l’État sénégalais contre la migration irrégulière. Son centre de collecte et d’analyse des données sur la migration (CCADM) rassemble les données migratoires.",
+      "donnees": "Ressortissants sénégalais arrivés aux Canaries (chiffres du CCADM) ; personnes interpellées et embarcations arraisonnées au Sénégal.",
+      "perimetre": "Sénégal, et ressortissants sénégalais arrivés aux Canaries.",
+      "frequence": null,
+      "limites": "Les chiffres du CCADM ne sont connus que par une dépêche de l’APS ; leur date d’arrêté reste à confirmer. Les opérations sont relevées sur les compteurs du site officiel : le rapport complet n’a pas été obtenu.",
+      "site": {
+        "libelle": "cilmi.gouv.sn",
+        "url": "https://cilmi.gouv.sn/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-ecarts-senegalais",
+          "libelle": "Ressortissants sénégalais : deux mesures"
+        },
+        {
+          "ancre": "fig-operations",
+          "libelle": "Opérations recensées au Sénégal"
+        }
+      ]
+    },
+    {
+      "id": "oim",
+      "groupe": "OIM",
+      "nom": "Organisation internationale pour les migrations",
+      "sigle": "OIM",
+      "description": "Organisme des Nations unies. Au Sénégal, son dispositif de suivi des déplacements (DTM) publie le suivi des zones de départ (DAMT).",
+      "donnees": "Départs signalés par des points focaux sur le littoral : personnes, embarcations, nationalités, hommes, femmes et enfants, lieux de départ.",
+      "perimetre": "Littoral sénégalais, dans les localités couvertes par les points focaux.",
+      "frequence": "Un bulletin tous les deux mois pour les trois périodes exploitées (décembre 2025 à mai 2026).",
+      "limites": "Observation partielle : elle ne donne pas le total des départs. Les départs empêchés ne sont pas comptés. Certaines ventilations ne sont pas publiées pour toutes les périodes.",
+      "site": {
+        "libelle": "dtm.iom.int",
+        "url": "https://dtm.iom.int/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-departs-signales",
+          "libelle": "Départs signalés"
+        },
+        {
+          "ancre": "fig-nationalites",
+          "libelle": "Nationalités au départ"
+        },
+        {
+          "ancre": "fig-hommes-femmes-enfants",
+          "libelle": "Hommes, femmes et enfants"
+        },
+        {
+          "ancre": "carte",
+          "libelle": "Carte des lieux de départ"
+        }
+      ]
+    },
+    {
+      "id": "caminando-fronteras",
+      "groupe": "Caminando Fronteras",
+      "nom": "Caminando Fronteras",
+      "sigle": null,
+      "description": "Collectif qui recense les personnes mortes ou disparues sur les routes migratoires vers l’Espagne, à partir des alertes reçues et des familles.",
+      "donnees": "Victimes documentées, décès et disparitions réunis, route par route.",
+      "perimetre": "Routes migratoires vers l’Espagne ; la route atlantique vers les Canaries y est isolée.",
+      "frequence": "Un rapport annuel, complété en 2026 par un bilan des cinq premiers mois.",
+      "limites": "Recensement associatif, distinct des statistiques officielles : il ne compte que les cas dont le collectif a eu connaissance. Les périodes couvertes n’ont pas toutes la même durée.",
+      "site": {
+        "libelle": "caminandofronteras.org",
+        "url": "https://caminandofronteras.org/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-bilan-humain",
+          "libelle": "Bilan humain sur la route des Canaries"
+        },
+        {
+          "ancre": "fig-bilan-humain-routes",
+          "libelle": "Répartition par route, bilan provisoire compris"
+        }
+      ]
+    },
+    {
+      "id": "frontex",
+      "groupe": "Frontex",
+      "nom": "Agence européenne de garde-frontières et de garde-côtes",
+      "sigle": "Frontex",
+      "description": "Agence de l’Union européenne qui publie les détections de franchissements irréguliers de ses frontières extérieures.",
+      "donnees": "Détections mensuelles par route, type de frontière et nationalité.",
+      "perimetre": "Frontières extérieures de l’Union européenne. Série reprise ici : route ouest-africaine, voie maritime, nationalité sénégalaise.",
+      "frequence": "Jeu de données mis à jour chaque mois.",
+      "limites": "Des détections, pas des personnes : une même personne peut être comptée plus d’une fois. La série ne mesure ni les départs du Sénégal, ni les arrivées toutes nationalités. L’année en cours est révisable.",
+      "site": {
+        "libelle": "frontex.europa.eu",
+        "url": "https://www.frontex.europa.eu/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-frontex-senegal",
+          "libelle": "Détections mensuelles"
+        },
+        {
+          "ancre": "fig-ecarts-senegalais",
+          "libelle": "Ressortissants sénégalais : deux mesures"
+        }
+      ]
+    },
+    {
+      "id": "hcr",
+      "groupe": "HCR",
+      "nom": "Haut-Commissariat des Nations unies pour les réfugiés",
+      "sigle": "HCR",
+      "description": "Agence des Nations unies. Son bureau en Espagne publie un tableau de bord des arrivées par mer et par terre.",
+      "donnees": "Arrivées en Espagne par route et par nationalité.",
+      "perimetre": "Espagne.",
+      "frequence": null,
+      "limites": "Pour les nationalités, le HCR reprend les données de Frontex. Il est cité pour le recoupement : aucun de ses chiffres n’alimente un graphique.",
+      "site": {
+        "libelle": "data.unhcr.org",
+        "url": "https://data.unhcr.org/"
+      },
+      "figures": [
+        {
+          "ancre": "fig-ecarts-senegalais",
+          "libelle": "Ressortissants sénégalais : deux mesures"
+        }
+      ]
+    }
+  ],
+  "glossaire": [
+    {
+      "terme": "APS",
+      "developpe": "Agence de presse sénégalaise",
+      "definition": "Agence de presse publique. Elle a relayé les chiffres du CCADM sur les Sénégalais arrivés aux Canaries."
+    },
+    {
+      "terme": "CCADM",
+      "developpe": "Centre de collecte et d’analyse des données sur la migration",
+      "definition": "Centre du CILMI qui rassemble et analyse les données migratoires."
+    },
+    {
+      "terme": "CICR",
+      "developpe": "Comité international de la Croix-Rouge",
+      "definition": "Aide les familles à rechercher un proche et à rétablir le contact."
+    },
+    {
+      "terme": "CILEC",
+      "developpe": "Comité interministériel de lutte contre l’émigration clandestine",
+      "definition": "Ancien nom du comité, tel qu’il figure dans la stratégie nationale de 2022."
+    },
+    {
+      "terme": "CILMI",
+      "developpe": "Comité interministériel de lutte contre la migration irrégulière",
+      "definition": "Coordonne l’action de l’État sénégalais contre la migration irrégulière. Le CCADM en fait partie."
+    },
+    {
+      "terme": "DAMT",
+      "developpe": "Departure Areas Monitoring Tool (outil de suivi des zones de départ)",
+      "definition": "Outil de l’OIM qui documente les départs signalés depuis le littoral."
+    },
+    {
+      "terme": "DNLT",
+      "developpe": "Division nationale de lutte contre le trafic de migrants et pratiques assimilées",
+      "definition": "Service de la police sénégalaise chargé de la lutte contre le trafic de migrants."
+    },
+    {
+      "terme": "DPAF",
+      "developpe": "Direction de la police de l’air et des frontières",
+      "definition": "Service de la police sénégalaise chargé du contrôle aux frontières."
+    },
+    {
+      "terme": "DSN",
+      "developpe": "Departamento de Seguridad Nacional (Département de la sécurité nationale, Espagne)",
+      "definition": "Diffuse des bilans espagnols, notamment sur les arrivées par la mer."
+    },
+    {
+      "terme": "DTM",
+      "developpe": "Displacement Tracking Matrix (matrice de suivi des déplacements)",
+      "definition": "Dispositif de l’OIM qui recueille et analyse des données sur les mobilités. Le DAMT est l’un de ses outils."
+    },
+    {
+      "terme": "Frontex",
+      "developpe": "Agence européenne de garde-frontières et de garde-côtes",
+      "definition": "Publie chaque mois les détections de franchissements irréguliers des frontières extérieures de l’Union européenne."
+    },
+    {
+      "terme": "HCR",
+      "developpe": "Haut-Commissariat des Nations unies pour les réfugiés",
+      "definition": "Son bureau en Espagne publie un tableau de bord des arrivées, qui reprend Frontex pour les nationalités."
+    },
+    {
+      "terme": "MMP",
+      "developpe": "Missing Migrants Project (projet sur les migrants disparus)",
+      "definition": "Base de l’OIM sur les décès et disparitions en migration. Les incidents documentés ne couvrent pas tous les événements."
+    },
+    {
+      "terme": "OIM",
+      "developpe": "Organisation internationale pour les migrations",
+      "definition": "Organisme des Nations unies qui publie les bulletins de suivi des départs utilisés ici. IOM est son sigle anglais."
+    },
+    {
+      "terme": "SNLMI",
+      "developpe": "Stratégie nationale de lutte contre la migration irrégulière",
+      "definition": "Document sénégalais qui présente les priorités, les actions prévues et les indicateurs de suivi."
+    },
+    {
+      "terme": "Arrivée",
+      "developpe": null,
+      "definition": "Personne enregistrée à terre par les autorités espagnoles après une traversée. Ce chiffre ne dit ni la nationalité, ni le pays de départ."
+    },
+    {
+      "terme": "Cumul partiel",
+      "developpe": null,
+      "definition": "Total arrêté avant la fin de l’année, par exemple de janvier à novembre. Il ne se compare qu’au même cumul d’une autre année."
+    },
+    {
+      "terme": "Départ signalé",
+      "developpe": null,
+      "definition": "Embarcation dont le départ a été signalé à un point focal de l’OIM sur le littoral sénégalais. Les départs signalés ne donnent pas le total des départs."
+    },
+    {
+      "terme": "Détection",
+      "developpe": null,
+      "definition": "Franchissement irrégulier d’une frontière enregistré par Frontex. Une même personne peut être comptée plus d’une fois."
+    },
+    {
+      "terme": "Donnée provisoire",
+      "developpe": null,
+      "definition": "Chiffre de l’année en cours, que son éditeur peut encore réviser."
+    },
+    {
+      "terme": "Interpellation",
+      "developpe": null,
+      "definition": "Personne arrêtée par les autorités sénégalaises lors d’une opération contre la migration irrégulière. Ces opérations ne s’ajoutent pas aux départs signalés."
+    },
+    {
+      "terme": "Nationalité",
+      "developpe": null,
+      "definition": "Pays dont une personne est ressortissante, quel que soit le pays d’où elle a embarqué."
+    },
+    {
+      "terme": "Pays d’embarquement",
+      "developpe": null,
+      "definition": "Pays d’où part l’embarcation. Il ne se confond pas avec la nationalité des personnes à bord."
+    },
+    {
+      "terme": "Point focal",
+      "developpe": null,
+      "definition": "Personne relais de l’OIM dans une localité du littoral, qui signale les départs dont elle a connaissance."
+    },
+    {
+      "terme": "Route atlantique",
+      "developpe": null,
+      "definition": "Route maritime qui relie les côtes d’Afrique de l’Ouest aux îles Canaries. Frontex l’appelle « route ouest-africaine »."
+    },
+    {
+      "terme": "Victime documentée",
+      "developpe": null,
+      "definition": "Personne morte ou disparue recensée par Caminando Fronteras. Ses bilans réunissent décès et disparitions."
+    }
+  ]
+}

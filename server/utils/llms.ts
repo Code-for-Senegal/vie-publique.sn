@@ -99,7 +99,8 @@ export const getLlmsStats = defineCachedFunction(
         ...publishedFilter,
         current_appointment: {
           is_current: { _eq: true },
-          position_category: { _in: ['Ministre', "Secrétaire d'État"] },
+          status: { _eq: 'published' },
+          category: { slug: { _in: ['ministre', 'secretaire_etat'] } },
         },
       }),
     ]);
@@ -144,14 +145,15 @@ export const getLlmsStats = defineCachedFunction(
         readItems('public_persons', {
           fields: [
             'full_name',
-            'current_appointment.position_category',
+            'current_appointment.category.slug',
             'current_appointment.appointment_date',
           ],
           filter: {
             status: { _eq: 'published' },
             current_appointment: {
               is_current: { _eq: true },
-              position_category: { _in: ['Président de la République', 'Premier Ministre'] },
+              status: { _eq: 'published' },
+              category: { slug: { _in: ['presidence', 'premier_ministre'] } },
             },
           },
           limit: 5,
@@ -160,7 +162,7 @@ export const getLlmsStats = defineCachedFunction(
       type HeadOfState = {
         full_name: string;
         current_appointment?: {
-          position_category?: string;
+          category?: { slug?: string | null } | null;
           appointment_date?: string | null;
         } | null;
       };
@@ -169,9 +171,9 @@ export const getLlmsStats = defineCachedFunction(
           name: person.full_name,
           since: person.current_appointment?.appointment_date || null,
         };
-        if (person.current_appointment?.position_category === 'Président de la République') {
+        if (person.current_appointment?.category?.slug === 'presidence') {
           president = fact;
-        } else if (person.current_appointment?.position_category === 'Premier Ministre') {
+        } else if (person.current_appointment?.category?.slug === 'premier_ministre') {
           primeMinister = fact;
         }
       }
@@ -198,7 +200,7 @@ export const getLlmsStats = defineCachedFunction(
   },
   {
     maxAge: process.env.NODE_ENV === 'production' ? 60 * 60 : 0, // 1 h en prod
-    name: 'llms-stats-v2',
+    name: 'llms-stats-v4',
     getKey: () => 'all',
   },
 );
@@ -348,13 +350,14 @@ export const buildLlmsSections = (siteUrl: string, stats: LlmsStats): string => 
 - [Élections au Sénégal](${siteUrl}/elections-senegal) : données électorales, législation et guides
 - [Carte électorale](${siteUrl}/elections-senegal/carte-electorale) : circonscriptions nationales et de la diaspora
 - [Guide électoral](${siteUrl}/elections-senegal/guide-electoral) : comprendre le processus électoral sénégalais
-- [Résultats des législatives 2024](${siteUrl}/elections/legislatives/resultats) : résultats détaillés des élections législatives du 17 novembre 2024
+- [Résultats des législatives 2024](${siteUrl}/elections-senegal/dashboard/legislative/2024?tab=resultats) : résultats détaillés des élections législatives du 17 novembre 2024
 
 ## L'association
 
 - [Qui sommes-nous](${siteUrl}/a-propos/qui-sommes-nous) : mission, histoire et équipe de l'association Vie Publique
 - [Financement et indépendance](${siteUrl}/a-propos/financement-independance) : principes de financement et garanties d'indépendance éditoriale
 - [Gouvernance](${siteUrl}/a-propos/gouvernance) : fonctionnement et instances de l'association
+- [Recrutement](${siteUrl}/a-propos/recrutement) : offres d'emploi et de mission de l'association (postes ouverts et archives)
 - [Contact](${siteUrl}/contact) : signaler une erreur, proposer une contribution, demander un accès aux données`;
 };
 

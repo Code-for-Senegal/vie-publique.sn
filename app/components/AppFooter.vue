@@ -1,26 +1,9 @@
 <script setup lang="ts">
-import { lab } from 'd3';
+import { MAIN_FOOTER_SOCIAL_LINKS } from '~/config/social-links';
 
 const currentYear = new Date().getFullYear();
-const { fullVersion } = useAppVersion();
 
-const linksSocial = [
-  {
-    label: 'Linkedin',
-    to: 'https://www.linkedin.com/company/vie-publique-sn',
-    icon: 'i-simple-icons-linkedin', // Exemple d'icône, peut être ajusté selon votre bibliothèque d'icônes
-  },
-  {
-    label: 'Twitter',
-    to: 'https://twitter.com/ViePubliqueSN',
-    icon: 'i-simple-icons-x',
-  },
-  {
-    label: 'Facebook',
-    to: 'https://www.facebook.com/ViePubliqueSenegal',
-    icon: 'i-simple-icons-facebook',
-  },
-];
+const linksSocial = MAIN_FOOTER_SOCIAL_LINKS;
 const links = [
   {
     label: 'À Propos',
@@ -38,13 +21,9 @@ const links = [
     label: 'Règles de confidentialité',
     to: '/a-propos/confidentialite',
   },
-  // {
-  //   label: "Recrutement",
-  //   to: "/a-propos/recrutement",
-  // },
   {
-    label: 'Financement & indépendance',
-    to: '/a-propos/financement-independance',
+    label: 'Recrutement',
+    to: '/a-propos/recrutement',
   },
   {
     label: 'Flux RSS',

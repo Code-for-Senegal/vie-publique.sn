@@ -58,6 +58,57 @@ Renforcer le poids de Vie-Publique.sn dans les réponses des moteurs et des LLM
       à rafraîchir périodiquement (les abonnés cumulés sont dynamiques via `vp_social_stats`)
 - [x] Date de fondation tranchée : **2024** — llms.txt harmonisé (juil. 2026)
 
+## 5. `<h1>` masqué sur mobile — indexation mobile-first (nov. 2026)
+
+**Constat.** Les pages détail ont deux en-têtes dans le DOM : une barre collante
+`md:hidden` (titre en `<p>`) et un hero `hidden md:block` (le `<h1>`). C'est un choix
+assumé pour respecter « un seul `<h1>` par page » (CLAUDE.md § SEO règle 8).
+
+**Mais** Google indexe en **mobile-first** : il rend la page en largeur mobile, où le
+hero est en `display:none`. Le `<h1>` lui est donc servi **masqué**. Le texte reste
+dans le HTML et Google le lit, mais il peut le pondérer plus faiblement — et aucune
+page ne présente alors de titre de niveau 1 *visible*.
+
+**Vérifié dans le navigateur** (fenêtre < 768 px) sur deux rubriques distinctes :
+
+```js
+const h1 = document.querySelector('h1');
+h1.offsetParent === null   // true  -> masqué
+// ancêtre masquant : class="hidden md:block"
+```
+
+- `budget-senegal/[slug]` → `h1.offsetParent === null`
+- `actualites/[id]/[slug]` → idem
+
+**Pages concernées** (détection heuristique sur l'imbrication des balises, à reconfirmer
+page par page dans le navigateur — 8 sur les 12 qui utilisent l'en-tête double) :
+
+- [ ] `actualites/[id]/[slug]`
+- [ ] `assemblee-nationale/actualites/[id]/[slug]`
+- [ ] `assemblee-nationale/bureau`
+- [ ] `budget-senegal/[slug]`
+- [ ] `budget-senegal/ministeres`
+- [ ] `budget-senegal/institutions`
+- [ ] `budget-senegal/glossaire`
+- [ ] `conseil-des-ministres/[id]/[slug]`
+
+_(`assemblee-nationale/{index, bureau, commissions, groupes}` : `commissions/*`,
+`groupes/index` et `index` ressortent avec un h1 visible — à ne pas toucher.)_
+
+**Correction envisagée** : inverser les rôles — le titre de la barre mobile devient le
+`<h1>`, le hero desktop passe en `<p>`. Le nombre de `<h1>` reste à 1, mais celui qui
+est servi à Googlebot devient le **visible**.
+
+⚠️ Ne PAS se contenter d'ajouter un second `<h1>` : on repasserait à 2 H1, ce que la
+règle 8 interdit (les deux en-têtes coexistent dans le DOM, le CSS n'en retire aucun).
+
+⚠️ Impact faible et non mesuré : le nom de l'entité est déjà dans le `<title>`,
+l'`og:title` et le JSON-LD, donc le signal n'est pas perdu. À traiter comme une
+amélioration, pas comme une urgence.
+
+**Vérification après correction** : `curl -s <url> | grep -o "<h1" | wc -l` → **1**,
+ET `h1.offsetParent !== null` en fenêtre mobile.
+
 ---
 
 ## Déjà fait (pour mémoire)

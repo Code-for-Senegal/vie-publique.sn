@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { CorruptionDashboardResponse } from '~~/types/corruption';
 
+// En-tête seul, sans pied de page ni navigation mobile (voir layouts/dashboard.vue).
+definePageMeta({ layout: 'dashboard' });
 
 // ─── Feature flag guard ──────────────────────────────────────────────
 // const { isFeatureEnabled } = useFeatureFlags();
@@ -161,10 +163,8 @@ function handleTabClick(tab: (typeof tabs)[number]) {
 
       <!-- Content — Tableau de bord -->
       <div v-if="dashboard" v-show="activeTab === 'dashboard'" class="space-y-6">
-
         <!-- Top Section: Grid 2/3 + 1/3 -->
         <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-
           <!-- Left Column (2/3) -->
           <div class="flex flex-col gap-6 lg:col-span-8">
             <!-- Score Hero -->
@@ -192,7 +192,9 @@ function handleTabClick(tab: (typeof tabs)[number]) {
         <!-- Bottom Section: Signaux (Full) + Actions (Full) -->
         <div class="space-y-6">
           <!-- Signaux d'alerte (Wide) -->
-          <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800/50">
+          <div
+            class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800/50"
+          >
             <div class="mb-6 flex items-center justify-between">
               <h3 class="text-lg font-bold text-gray-900 dark:text-white">Signaux d'alerte</h3>
               <NuxtLink
@@ -206,7 +208,9 @@ function handleTabClick(tab: (typeof tabs)[number]) {
           </div>
 
           <!-- Actions Citoyennes (Separate Block) -->
-          <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800/50">
+          <div
+            class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800/50"
+          >
             <DashboardCorruptionCitizenActions />
           </div>
         </div>

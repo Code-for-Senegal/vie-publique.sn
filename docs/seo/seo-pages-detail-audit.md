@@ -51,6 +51,29 @@ propre affiche quand même l'image générique `share-linkedin.png`.
 
 ---
 
+### Règle 6 — En LOCAL, `robots` sort en `noindex, nofollow` : ce n'est PAS un bug
+
+`@nuxtjs/robots` désindexe tout site qu'il ne reconnaît pas comme la production. Sur un
+build lancé en local, des pages parfaitement indexables sortent donc en
+`noindex, nofollow`. Constaté en nov. 2026 sur `/budget-senegal/ministeres` et
+`/budget-senegal/institutions` — **alors que la production les sert bien en
+`index, follow`** :
+
+```bash
+# local (build de prod servi sur localhost) -> noindex, nofollow
+curl -s "http://localhost:3000/budget-senegal/ministeres" | grep -o 'name="robots"[^>]*'
+
+# production -> index, follow, max-image-preview:large, ...
+curl -s "https://www.vie-publique.sn/budget-senegal/ministeres" | grep -o 'name="robots"[^>]*'
+```
+
+**Indice qui confirme l'artefact** : le `canonical` pointe sur `http://localhost:3000/...`
+au lieu du domaine canonique. Si le canonical est local, le `robots` l'est aussi.
+
+→ Corollaire de la Règle 0 : **ne jamais conclure à une désindexation depuis un build
+local.** Ne pas « corriger » en ajoutant un `robots` en dur dans la page : on écraserait
+le comportement correct de la production.
+
 ## 1. Comment c'est testé
 
 On récupère le HTML **réellement servi par le serveur** (ce que voit un crawler), pas le DOM après JS :

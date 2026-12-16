@@ -1,13 +1,10 @@
 /// <reference lib="WebWorker" />
 /// <reference types="vite/client" />
-import {
-  cleanupOutdatedCaches,
-  precacheAndRoute,
-} from "workbox-precaching";
-import { NavigationRoute, registerRoute, setCatchHandler } from "workbox-routing";
-import { NetworkFirst, CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
-import { CacheableResponsePlugin } from "workbox-cacheable-response";
-import { ExpirationPlugin } from "workbox-expiration";
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { NavigationRoute, registerRoute, setCatchHandler } from 'workbox-routing';
+import { NetworkFirst, CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
+import { CacheableResponsePlugin } from 'workbox-cacheable-response';
+import { ExpirationPlugin } from 'workbox-expiration';
 
 declare let self: ServiceWorkerGlobalScope;
 
@@ -74,6 +71,11 @@ if (import.meta.env.PROD) {
       // Laisser passer les réponses OK
       if (response.ok) return response;
 
+      // Laisser passer les redirections (301/302). Une navigation est fetchée en
+      // redirect: 'manual' : la réponse est « opaqueredirect » (status 0, ok = false), ce
+      // n'est PAS une erreur. C'est le navigateur qui suit la redirection ensuite.
+      if (response.type === 'opaqueredirect') return response;
+
       // Seulement pour les navigations (pages HTML)
       if (request.mode !== 'navigate') return response;
 
@@ -82,8 +84,11 @@ if (import.meta.env.PROD) {
       try {
         const cache = await caches.open(CACHE_NAMES.HTML);
 
-        // Essayer la même URL (ignoreSearch pour gérer les query params UTM de la PWA)
-        const cached = await cache.match(request, { ignoreSearch: true });
+        // Essayer d'abord la même adresse, paramètres compris (un mode d'affichage demandé par
+        // paramètre — `?compat=1` sur /migrations — ne doit pas recevoir une autre variante),
+        // puis sans les paramètres (query params UTM de la PWA).
+        const cached =
+          (await cache.match(request)) ?? (await cache.match(request, { ignoreSearch: true }));
         if (cached) {
           console.log('[SW] Fallback : page cachée servie');
           return cached;
@@ -117,7 +122,7 @@ if (import.meta.env.PROD) {
         new CacheableResponsePlugin({ statuses: [200] }),
         new ExpirationPlugin({ maxEntries: 100 }),
       ],
-    })
+    }),
   );
 
   // Cache des API avec timeout
@@ -132,7 +137,7 @@ if (import.meta.env.PROD) {
         new ExpirationPlugin({ maxEntries: 150, maxAgeSeconds: 3600 }),
       ],
       networkTimeoutSeconds: 5,
-    })
+    }),
   );
 
   // Cache des images locales (icônes, logos, assets statiques du build)
@@ -152,7 +157,7 @@ if (import.meta.env.PROD) {
           maxAgeSeconds: 30 * 24 * 60 * 60, // 30 jours
         }),
       ],
-    })
+    }),
   );
 
   // Assets statiques (JS, CSS) — CacheFirst car hashés par Nuxt (/_nuxt/BxOFP-3D.js)
@@ -160,9 +165,7 @@ if (import.meta.env.PROD) {
   // Cache HIT → sert en < 1ms. Cache MISS (nouveau hash après déploiement) → réseau → cache.
   // C'est la stratégie correcte pour les fichiers immuables : pas de requête réseau inutile.
   registerRoute(
-    ({ request }) =>
-      request.destination === 'script' ||
-      request.destination === 'style',
+    ({ request }) => request.destination === 'script' || request.destination === 'style',
     new CacheFirst({
       cacheName: CACHE_NAMES.STATIC,
       plugins: [
@@ -172,14 +175,12 @@ if (import.meta.env.PROD) {
           maxAgeSeconds: 30 * 24 * 60 * 60, // 30 jours — assets hashés, jamais périmés
         }),
       ],
-    })
+    }),
   );
 
   // Cache des assets du CMS (images et médias externes)
   registerRoute(
-    ({ url }) =>
-      url.origin === 'https://cms.vie-publique.sn' &&
-      url.pathname.startsWith('/assets'),
+    ({ url }) => url.origin === 'https://cms.vie-publique.sn' && url.pathname.startsWith('/assets'),
     new StaleWhileRevalidate({
       cacheName: CACHE_NAMES.CMS_ASSETS,
       plugins: [
@@ -189,7 +190,7 @@ if (import.meta.env.PROD) {
           maxAgeSeconds: 30 * 24 * 60 * 60, // 30 jours
         }),
       ],
-    })
+    }),
   );
 
   // Cache des images CMS via proxy local (/cms/ et /medias/)
@@ -201,8 +202,7 @@ if (import.meta.env.PROD) {
     ({ url, request }) =>
       request.mode !== 'navigate' &&
       request.destination === 'image' &&
-      (url.pathname.startsWith('/cms/') ||
-       url.pathname.startsWith('/medias/')),
+      (url.pathname.startsWith('/cms/') || url.pathname.startsWith('/medias/')),
     new StaleWhileRevalidate({
       cacheName: CACHE_NAMES.CMS_ASSETS,
       plugins: [
@@ -212,7 +212,7 @@ if (import.meta.env.PROD) {
           maxAgeSeconds: 30 * 24 * 60 * 60, // 30 jours
         }),
       ],
-    })
+    }),
   );
 
   // Cache des fichiers CMS non-image via proxy local (/cms/ et /medias/)
@@ -221,8 +221,7 @@ if (import.meta.env.PROD) {
     ({ url, request }) =>
       request.mode !== 'navigate' &&
       request.destination !== 'image' &&
-      (url.pathname.startsWith('/cms/') ||
-       url.pathname.startsWith('/medias/')),
+      (url.pathname.startsWith('/cms/') || url.pathname.startsWith('/medias/')),
     new NetworkFirst({
       cacheName: CACHE_NAMES.CMS_ASSETS,
       plugins: [
@@ -233,7 +232,7 @@ if (import.meta.env.PROD) {
         }),
       ],
       networkTimeoutSeconds: 10, // Timeout généreux pour les gros fichiers
-    })
+    }),
   );
 
   // Navigation principale — NetworkFirst avec fallback intelligent
@@ -253,13 +252,13 @@ if (import.meta.env.PROD) {
         ],
         networkTimeoutSeconds: 8,
       }),
-      { allowlist: [/.*/] }
-    )
+      { allowlist: [/.*/] },
+    ),
   );
 
   // Google Fonts
   registerRoute(
-    ({url}) => url.host.startsWith('fonts.g'),
+    ({ url }) => url.host.startsWith('fonts.g'),
     new CacheFirst({
       cacheName: CACHE_NAMES.FONTS,
       plugins: [
@@ -268,24 +267,22 @@ if (import.meta.env.PROD) {
           maxAgeSeconds: 60 * 24 * 60 * 60, // 60 jours
         }),
         new CacheableResponsePlugin({
-          statuses: [0, 200]
+          statuses: [0, 200],
         }),
       ],
-    })
+    }),
   );
 
   // Ignorer les scripts tiers (instant.page, analytics, etc.)
   registerRoute(
-    ({url}) =>
+    ({ url }) =>
       url.host === 'instant.page' ||
       url.host.includes('google-analytics') ||
       url.host.includes('googletagmanager'),
     new NetworkFirst({
       networkTimeoutSeconds: 3,
-      plugins: [
-        new CacheableResponsePlugin({ statuses: [0, 200] }),
-      ],
-    })
+      plugins: [new CacheableResponsePlugin({ statuses: [0, 200] })],
+    }),
   );
 
   // Handler global de dernier recours — quand réseau ET cache échouent totalement
@@ -309,26 +306,27 @@ if (import.meta.env.PROD) {
 // plutôt qu'une page d'erreur.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then(cacheNames =>
+    caches
+      .keys()
+      .then((cacheNames) =>
         Promise.all(
           cacheNames
-            .filter(name => !KNOWN_CACHES.has(name) && !name.startsWith('workbox-precache'))
-            .map(name => {
+            .filter((name) => !KNOWN_CACHES.has(name) && !name.startsWith('workbox-precache'))
+            .map((name) => {
               console.log(`[SW] Purge ancien cache inconnu : ${name}`);
               return caches.delete(name);
-            })
-        )
+            }),
+        ),
       )
       .then(() => self.clients.claim())
       .then(() => {
         // Notifier les clients qu'une mise à jour est active
-        self.clients.matchAll({ type: 'window' }).then(clients => {
-          clients.forEach(client => {
+        self.clients.matchAll({ type: 'window' }).then((clients) => {
+          clients.forEach((client) => {
             client.postMessage({ type: 'SW_UPDATED' });
           });
         });
-      })
+      }),
   );
 });
 
@@ -345,7 +343,7 @@ self.addEventListener('message', (event) => {
   1. Firebase FCM: { notification: { title, body }, data: { url } }
   2. Custom: { title, body, openUrl }
 */
-self.addEventListener('push', event => {
+self.addEventListener('push', (event) => {
   if (!event.data) return;
 
   try {
@@ -389,7 +387,7 @@ self.addEventListener('push', event => {
           openUrl,
           timestamp: Date.now(),
         },
-      })
+      }),
     );
   } catch {
     event.waitUntil(
@@ -398,7 +396,7 @@ self.addEventListener('push', event => {
         icon: '/pwa-192x192.png',
         badge: '/badge-72x72.png',
         tag: 'vpsn-notification',
-      })
+      }),
     );
   }
 });
@@ -406,7 +404,7 @@ self.addEventListener('push', event => {
 /*
   Gestion des événements de notification
 */
-self.addEventListener('notificationclick', event => {
+self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   if (event.action === 'close') return;
@@ -414,7 +412,7 @@ self.addEventListener('notificationclick', event => {
   const targetUrl = event.notification.data?.openUrl || event.notification.data?.url || '/';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       // Chercher un onglet existant du site
       for (const client of clients) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
@@ -424,11 +422,11 @@ self.addEventListener('notificationclick', event => {
       }
       // Sinon ouvrir une nouvelle fenêtre
       return self.clients.openWindow(targetUrl);
-    })
+    }),
   );
 });
 
-self.addEventListener('notificationclose', _event => {
+self.addEventListener('notificationclose', (_event) => {
   // Analytics hook possible ici
 });
 
@@ -440,10 +438,10 @@ self.addEventListener('notificationclose', _event => {
 self.addEventListener('pushsubscriptionchange', (event: Event) => {
   const pushEvent = event as ExtendableEvent;
   pushEvent.waitUntil(
-    self.clients.matchAll({ type: 'window' }).then(clients => {
-      Array.from(clients).forEach(client => {
+    self.clients.matchAll({ type: 'window' }).then((clients) => {
+      Array.from(clients).forEach((client) => {
         client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' });
       });
-    })
+    }),
   );
 });

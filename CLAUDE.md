@@ -50,6 +50,133 @@ cd test/locust && locust       # Run load tests (Python required)
 
 4. **Type Definitions**: Centralized in `/types/` with separate files for each domain (assembly.ts, budget.ts, election.ts).
 
+### Layouts & habillage du site (IMPORTANT)
+
+L'en-tête, le pied de page et la navigation mobile vivent dans les **layouts** (`app/layouts/`),
+**pas** dans `app/app.vue` (qui ne garde que le global : indicateur de chargement, toasts, PWA).
+
+| Layout | Habillage | Pages |
+| --- | --- | --- |
+| `default` | en-tête + pied de page + nav mobile | toutes, sauf mention contraire |
+| `fullscreen` | en-tête seul, contenu sur toute la hauteur | cartes, tableaux de bord, conversations `/chat/<variante>` |
+| `dashboard` | en-tête seul, contenu centré qui défile | `/dashboard/conseil-ministre`, `/dashboard/corruption/**` |
+| `migrations` | **habillage et thème propres** à la section | `/migrations/**` |
+
+- Une page plein écran se déclare par `definePageMeta({ layout: 'fullscreen' })` — il n'y a plus
+  de test sur le chemin dans `app.vue`.
+- **Section à habillage propre** (modèle : `app/layouts/migrations.vue`) : un layout + une classe
+  de thème posée sur `<html>` via `useHead({ htmlAttrs })`, styles préfixés par cette classe.
+  Détail : `docs/modules/migrations/observatoire-migrations.md`.
+- ⚠️ Dans un layout, garder le `<div>` qui entoure `<AppHeader>` : c'est lui qui empêche
+  l'en-tête `sticky` de recouvrir les barres collantes des pages.
+
+### Observatoire des migrations irrégulières (`/migrations`) — LIRE AVANT D'Y TOUCHER
+
+> **Doc de référence, à lire en entier avant toute modification de la section :**
+> `docs/modules/migrations/observatoire-migrations.md` (état, fichiers, mise à jour des données,
+> règles de lecture, décisions prises, reste à faire). **La tenir à jour dans le même commit**
+> que tout changement de règle, de structure ou de périmètre.
+
+Règles qui ne se devinent pas dans le code :
+
+- **Nom** : « Observatoire des migrations irrégulières », lu partout depuis `MIGRATIONS_NAME`
+  (`app/config/migrations.ts`) — ne jamais le réécrire en dur. Périmètre actuel : la seule route
+  atlantique vers les Canaries ; d'autres routes viendront plus tard, rien n'est développé pour elles.
+
+- **Quatre pages générales + les fiches**, toutes dans le layout `migrations` : `/migrations`
+  (tableau de bord, 7 sections au défilement continu, centré sur les données),
+  `/migrations/ressources` (bibliothèque, catalogue des sources, méthodologie, glossaire),
+  `/migrations/visages` (annuaire) et `/migrations/visages/<slug>`, `/migrations/evenements`
+  (chronologie) et `/migrations/evenements/<slug>`. Ancres publiques stables
+  (`app/config/migrations.ts`) ; pas d'onglets qui remplacent une page, pas de défilement
+  capturé. `/migrations/actualites` n'existe pas.
+- **Événements** : `validation = publie` dans `evenements.csv` → `evenements.json` (public) ;
+  `brouillon` → `evenements-brouillons.json`, chargé **uniquement** en développement
+  (`useMigrationsEvents`). Fiche en JSON-LD `Article`, jamais `Event`. Une photo qui montre le
+  lieu et non le fait = `photo_illustration = oui` (mention « Photo d’illustration » toujours affichée
+  sur la fiche, avec légende et crédit ; pas sur les vignettes de la chronologie).
+- **Chaque route ne charge que ses données** : `bibliotheque.json` = Ressources seulement ;
+  `portraits.json` (récits) = fiche seulement, par `import()` dans `useAsyncData` ; le tableau
+  de bord ne reçoit que 8 cartes de `portraits-index.json` (et les quatre vignettes du bandeau). Liens entre pages via
+  `MigrationsNavLink` (`prefetch-on="interaction"`), sinon Nuxt précharge l'autre page.
+- **Données = instantané local** `app/assets/data/migrations/snapshot.json`, produit par
+  `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
+  dans la page, jamais de lien Drive ni de note interne dans le rendu ou les exports.
+- **Ne jamais mélanger les sources** : pas de taux de mortalité, pas d'addition ni de moyenne
+  CILMI / Frontex, année complète ≠ cumul partiel, zéro ≠ donnée absente ≠ donnée à confirmer
+  (`frontexStatutsMensuels` : décision saisie mois par mois, valeur brute intacte, jamais
+  automatique sur les zéros, à réexaminer à chaque nouveau fichier Frontex), pas d'effectif
+  recalculé depuis un pourcentage.
+- **Périodes** : toute mise en forme passe par `shared/migrations-periods.ts` (court « 2025 »,
+  intermédiaire « Janv. – mai 2026 », détaillé). Un bilan n'est « annuel » que si sa source le
+  déclare (`typePublication` dans `editorial.json`), jamais parce qu'il finit en décembre ; un
+  bilan arrêté au 15 décembre n'est jamais appelé année civile. Libellés d'origine intacts dans
+  les données, tableaux, CSV et la page Ressources.
+- **Bilan humain (section 03)** : le bloc d'ouverture montre le bilan le plus récent par période
+  couverte (`latestTollPeriod`), avec sa période et son statut au-dessus du chiffre ; le graphique
+  d'évolution ne reçoit que les bilans **annuels** ; un bilan provisoire n'apparaît que dans la
+  répartition par route, à part. Jamais d'évolution calculée entre un bilan partiel et un annuel.
+- **Thème** : identité **bleu océan + blanc** (V2), forcée en clair. Couleurs en variables CSS
+  `--obs-*` dans `app/layouts/migrations.vue` ; un bloc sombre = classe `obs-dark` (mêmes
+  variables, autres valeurs). Gris réservé aux données inconnues. Les règles dark mode du site
+  ne s'appliquent PAS à cette section.
+- **Portraits : statut `signale`** = signalement daté repris tel quel, toujours affiché avec son
+  mois (« Signalé sans nouvelles en octobre 2024 »), jamais comme la situation actuelle. Récit
+  facultatif : ne jamais en rédiger un pour remplir une fiche. Pas de fiche sans âge confirmé majeur.
+- **Portraits et événements** : uniquement des contenus validés, à travers les adaptateurs en
+  liste blanche de `shared/migrations-editorial.ts`. Jamais de collecte sur les réseaux, jamais
+  de contact familial, de preuve d'accord ni de fiche de mineur dans le dépôt ou le HTML.
+- **Carte (section 05)** : trois vues dans l'ordre Départs au Sénégal (défaut) · Événements ·
+  Route atlantique ; identifiants d'URL `vue=departs|evenements|route` inchangés. Zoom et
+  déplacement par `d3-zoom` **chargé à la demande** dans `Map.vue` (pas de moteur cartographique,
+  rendu serveur = vue d'ensemble). La carte intégrée **ne retient jamais le défilement** (molette
+  seule et un doigt = page ; Ctrl + molette, deux doigts, boutons = carte) ; gestes libres en
+  plein écran et en présentation. Zoom **borné** (`MAX_ZOOM` : ×6 littoral, ×3 route) — ne pas le
+  relever : un repère est un centre de localité. Aucun repère déplacé pour éviter un
+  chevauchement ; pas de `<title>` dans le SVG (infobulle native) : `aria-label` + `<desc>`.
+- **Hommes / femmes / enfants** : jamais d'effectif par catégorie calculé depuis un pourcentage ;
+  forme retenue = l'anneau (`ShareDonut.vue`) ; la grille de silhouettes et `?hfe` sont supprimées.
+- **Carte des départs** : s'ouvre sur le **cumul des bulletins**, sauf période demandée (bouton
+  de la section 04, lien partagé `periode=` / `cumul=`) ; cadrage initial resserré (`home`,
+  ≤ ×1,6) et zoom automatique sur les repères qui se chevauchent (`clearScale`) — jamais de
+  coordonnée modifiée. `d3-zoom` / `d3-selection` sont déclarés dans `package.json`.
+- **Lieux** : aucun repère sans position référencée (`scripts/migrations/source/lieux.json`),
+  chacun avec un niveau de confiance : `elevee` = repère plein, `moyenne` = repère en pointillé
+  « localisation probable », `faible` = non placé (« suspendu », classement seulement). Repère =
+  centre de la localité, jamais un point d'embarquement ; les courbes de la route atlantique
+  sont schématiques. Ne jamais confondre lieu de départ, de dernières nouvelles, d'incident et
+  de résidence.
+- **Ouverture** : version unique depuis le 14/12/2026 (plus de variante ni de paramètre
+  `?hero` / `?tablette`). Deux colonnes à partir de 1 024 px, blocs empilés en dessous ; bouton
+  principal sable ; les courbes de sa carte restent schématiques (pas de points
+  intermédiaires). La **période** de chaque chiffre clé garde sa propre ligne (les sources ne
+  couvrent pas les mêmes mois). En-tête de la section : navigation complète à partir de
+  1 100 px seulement (`min-[1100px]:`), sinon elle touche « Observatoire ».
+- **Robustesse de l'affichage** (incident en direct du 15/12/2026) : dans la section, **jamais
+  de `mask-composite` ni plusieurs calques de masque sur un élément** (le préfixage automatique
+  les traduit mal : carte invisible avant Chrome 120) ; cadre de la carte de l'ouverture en
+  longueurs explicites (sinon elle disparaît sous Safari) ; `svh` / `dvh` toujours avec un
+  repli `vh`. `?compat=1` = rendu simplifié, `?compat=2` = carte de l'ouverture en image
+  (`npm run migrations:carte-secours` après toute retouche de cette carte). Contrôle du rendu
+  **réellement visible** : `npm run migrations:carte-verifier`.
+- **Bandeau « Les visages du drame »** (après les chiffres clés, `FacesBand.vue`) : forme
+  unique depuis le 16/12/2026 (prénom + âge, fond sable clair ; plus de `?bandeau` / `?fond`).
+  Sélection dans `app/assets/data/migrations/visages-accueil.json` (tenu à la main, intégration
+  Directus seulement documentée) ; prénom d'affichage **saisi**, jamais découpé depuis le nom ;
+  ni situation, ni période, ni chiffre dans le bandeau (aucun rattachement aux statistiques
+  affichées au-dessus) ; chaque photographie de portrait doit avoir sa vignette `<slug>-360.jpg`.
+- **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
+  qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
+- **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données
+  de travail du journaliste partenaire ne sont jamais importées telles quelles : lot préparé
+  **hors dépôt** (`migrations:portraits:preparer`), publié seulement après validation.
+- **Prévisualisation privée des portraits** : `npm run migrations:preview-private` (dev local
+  seulement) lit le dossier privé **hors dépôt** via `modules/migrations-private-preview/`. Ne
+  jamais déplacer ce code dans `server/` ni `app/` hors d'un bloc `import.meta.dev`, ni copier
+  ces données dans le dépôt.
+- **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée
+  (`MIGRATIONS_INDEXABLE` dans `app/config/migrations.ts`).
+
 ### Environment Configuration
 
 Required environment variables (see .env.example):
@@ -138,9 +265,16 @@ pour les rédacteurs (pas de JSON brut à saisir).
 
 ### Development Workflow
 
-1. **Branch Strategy**: Work on `develop` branch, create PRs to `develop`
+1. **Branche** : on travaille **directement sur `develop`**, sans branche de feature ni PR.
+   ⚠️ **`develop` EST la branche déployée en production.** Ne pas y commiter de travail
+   non vérifié : tout ce qui y arrive est candidat au prochain déploiement.
+   **Le déploiement en prod n'est PAS automatique au push** — il est déclenché
+   manuellement. Un `git push` ne met donc rien en ligne, mais prépare la mise en ligne.
 2. **Commit Convention**: Use Conventional Commits (feat:, fix:, docs:, etc.)
-3. **Before Committing**: Always run `npm run lint:fix` and `npm run format`
+3. **Before Committing** : `npm run lint:fix`, puis Prettier **sur les seuls fichiers touchés**
+   (`npx prettier --write <fichiers>`). ⚠️ **NE PAS lancer `npm run format`** : il formate tout le
+   dépôt, dont 312 fichiers non conformes historiques → le diff devient illisible. Le passage
+   global est un chantier planifié avec l'équipe : `docs/guidelines/formatage-prettier.md`.
 4. **Type Safety**: Ensure all new code has proper TypeScript types
 5. **Changelog** : toute nouvelle fonctionnalité **structurante et visible utilisateur** (nouveau
    module, nouvelle page publique, nouveau canal type RSS/notifications) → ajouter une puce dans
@@ -191,6 +325,28 @@ ce qui a une valeur de traçabilité.
 
 3. **SEO Optimization**: Use `useSeoMeta()` and `useHead()` in pages
 4. **Error Handling**: Wrap API calls in try-catch, use `showError()` for user feedback
+
+### Messages d'erreur utilisateur (IMPORTANT — règle valable sur TOUT le site)
+
+> Détail complet : `docs/guidelines/messages-erreur.md`.
+
+**Aucun message technique ne doit atteindre l'écran** — ni sur `/elections-senegal/**`,
+ni ailleurs. Le `message` d'une erreur `ofetch` est construit par la lib et contient
+l'URL d'API et le code HTTP (`[GET] "/api/elections/map/national?…": 500 …`) : c'est
+illisible pour un citoyen et ça expose la structure interne (même esprit que SEC-9,
+qui interdit déjà `error.message` dans une réponse HTTP).
+
+- **Bloc d'erreur d'une page/liste** → composant `<AppErrorState>`
+  (`app/components/AppErrorState.vue`) : `:error` (erreur **brute**, jamais affichée
+  telle quelle), `title` métier, `message` de repli, `retryable` + `@retry="refresh"`.
+- **Toast / formulaire** → `getFriendlyErrorMessage(err, fallback)`
+  (`shared/friendly-error.ts`, auto-importé via `useErrorHandler`) ou `showErrorToast(err)`.
+- **Interdits en template** : `{{ error }}`, `:title="error.message"`,
+  `{{ error.statusMessage }}`, `err?.data?.statusMessage || err?.message`.
+- La traduction se fait **sur le code HTTP** : sur une **5xx**, le message de l'API
+  est ignoré (il décrit une panne interne) ; sur une **4xx**, `error.data.message`
+  n'est réutilisé que s'il passe `isUserFriendlyMessage()` (message de validation).
+- Ne PAS réimplémenter un helper local de mapping d'erreur : étendre le fichier partagé.
 
 ### SEO & Open Graph — règles de diagnostic (IMPORTANT)
 

@@ -1,82 +1,72 @@
 <script setup lang="ts">
-const stats = [
-  {
-    label: 'Dépenses',
-    value: '7 434',
-    change: '+13,0%',
-    color: 'orange',
-  },
-  {
-    label: 'Recettes',
-    value: '6 189',
-    change: '+26,7%',
-    color: 'emerald',
-  },
-  {
-    label: 'Déficit',
-    value: '1 245',
-    change: '-26,6%',
-    color: 'rose',
-  },
-];
+// Chiffres du dernier exercice budgétaire publié — aucune année, aucun montant
+// écrit en dur : tout vient du CMS via `useBudgetLatest`. Un nouvel exercice
+// publié (PLF, puis LFI votée) s'affiche sans retoucher ce composant.
+const { year, version, stats } = useBudgetLatest();
 
-const cardStyles: Record<string, string> = {
-  orange:
-    'bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950/50 dark:to-orange-900/30',
-  emerald:
-    'bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/30',
-  rose: 'bg-gradient-to-br from-rose-50 to-rose-100 dark:from-rose-950/50 dark:to-rose-900/30',
-};
+// Un seul titre, qui porte DÉJÀ le statut : « Projet de budget 2027 » dit que le
+// texte n'est pas voté. L'ancienne version empilait titre + badge « Projet de loi
+// de finances · En examen au Parlement », ce qui alourdissait pour redire la même
+// chose. Le statut complet reste sur /budget-senegal.
+const heading = computed(() => {
+  if (!year.value) return 'Budget du Sénégal';
+  return version.value?.isDraft
+    ? `Projet de budget ${year.value}`
+    : `Budget ${year.value} du Sénégal`;
+});
 
-const textStyles: Record<string, { label: string; value: string; unit: string }> = {
-  orange: {
+// ⚠️ Classes en toutes lettres : l'extracteur Tailwind ne voit pas les couleurs
+// construites dynamiquement. (C'est ce piège qui avait donné un badge
+// « Dépenses » cerclé de BLEU : sans classe littérale, Tailwind retombait sur
+// `--tw-ring-color` par défaut.)
+//
+// La couleur se limite au filet latéral et au libellé. Plus de dégradé de fond
+// ni d'opacité en dark (`dark:from-<x>-950/50` rendait un aplat délavé).
+const TUILE: Record<string, { surface: string; label: string }> = {
+  expense_total: {
+    surface: 'bg-orange-50',
     label: 'text-orange-700 dark:text-orange-300',
-    value: 'text-orange-900 dark:text-orange-100',
-    unit: 'text-orange-600/70 dark:text-orange-400/70',
   },
-  emerald: {
+  revenue_total: {
+    surface: 'bg-emerald-50',
     label: 'text-emerald-700 dark:text-emerald-300',
-    value: 'text-emerald-900 dark:text-emerald-100',
-    unit: 'text-emerald-600/70 dark:text-emerald-400/70',
   },
-  rose: {
+  deficit_total: {
+    surface: 'bg-rose-50',
     label: 'text-rose-700 dark:text-rose-300',
-    value: 'text-rose-900 dark:text-rose-100',
-    unit: 'text-rose-600/70 dark:text-rose-400/70',
   },
 };
 
-const badgeColors: Record<string, 'orange' | 'green' | 'red'> = {
-  orange: 'orange',
-  emerald: 'green',
-  rose: 'red',
-};
+const tuile = (code: string) =>
+  TUILE[code] || {
+    surface: 'bg-gray-50',
+    label: 'text-gray-600 dark:text-gray-300',
+  };
 </script>
 
 <template>
   <div class="my-4">
     <UCard
-      class="overflow-hidden border-0 bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-gray-800"
+      class="overflow-hidden rounded-xl border-0 bg-white shadow-sm ring-1 ring-gray-100 transition-shadow dark:bg-gray-800 dark:ring-gray-700/50 md:hover:shadow-md"
       :ui="{ body: { padding: 'p-4 sm:p-6' } }"
     >
       <!-- Header -->
-      <div class="mb-4 flex items-center justify-between sm:mb-5">
-        <div class="flex items-center gap-2">
+      <div class="mb-4 flex items-start justify-between gap-3 sm:mb-5">
+        <div class="flex min-w-0 items-start gap-2">
           <div
-            class="bg-gray-100 dark:bg-gray-900/50 flex h-8 w-8 items-center justify-center rounded-lg"
+            class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700"
           >
-            <UIcon
-              name="i-heroicons-chart-pie"
-              class="text-gray-600 dark:text-gray-400 h-4 w-4"
-            />
+            <UIcon name="i-heroicons-chart-pie" class="h-4 w-4 text-gray-600 dark:text-gray-400" />
           </div>
-          <h3 class="text-base font-semibold text-gray-900 sm:text-lg dark:text-white">
-            Comprendre le Budget 2026 du Sénégal
-          </h3>
+          <div class="min-w-0">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-white sm:text-lg">
+              {{ heading }}
+            </h3>
+          </div>
         </div>
         <NuxtLink
           to="/budget-senegal/dashboard"
-          class="text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 group hidden items-center gap-1 text-sm font-medium sm:inline-flex"
+          class="group hidden shrink-0 items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 sm:inline-flex"
         >
           Explorer
           <UIcon
@@ -86,44 +76,39 @@ const badgeColors: Record<string, 'orange' | 'green' | 'red'> = {
         </NuxtLink>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="grid grid-cols-3 gap-2 sm:gap-4">
+      <!-- Chiffres : fond légèrement teinté et libellé coloré pour distinguer la
+           catégorie, sans filet ni autre ornement. En dark la surface reste celle
+           du site, la couleur ne passe que par le libellé. -->
+      <div v-if="stats.length" class="grid grid-cols-3 gap-2 sm:gap-4">
         <div
           v-for="stat in stats"
-          :key="stat.label"
-          class="rounded-xl p-3 transition-transform hover:scale-[1.02] sm:p-4"
-          :class="cardStyles[stat.color]"
+          :key="stat.code"
+          class="rounded-xl p-3 dark:bg-gray-700 sm:p-4"
+          :class="tuile(stat.code).surface"
         >
-          <p class="text-xs font-medium sm:text-sm" :class="textStyles[stat.color].label">
-            {{ stat.label }}
-          </p>
-          <div class="mt-1 flex items-baseline gap-1 sm:gap-2">
-            <span
-              class="text-lg font-bold tracking-tight sm:text-2xl"
-              :class="textStyles[stat.color].value"
+          <div>
+            <p class="text-xs font-medium sm:text-sm" :class="tuile(stat.code).label">
+              {{ stat.label }}
+            </p>
+            <p
+              class="mt-1 text-lg font-bold tracking-tight text-gray-900 dark:text-white sm:text-2xl"
             >
-              {{ stat.value }}
-            </span>
-            <UBadge
-              :color="badgeColors[stat.color]"
-              variant="subtle"
-              size="xs"
-              class="hidden sm:inline-flex"
+              {{ stat.formattedValue }}
+            </p>
+            <p
+              class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-gray-500 dark:text-gray-300 sm:text-xs"
             >
-              {{ stat.change }}
-            </UBadge>
+              <span>Md FCFA</span>
+              <BudgetVariationBadge :value="stat.change" size="xs" />
+            </p>
           </div>
-          <p class="mt-0.5 text-[10px] sm:text-xs" :class="textStyles[stat.color].unit">
-            Mds FCFA
-            <span class="inline sm:hidden">({{ stat.change }})</span>
-          </p>
         </div>
       </div>
 
       <!-- Mobile CTA -->
       <NuxtLink
         to="/budget-senegal/dashboard"
-        class="bg-primary-50 mt-3 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 sm:hidden dark:bg-gray-700/50 dark:text-gray-300 dark:hover:bg-gray-700"
+        class="bg-primary-50 mt-3 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-700/50 dark:text-gray-300 dark:hover:bg-gray-700 sm:hidden"
       >
         Voir le tableau de bord
         <UIcon name="i-heroicons-arrow-right" class="h-4 w-4" />

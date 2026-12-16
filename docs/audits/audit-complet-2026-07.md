@@ -16,18 +16,18 @@
 - [x] [SEC-2 — Endpoints `server/api/debug/*` exposés en production](#sec-2--endpoints-de-debug-exposés-en-production) ✅ corrigé 02/07/2026 : dossier `server/api/debug/` supprimé (aucune référence dans le code ; `/api/health` reste pour le healthcheck)
 - [ ] [SEC-3 — Protection CSRF inopérante (fichier mal placé)](#sec-3--protection-csrf-inopérante)
 - [ ] [SEC-4 — Turnstile jamais vérifié côté serveur + newsletter sans rate limit](#sec-4--turnstile-jamais-vérifié--newsletter-non-protégée)
-- [ ] [PERF-1 — Precache PWA de 45,6 MB](#perf-1--precache-pwa-de-456-mb)
+- [x] [PERF-1 — Precache PWA de 45,6 MB](#perf-1--precache-pwa-de-456-mb) — ✅ 16/07/2026 (precache 123 entrées/43,4 Mo → **9 entrées/493 Ko**, confirmé dans le build prod Coolify ; + fix connexe : `sw.js` servi en `no-cache` — Cloudflare le cachait 4 h, retardant chaque màj du SW)
 - [ ] [QUAL-1 — Couverture de tests ≈ 0,2 % + vitest.config.ts cassé](#qual-1--couverture-de-tests-quasi-nulle)
 
 ### 🟠 Important — Performance
 
-- [ ] [PERF-2 — Fonts Google en `@import` bloquant, sans preconnect](#perf-2--fonts-google-en-import-bloquant)
-- [ ] [PERF-3 — Firebase dans le bundle d'entrée (~140 KB br sur toutes les pages)](#perf-3--firebase-dans-le-bundle-dentrée)
-- [ ] [PERF-4 — Import d3 mort dans AppFooter.vue](#perf-4--import-d3-mort-dans-le-footer)
+- [x] [PERF-2 — Fonts Google en `@import` bloquant, sans preconnect](#perf-2--fonts-google-en-import-bloquant) — ✅ 16/07/2026 (Poppins n'était utilisée nulle part : `@import` supprimé)
+- [x] [PERF-3 — Firebase dans le bundle d'entrée (~140 KB br sur toutes les pages)](#perf-3--firebase-dans-le-bundle-dentrée) — ✅ 16/07/2026 (imports 100 % dynamiques dans le plugin : SDK téléchargé au 1ᵉʳ usage réel des notifs push ; API $firebase inchangée pour useNotifications ; à vérifier au build : firebase absent du chunk d'entrée)
+- [x] [PERF-4 — Import d3 mort dans AppFooter.vue](#perf-4--import-d3-mort-dans-le-footer) — ✅ 16/07/2026 (`import { lab } from 'd3'` supprimé ; + suppression du plugin vide `pdfjs.client.ts`)
 - [ ] [PERF-5 — pdfjs importé statiquement dans 2 viewers](#perf-5--pdfjs-statique-dans-pdfviewerinlinemodal)
-- [ ] [PERF-6 — Images CMS jamais servies en WebP (provider sans `format`)](#perf-6--images-cms-jamais-en-webp)
-- [ ] [PERF-7 — Pas de SWR HTML + `no-cache` blanket sur `/api/**`](#perf-7--pas-de-swr-html--no-cache-sur-api)
-- [ ] [PERF-8 — Triple stack cartographique (maplibre/deck.gl + leaflet + d3-geo), CSS globaux](#perf-8--triple-stack-cartographique)
+- [x] [PERF-6 — Images CMS jamais servies en WebP (provider sans `format`)](#perf-6--images-cms-jamais-en-webp) — ✅ 09/07/2026 (`format=webp&quality=80` par défaut ; vérifié en prod le 16/07 : `image/webp` + HIT Cloudflare)
+- [x] [PERF-7 — Pas de SWR HTML + `no-cache` blanket sur `/api/**`](#perf-7--pas-de-swr-html--no-cache-sur-api) — ✅ 16/07/2026 (SWR HTML sur pages chaudes, vérifié en prod : TTFB 312→111 ms, pagination sûre ; volet headers navigateur `/api/**` volontairement non fait — gain faible, cf. cache-strategy.md)
+- [ ] [PERF-8 — Triple stack cartographique (maplibre/deck.gl + leaflet + d3-geo), CSS globaux](#perf-8--triple-stack-cartographique) ⏳ partiel 17/07/2026 : **volet CSS fait** — entry.css 552→457 kB, maplibre-gl.css (70 kB) et leaflet.css (15 kB) rattachés aux chunks des composants cartes (7 pages testées OK en local) ; reste le volet long terme (migrer les cartes élections Leaflet/d3 vers MapLibre)
 
 ### 🟠 Important — Sécurité
 
@@ -37,11 +37,11 @@
 
 ### 🟠 Important — Qualité de code
 
-- [ ] [QUAL-2 — ~5 200 lignes de code mort (29 composants + 6 composables)](#qual-2--code-mort-5-200-lignes)
+- [ ] [QUAL-2 — ~4 100 lignes de code mort (37 composants + 4 composables) — périmètre re-scanné 19/07/2026 après la migration élections](#qual-2--code-mort-4-100-lignes) ⏳ partiel 19/07 : feature « invitation podcast » orpheline purgée (modal + composable + endpoint + types, ~940 l.)
 - [ ] [QUAL-3 — `formatDate` redéfini dans 28 fichiers → créer `app/utils/date.ts`](#qual-3--formatdate-dupliqué-dans-28-fichiers)
 - [ ] [QUAL-4 — ~424 occurrences de `any`](#qual-4--424-any)
 - [ ] [QUAL-5 — 225 `console.*` en prod (dont routes de paiement)](#qual-5--225-console-en-prod) ⏳ partiel 02/07/2026 : 225 → 55 (−75 %) ; restent 10 console dans `donate/*` + règle ESLint `no-console` à ajouter
-- [ ] [QUAL-6 — Double arborescence élections (`elections/` vs `elections-senegal/`)](#qual-6--double-arborescence-élections)
+- [x] [QUAL-6 — Double arborescence élections (`elections/` vs `elections-senegal/`)](#qual-6--double-arborescence-élections) ✅ 18/07/2026 (commit `bddf890` : `app/pages/elections/` supprimé + 301 vers le dashboard ; composables dupliqués `useElectionStatsList`/`useElectionProfessions` supprimés ; vérifié 19/07 : le dossier n'existe plus)
 
 ### 🟠 Important — SEO
 
@@ -72,7 +72,7 @@
 ### 🟡 Mineur
 
 - [ ] [A11Y-1 — Pas de skip link « Aller au contenu »](#a11y-1--pas-de-skip-link)
-- [ ] [A11Y-2 — `EtatTreeNode.vue` cliquable sans rôle/clavier](#a11y-2--etattreenode-non-accessible-clavier)
+- [ ] [A11Y-2 — `EtatTreeNode.vue` cliquable sans rôle/clavier](#a11y-2--etattreenode-non-accessible-clavier) ⚠️ re-scan 19/07/2026 : composant **mort** (cf. QUAL-2) → à supprimer via la purge, pas à corriger
 - [ ] [A11Y-3 — UButton icône sans aria-label (3-4 cas)](#a11y-3--boutons-icône-sans-aria-label) ⏳ partiel 02/07/2026 : `documents/public.vue` ✅ (aria-label grille/liste) ; `ElectionMapD3` OK (texte visible) ; reste le bouton x-mark de `elections-senegal/dashboard/[type]/[year].vue`
 - [ ] [A11Y-4 — Contrastes `text-gray-400` sur fond clair (~40-80 cas)](#a11y-4--contrastes-text-gray-400)
 - [ ] [SEC-8 — Proxies legacy `[...path].ts` : path non encodé + buffering RAM](#sec-8--proxies-legacy-path-non-encodé--buffering-ram)
@@ -80,10 +80,12 @@
 - [ ] [SEC-10 — Dépendances vulnérables (`@grpc/grpc-js` High via firebase-admin)](#sec-10--dépendances-vulnérables)
 - [ ] [PERF-9 — Shiki : 18 langages pour le chatbot (chunks 225 KB + WASM 607 KB)](#perf-9--shiki-surdimensionné)
 - [ ] [PERF-10 — `councyl-minister.ts` non caché + `limit: -1` sur ~20 endpoints](#perf-10--endpoints-non-cachésnon-bornés)
-- [ ] [PERF-11 — Web Vitals désactivé : aucune mesure RUM en prod](#perf-11--pas-de-mesure-rum)
+- [x] [PERF-11 — Web Vitals désactivé : aucune mesure RUM en prod](#perf-11--pas-de-mesure-rum) — ✅ 16/07/2026 : RUM déjà couvert par Cloudflare Web Analytics (actif, données live) ; module mort `@nuxtjs/web-vitals` désinstallé ; protocole de relevé dans docs/infra/mesure-performance.md
+- [x] PERF-12 — Images du rich text Directus en URL CMS directe (JPEG/PNG original, sans lazy) — ✅ 16/07/2026 : découvert via le Debug View RUM (LCP jusqu'à 38 s) ; réécriture `rewriteCmsContent()` (app/utils/cms-content.ts) appliquée aux 11 rendus `v-html` (proxy /cms + webp 800px + lazy/async, GIF/SVG et liens fichiers préservés) _(ajout post-audit)_
 - [ ] [DOC-6 — Dépendances inutilisées/mal classées (`@ai-sdk/vue`, `@types/marked`, `@nuxt/eslint`)](#doc-6--dépendances-à-nettoyer)
 - [ ] [DOC-7 — Fichiers orphelins (`nuxt.config.build-optimized.ts`, `design.md` racine)](#doc-7--fichiers-orphelins)
 - [ ] [QUAL-7 — Interfaces hors de `types/` + `defineProps` runtime non typés](#qual-7--types-mal-rangés)
+- [x] [QUAL-8 — Annuaire sites publics : migrer le CSV GitHub vers Directus (supprime `papaparse`)](#qual-8--annuaire-csv--directus) — ✅ 16/07/2026 (collection `websites`, 470 items, papaparse désinstallé)
 
 ---
 
@@ -145,10 +147,12 @@ Nettoyage bonus : le bloc `pwa.workbox` (nuxt.config.ts:776-780) est ignoré en 
 
 ### PERF-2 — Fonts Google en `@import` bloquant
 
-**Fichier** : `app/assets/css/app.css:2`
-`@import url('https://fonts.googleapis.com/css2?family=Poppins:...')` dans le CSS bundlé = chaîne critique CSS → fonts.googleapis.com → fonts.gstatic.com, **sans aucun preconnect** (`app.head.link` vide). Impact estimé : −300 à 800 ms de FCP/LCP.
+> ✅ **Corrigé le 16/07/2026** (voir « Fix appliqué » ci-dessous).
 
-**Fix** : module `@nuxt/fonts` (self-host automatique) ou woff2 dans `public/fonts` + `@font-face`. Réduire à 3 graisses (400/500/700). A minima : preconnect vers fonts.gstatic.com.
+**Fichier** : `app/assets/css/app.css:2`
+`@import url('https://fonts.googleapis.com/css2?family=Poppins:...')` dans le CSS bundlé = chaîne critique CSS → fonts.googleapis.com → fonts.gstatic.com, **sans aucun preconnect** (`app.head.link` vide). Impact estimé : −300 à 800 ms de FCP/LCP. Trace lab du 16/07 : chaîne critique mesurée à **1 970 ms**, render delay = 91 % du LCP ([`audit-web-vitals-2026-07.md`](./audit-web-vitals-2026-07.md)).
+
+**Fix appliqué** : suppression pure de l'`@import` — l'investigation a montré que **Poppins n'était utilisée par AUCUN sélecteur** (aucun `font-family: Poppins` dans le code ni dans le CSS buildé) : le site rendait déjà en polices système, la webfont était du poids mort à 100 %. Zéro changement visuel. _(Le seul `font-family` custom, `'Quicksand'` sur les spans de nav dans `app.vue`, n'est lui-même jamais chargé → fallback `sans-serif` ; toléré.)_ Si une webfont devient nécessaire un jour → `@nuxt/fonts` (self-host), jamais un `@import`.
 
 ### PERF-3 — Firebase dans le bundle d'entrée
 
@@ -171,8 +175,14 @@ Import statique `import * as pdfjsLib from 'pdfjs-dist'` → ~113 KB br chargés
 
 ### PERF-6 — Images CMS jamais en WebP
 
+> ✅ **Corrigé le 09/07/2026** (commit `a57c4a69`) : le provider ajoute `format=webp&quality=80`
+> par défaut (exclusions SVG/GIF pour préserver vectoriel et animation). **Vérifié en prod le
+> 16/07/2026** : `curl -I` sur une image de la home → `Content-Type: image/webp` +
+> `Cf-Cache-Status: HIT`. ⚠️ Piège de vérification : tester avec l'URL **décodée** (`&`), pas
+> celle du HTML source (`&amp;`) — sinon Directus ignore les params et sert le JPEG d'origine.
+
 **Fichier** : `app/providers/cms-image.ts`
-Le provider passe `width/height/quality` à Directus mais **jamais `format`** → images servies dans leur format d'origine (JPEG/PNG). Fort impact LCP.
+Le provider passait `width/height/quality` à Directus mais **jamais `format`** → images servies dans leur format d'origine (JPEG/PNG). Fort impact LCP.
 
 **Fix** : transmettre `format` dans le provider + `format: 'webp'` (ou `auto`) par défaut dans `CmsImage.vue`. Secondaire : convertir les `<img>` bruts des composants `Home*` (above the fold) en `CmsImage`/`NuxtImg` avec `sizes`.
 
@@ -182,9 +192,10 @@ Le provider passe `width/height/quality` à Directus mais **jamais `format`** �
 
 - Aucune règle `swr`/`isr`/`prerender` de page → chaque hit sur `/`, `/actualites`, `/documents/**` refait un rendu SSR complet.
 - `'/api/**': { headers: { 'cache-control': 'no-cache' } }` interdit tout cache navigateur/CDN même pour les GET stables cachés 1h côté Nitro.
-- Aucun `staleMaxAge` (SWR Nitro) sur les 93 handlers cachés : à l'expiration, le premier visiteur paie la latence Directus complète.
+- ~~Aucun `staleMaxAge` (SWR Nitro) sur les 93 handlers cachés : à l'expiration, le premier visiteur paie la latence Directus complète.~~ **Rectifié le 16/07/2026 : constat faux** — `swr: true` est le défaut Nitro, le stale est déjà servi pendant la revalidation (vérifié dans `nitropack/dist/runtime/internal/cache.mjs`).
 
-**Fix** : `routeRules` : `'/': { swr: 300 }`, `'/documents/**': { swr: 600 }`, `'/actualites/**': { swr: 300 }`… ; `staleMaxAge: 86400` sur les handlers 1h ; `s-maxage`/`stale-while-revalidate` ciblés sur les GET publics (garder `no-cache` pour POST/santé).
+**Fix** : `routeRules` : `'/': { swr: 300 }`, `'/documents/**': { swr: 600 }`, `'/actualites/**': { swr: 300 }`… ; ~~`staleMaxAge: 86400` sur les handlers 1h~~ (inutile, cf. rectification ci-dessus) ; `s-maxage`/`stale-while-revalidate` ciblés sur les GET publics (garder `no-cache` pour POST/santé) — partie header navigateur non faite (gain faible, cf. `docs/guidelines/cache-strategy.md` §1).
+**✅ SWR HTML appliqué le 16/07/2026** (`/` 120 s, actualites/dossiers/documents/conseil-des-ministres 300-600 s) — vérifié en prod : TTFB 312 ms → 111 ms au 2ᵉ hit, pagination `?page=` sûre (clé de cache = URL complète avec query).
 
 ### PERF-8 — Triple stack cartographique
 
@@ -228,13 +239,50 @@ En plus, `nuxt.config.ts:444` charge `maplibre-gl.css` (70 KB) **globalement** a
 
 > Volumétrie : 124 pages, 233 composants, 87 composables, 130 fichiers API, ~95 000 lignes.
 
-### QUAL-2 — Code mort (~5 200 lignes)
+### QUAL-2 — Code mort (~4 100 lignes)
 
-**29 composants sur 110 scannés jamais référencés** (~4 690 lignes) : `Election/ElectionResultSvgMap.vue` (697 l.), `ElectionResultDeputiesGrid2.vue` (358), `AppSearch.vue` (345), `DonateButton.vue` (255), `ElectionMapComponent3.vue` (253), `ElectionResultSvgHemicycleHome.vue` (236), `BudgetChartsTable2.vue` (197), `ElectionSenegalMap.vue` (197)…
-Séries copiées-collées jamais nettoyées : `ElectionMapComponent1/2/3` morts (le 4 est utilisé), `BudgetChartsTable`+`Table2`, `Budget2ChartsPie`+`Pie2`, `NewsletterForm2`.
-**6 composables jamais importés** (~540 l.) : `useAppVersionSimple`, `useElectionBureauxTemoins`, `useElectionD3Hemicycle`, `useElectionMap`, `useResultsText`, `useSearch`.
+> **Périmètre re-scanné le 19/07/2026** (grep par nom de composant Nuxt — segments de dossier
+> pascal-casés et dédupliqués — + variantes `Lazy*`/kebab-case + imports explicites, avec
+> contre-vérifications manuelles). L'inventaire initial du 02/07 est caduc : la **migration
+> élections du 18/07** (commit `bddf890`) a déjà supprimé les plus gros morts
+> (`ElectionResultSvgMap`, `ElectionResultDeputiesGrid2`, `ElectionMapComponent1/2/3`,
+> `ElectionResultSvgHemicycleHome`, `ElectionSenegalMap`, `NewsletterForm2`,
+> `useElectionBureauxTemoins`, `useElectionD3Hemicycle`, `useSearch`…). Les 12 composants
+> `Election/*` restants sont **vivants** (utilisés par le dashboard).
 
-**Fix** : PR de purge dédiée. ⚠️ Vérifier l'absence d'usage dynamique (`<component :is>`) avant suppression.
+**37 composants jamais référencés (~3 830 lignes)** :
+
+| Zone | Fichiers (lignes) |
+| --- | --- |
+| Racine (5) | `AppSearch.vue` (352), `DonateButton.vue` (255), `SubcategoryLayout.vue` (166), `HomeTwitterTimeline.vue` (143), `AzureImage.vue` (100) |
+| `Budget/` (13, ~1 490 l.) | les DEUX exemplaires des séries sont morts : `BudgetChartsTable` (179) + `Table2` (197), `Budget2ChartsPie` (20) + `Pie2` (164), `Budget2TableMinistry` (130) + `V2` (194) ; plus `Budget2OverviewCard` (143), `Budget2TableRevenueExpense` (115), `BudgetInstitutions` (161), `BudgetExecution` (66), `BudgetEntityOverview` (58), `BudgetRateBar` (37), `BudgetMinistry` (23) |
+| `Layout/` (4, 163 l.) | `LayoutSubcategoryAssembly` + `2` + `3`, `LayoutSubcategoryComponent` |
+| `Menu/` (4, 158 l.) | `MenuAssemblee`, `MenuHome`, `MenuHome2`, `MenuMedias` |
+| `etat/` (3, 192 l.) | `EtatOrganisation.vue` (122) + morts **transitifs** `EtatTreeView.vue` (14) et `EtatTreeNode.vue` (56, référencés uniquement entre eux) |
+| `elections/dashboard/` (2) | `cards/LegislativeCoalitionCard.vue` (69 — les variantes Ballot/Head/List sont vivantes), `stats/ElectionResultatsStats.vue` (168) |
+| `map/` (2) | `MapExportButton.vue` (41), `MapLayerToggles.vue` (53) |
+| `parliament/deputies/` (2) | `MotionVote.vue` (23), `RecentVotes.vue` (38) |
+| Divers (2) | `PublicProjects/ProjectsTable.vue` (319), `Assembly/AssemblyDeputyCard2.vue` (103) |
+
+**4 composables jamais importés (~245 lignes)** : `useAppVersionSimple` (23), `useElectionMap` (64),
+`useElectionMapNational` (89 — absent de l'inventaire initial), `useResultsText` (69).
+
+**✅ Purgé le 19/07/2026 — feature « invitation podcast » orpheline** : livrée le 13/02/2026
+(commit `88331914`), débranchée de la page `/podcasts` **le lendemain** par son auteur
+(commit `54014433`, refonte de la page) en laissant toute la mécanique orpheline. Supprimés :
+`PodcastInvitationModal.vue` (371 l.), `podcasts/usePodcastInvitation.ts` (342 l.),
+`server/api/podcasts/invitation-request.post.ts` (104 l.), `types/podcast-invitation.ts` (125 l.),
+ainsi que le bloc `validatePodcastInvitationForm` de `server/utils/validation.ts` (les validateurs
+génériques y sont **conservés** pour le fix SEC-4). Restauration possible depuis `88331914`
+si la feature revient.
+
+**Effets de bord sur d'autres items de l'audit** : A11Y-2 (`EtatTreeNode` non accessible clavier)
+devient **sans objet** (composant mort, à supprimer, pas à corriger) ; QUAL-7 : `Budget2TableMinistry`
+et `BudgetChartsTable`, cités pour leurs `defineProps` runtime, sont morts.
+
+**Fix** : PR de purge dédiée, puis **re-scanner après suppression** (des composants vivants peuvent
+devenir orphelins à leur tour, comme le trio etat/podcast ci-dessus). Aucun usage dynamique
+`<component :is>` détecté au 19/07, mais re-vérifier au moment de la purge.
 
 ### QUAL-3 — formatDate dupliqué dans 28 fichiers
 
@@ -255,6 +303,11 @@ Séries copiées-collées jamais nettoyées : `ElectionMapComponent1/2/3` morts 
 **Fix** : règle ESLint `no-console: ['warn', { allow: ['error', 'warn'] }]` côté app ; logger conditionné à l'env côté serveur, en priorité sur `donate/*`.
 
 ### QUAL-6 — Double arborescence élections
+
+> ✅ **Terminé le 18/07/2026** (commit `bddf890`) : `app/pages/elections/` supprimé, redirections
+> 301 vers `/elections-senegal` (dashboard), composables dupliqués supprimés. Vérifié le 19/07 lors
+> du re-scan QUAL-2 : le dossier n'existe plus, `useElectionStatsList`/`useElectionProfessions`
+> absents du code.
 
 `app/pages/elections/` (17 pages, legacy législatives 2024) vs `app/pages/elections-senegal/` (7 pages, nouveau dashboard) avec doublons fonctionnels (`carte-electorale/`, `guide-electoral.vue`, `diaspora/[country].vue` en double). Paires de composables dupliqués vivantes : `useElectionStatsList` vs `elections/dashboard/useElectoralStatsList`, `useElectionProfessions` vs `useElectoralProfessions`. C'est la zone qui concentre le plus de dette (any, @ts-ignore, fichiers > 600 lignes — dont `dashboard/[type]/[year].vue` : 1 008 lignes).
 
@@ -300,7 +353,7 @@ Routes dynamiques absentes de `server/api/__sitemap__/urls.ts` :
 ### SEO-4 — Pages sans meta + fichier avec espace
 
 17 pages sans `useSeoMeta` ni `useHead`, dont indexables : `assemblee-nationale/bureau.vue`, `groupes/index.vue`, `groupes/[id]/[name].vue`, 7 pages `elections/legislatives/*`, `menu.vue`.
-⚠️ **`app/pages/chat-bot/ [id].vue` — nom de fichier avec une ESPACE en tête** (bug de route probable, à renommer).
+~~⚠️ `app/pages/chat-bot/ [id].vue` — nom de fichier avec une ESPACE en tête~~ → ✅ **réglé (2026-08)** : la maquette statique `/chat-bot` a été supprimée entièrement (pages, composants `AiChat/`, layout `chat`).
 
 ### SEO-5 — Restes du TODO SEO
 
@@ -347,7 +400,7 @@ Conséquences mesurées dans Bing WT :
 1. ✅ **Code (fait le 02/07/2026)** : middleware Nitro `server/middleware/host-redirect.ts` → **301** `vie-publique.sn/* → https://www.vie-publique.sn/*` (même middleware ajouté dans le repo archives.sn). Mécanisme complet (DNS OVH / Coolify / middleware) documenté dans `docs/guidelines/dns-redirections-domaines.md`.
 2. ✅ **Coolify (fait le 02/07/2026, vérifié en prod : 301 actifs sur les 2 domaines, path+query préservés)** : app *vie-publique.sn (prod)* → Configuration → General → **Direction : « Allow www & non-www »** (au lieu de « `Redirect to www.` ») → Save → redéployer. Tant que la Direction reste sur « `Redirect to www.` », Traefik répond 307 avant que la requête n'atteigne l'app et le middleware est inerte. Garder les 2 domaines dans « Domains » (nécessaire pour les certificats TLS des 2 hôtes). Idem sur l'app *archives.sn (master)*.
 3. ✅ **Bing WT (fait le 02/07/2026)** : supprimer le sitemap `https://vie-publique.sn/sitemap.xml` (ne garder que le www). Idem côté archives.sn (sitemap non-www).
-4. Résidu accepté : le 1er saut `http→https` reste en 302 (redirection d'entrypoint Traefik gérée globalement par Coolify) — impact mineur, le saut suivant vers www est désormais 301.
+4. ✅ ~~Résidu accepté : le 1er saut `http→https` reste en 302 (entrypoint Traefik)~~ — **réglé le 14/07/2026** : « Always Use HTTPS » activé sur Cloudflare (zone proxifiée depuis le 09/07) → `http→https` en **301 servi au edge**, l'origine ne voit plus les requêtes HTTP (vérifié live : `http://vie-publique.sn` → 301, `http://www` → 301).
 5. Les canonicals, `og:url` et le sitemap émettent déjà tous `https://www.vie-publique.sn` ✅ — rien d'autre à changer dans le code Nuxt.
 6. **Vérif post-déploiement** : `curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}\n" "https://vie-publique.sn/"` → attendu `301 -> https://www.vie-publique.sn/`.
 
@@ -473,6 +526,10 @@ Aucun lien « Aller au contenu » dans `app/layouts/default.vue`. **Fix** : `<a 
 
 ### A11Y-2 — EtatTreeNode non accessible clavier
 
+> ⚠️ **Re-scan 19/07/2026** : `EtatTreeNode.vue` est du code **mort transitif** (référencé uniquement
+> par `EtatTreeView.vue`, lui-même référencé uniquement par `EtatOrganisation.vue`, jamais monté).
+> Résolution = suppression via la purge QUAL-2, pas de fix a11y.
+
 `app/components/etat/EtatTreeNode.vue:3` : `<div class="node-content" @click="toggle">` sans `role`, `tabindex` ni gestion clavier. **Fix** : `role="button" tabindex="0" @keydown.enter="toggle" @keydown.space.prevent="toggle"`.
 
 ### A11Y-3 — Boutons icône sans aria-label
@@ -500,7 +557,9 @@ Aussi : `rate-limit.ts:29` se fie au premier élément de `x-forwarded-for` (spo
 
 ### PERF-9 — Shiki surdimensionné
 
-`nuxt.config.ts:805-831` : 18 langages de highlight pour le chatbot → chunk shiki 225 KB + WASM oniguruma inliné en base64 dans un chunk de 607 KB. **Fix** : réduire à 4-5 langages (ts, js, json, bash, html).
+~~`nuxt.config.ts:805-831` : 18 langages de highlight pour le chatbot → chunk shiki 225 KB + WASM oniguruma inliné en base64 dans un chunk de 607 KB.~~
+
+✅ **Réglé (2026-08)** : le seul consommateur de `@nuxtjs/mdc` était `AiChat/MessageBubble.vue` (maquette statique). Maquette supprimée → module `@nuxtjs/mdc` désinstallé et bloc `mdc` retiré de `nuxt.config.ts`. Plus de Shiki ni de WASM oniguruma dans le bundle.
 
 ### PERF-10 — Endpoints non cachés/non bornés
 
@@ -514,7 +573,7 @@ Aussi : `rate-limit.ts:29` se fie au premier élément de `x-forwarded-for` (spo
 
 ### DOC-6 — Dépendances à nettoyer
 
-- `@ai-sdk/vue` : **aucun import** dans le projet → supprimer.
+- ~~`@ai-sdk/vue` : **aucun import** dans le projet → supprimer.~~ ✅ Supprimé (2026-08), avec `@nuxtjs/mdc`.
 - `@types/marked@5` : obsolète (marked v15 embarque ses types) → supprimer.
 - `@nuxt/eslint` : → devDependencies.
 - `execa` (devDeps) : orphelin depuis la suppression de `scripts/`.
@@ -526,7 +585,27 @@ Aussi : `rate-limit.ts:29` se fie au premier élément de `x-forwarded-for` (spo
 
 ### QUAL-7 — Types mal rangés
 
-157 fichiers définissent des `interface` hors de `types/` (ex. `useBudget.ts` : 7 interfaces exportées ; aucun `types/budget.ts` n'existe). 9 composants avec `defineProps` runtime au lieu du générique TS (`Budget2TableMinistry.vue`, `BudgetChartsTable.vue`, `error.vue`…).
+157 fichiers définissent des `interface` hors de `types/` (ex. `useBudget.ts` : 7 interfaces exportées ; aucun `types/budget.ts` n'existe). 9 composants avec `defineProps` runtime au lieu du générique TS (`Budget2TableMinistry.vue`, `BudgetChartsTable.vue`, `error.vue`…). _(Note 19/07/2026 : `Budget2TableMinistry` et `BudgetChartsTable` sont du code mort — cf. QUAL-2 — leur cas se règle par suppression.)_
+
+### QUAL-8 — Annuaire CSV → Directus
+
+> ✅ **Corrigé le 16/07/2026** — collection `websites` créée (famille « contenu public », champs
+> `name`/`url`/`type`/`status`), **470 items importés** depuis le CSV, endpoint réécrit en
+> `readItems` + `defineCachedEventHandler` 24 h + dégradation propre (`reportServerError` + 503),
+> `papaparse` **désinstallé**. Reste à faire à l'occasion : (1) supprimer la collection Directus
+> `annuaire` (reliquat de test, 1 item) ; (2) archiver le dépôt GitHub
+> `annuaire-sites-publics-senegal` (plus consommé) ; (3) **définir le processus de mise à jour
+> des données `websites`** — Directus est désormais la source de vérité, mais l'annuaire évolue
+> (nouveaux sites publics, refontes, domaines morts). Piste : flow n8n (ou Flow Directus) qui
+> ingère les sources amont (dépôt GitHub communautaire `senegalouvert/annuaire-sites-publics-senegal`,
+> signalements…) avec **vérification de doublons** (clé = domaine normalisé sans www/protocole)
+> et création en `status: draft` pour validation manuelle avant publication. À décider avant
+> d'automatiser : fréquence, et qui valide les drafts.
+
+_(Ajout 16/07/2026, à l'occasion d'une erreur de build Rollup sur `papaparse`.)_
+
+**Fichier** : `server/api/websites.ts` (consommé par `app/pages/annuaire-sites-publics-senegal/index.vue`)
+L'annuaire des sites publics était chargé depuis un **CSV brut sur un dépôt GitHub personnel** (`raw.githubusercontent.com/malicktech/annuaire-sites-publics-senegal`) puis parsé avec `papaparse`. Problèmes : dépendance à un dépôt externe hors infra, `defineEventHandler` **non caché** (re-téléchargeait le CSV à chaque hit), **aucun try/catch** (GitHub down = 500, contraire à la règle de dégradation propre), et `papaparse` embarqué dans le bundle serveur pour ce seul usage.
 
 ---
 
@@ -537,6 +616,6 @@ Aussi : `rate-limit.ts:29` se fie au premier élément de `x-forwarded-for` (spo
 - Stratégies runtime du service worker (`app/service-worker/sw.ts`) : fallback déploiement, SWR images CMS
 - Pagination serveur via `useCmsCollection`/`useCollectionState` — conforme partout
 - Aucun secret commité, `.gitignore` correct, firebase-admin chargé depuis l'env
-- `podcasts/invitation-request` et `notifications/subscribe` : rate limit + validation + sanitisation (le modèle à répliquer sur newsletter/donate)
+- `notifications/subscribe` : rate limit + validation + sanitisation (le modèle à répliquer sur newsletter/donate) _(l'autre modèle historique, `podcasts/invitation-request`, a été supprimé le 19/07 — feature orpheline, cf. QUAL-2 ; ses validateurs génériques restent dans `server/utils/validation.ts`)_
 - SEO : migration `innerHTML`, breadcrumb unique, h1 unique, scope setup — chantiers CLAUDE.md aboutis
 - Compression br/gz activée, sourcemaps désactivés, headers de sécurité prod corrects (HSTS, frame-ancestors, nosniff)

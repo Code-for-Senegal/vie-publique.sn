@@ -5,55 +5,22 @@ import { useNotifications } from './composables/useNotifications';
 // Push Notifications
 const { initState, setupForegroundHandler, validateAndRefreshToken } = useNotifications();
 
-const isChatPage = ref(useRoute().path === '/chatbot');
-const isFullscreenPage = ref(
-  useRoute().path.startsWith('/carte/') || useRoute().path.startsWith('/dashboard/'),
+// L'habillage du site (en-tête, pied de page, navigation mobile) vit dans les
+// LAYOUTS (`app/layouts/`), plus ici : une section peut ainsi avoir le sien
+// (ex. `/migrations` → layout `migrations`). Ne restent ici que les éléments
+// réellement globaux : indicateur de chargement, alertes, toasts, logique PWA.
+const route = useRoute();
+
+// Jamais de fenêtre de consentement sur /chat/** : elle s'ouvrait par-dessus une
+// conversation en cours (micro, lecture). Ni sur l'Observatoire des migrations,
+// qui a son propre univers (et se lit en présentation).
+const hideNotificationConsent = computed(
+  () =>
+    route.path === '/chat' ||
+    route.path.startsWith('/chat/') ||
+    route.path === '/migrations' ||
+    route.path.startsWith('/migrations/'),
 );
-watch(
-  () => useRoute().path,
-  (newPath) => {
-    isChatPage.value = newPath === '/chatbot';
-    isFullscreenPage.value = newPath.startsWith('/carte/') || newPath.startsWith('/dashboard/');
-  },
-);
-const links = [
-  {
-    label: 'Accueil',
-    icon: 'i-heroicons-home',
-    to: '/',
-  },
-  {
-    label: 'Actualités',
-    description: 'Communiqués, Annonces, Articles',
-    photo: '/unknown_member.webp',
-    icon: 'i-heroicons-newspaper',
-    to: '/actualites',
-  },
-  {
-    label: 'Assemblée',
-    description: "Suivez l'activité parlementaire",
-    icon: 'i-heroicons-building-library',
-    to: '/assemblee-nationale',
-  },
-  {
-    label: 'Budget',
-    description: 'Analyse et suivi du budget sénégalais',
-    icon: 'i-heroicons-currency-dollar',
-    to: '/budget-senegal',
-  },
-  {
-    label: 'Documents',
-    description: 'Journal officiel, Codes, Rapports OFNAC Cour des comptes...',
-    icon: 'i-heroicons-rectangle-stack',
-    to: '/documents',
-  },
-  {
-    label: 'Menu',
-    description: '',
-    icon: 'i-heroicons-bars-3',
-    to: '/menu',
-  },
-];
 
 onMounted(() => {
   if (!import.meta.client || !('serviceWorker' in navigator)) return;
@@ -66,7 +33,14 @@ onMounted(() => {
 
   // Protection anti-boucle de reload : max 1 reload automatique toutes les 10s
   const RELOAD_GUARD_KEY = 'vpsn-last-reload';
+  // Jamais de rechargement ni de notification pendant une présentation de l'Observatoire
+  // des migrations (mode présentation, carte en plein écran, modes de compatibilité).
+  const onStage = () =>
+    ['obs-presenting', 'obs-fullscreen', 'obs-compat'].some((name) =>
+      document.documentElement.classList.contains(name),
+    );
   const canAutoReload = () => {
+    if (onStage()) return false;
     const last = sessionStorage.getItem(RELOAD_GUARD_KEY);
     if (last && Date.now() - Number(last) < 10_000) return false;
     sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
@@ -75,9 +49,11 @@ onMounted(() => {
 
   // Handle chunk loading errors (404 after deployment) — force reload avec garde
   window.addEventListener('error', (event) => {
-    if (event.message?.includes('Loading chunk') ||
-        event.message?.includes('Failed to fetch dynamically imported module') ||
-        event.message?.includes('Importing a module script failed')) {
+    if (
+      event.message?.includes('Loading chunk') ||
+      event.message?.includes('Failed to fetch dynamically imported module') ||
+      event.message?.includes('Importing a module script failed')
+    ) {
       console.warn('[PWA] Chunk loading failed');
       if (canAutoReload()) {
         window.location.reload();
@@ -88,9 +64,11 @@ onMounted(() => {
   // Also catch unhandled promise rejections for dynamic imports
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason?.message || String(event.reason);
-    if (reason?.includes('Failed to fetch dynamically imported module') ||
-        reason?.includes('Importing a module script failed') ||
-        reason?.includes('Loading chunk')) {
+    if (
+      reason?.includes('Failed to fetch dynamically imported module') ||
+      reason?.includes('Importing a module script failed') ||
+      reason?.includes('Loading chunk')
+    ) {
       console.warn('[PWA] Dynamic import failed');
       event.preventDefault();
       if (canAutoReload()) {
@@ -108,6 +86,7 @@ onMounted(() => {
     // SW mis à jour après déploiement — notifier l'utilisateur au lieu de forcer un reload
     // Le reload immédiat peut afficher un 500 si le serveur est encore en cours de déploiement
     if (event.data?.type === 'SW_UPDATED') {
+      if (onStage()) return;
       toast('Mise à jour disponible', {
         description: 'Une nouvelle version est disponible.',
         action: {
@@ -126,9 +105,6 @@ onMounted(() => {
     <!-- loader quand on change de page -->
     <NuxtLoadingIndicator />
 
-    <!-- Header consolidé avec navigation -->
-    <AppHeader :links="links" />
-
     <!-- App alert online and offline -->
     <ClientOnly>
       <AppLineAlert />
@@ -139,24 +115,14 @@ onMounted(() => {
       <AppInstallPrompt />
     </ClientOnly> -->
 
-    <!-- Notification Consent Modal -->
+    <!-- Notification Consent Modal — jamais sur /chat/** (voir hideNotificationConsent). -->
     <ClientOnly>
-      <NotificationConsentModal :delay="5000" />
+      <NotificationConsentModal v-if="!hideNotificationConsent" :delay="5000" />
     </ClientOnly>
 
     <Toaster position="bottom-center" />
-  </div>
-  <UContainer v-if="!isFullscreenPage" class="px-0 pb-20 sm:px-10 md:px-14 lg:px-28 lg:pb-0 xl:px-40">
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
 
-    <AppFooter />
-
-    <!-- Navigation mobile fixe en bas -->
-    <AppBottomNav v-show="!isChatPage && !isFullscreenPage" />
-  </UContainer>
-  <div v-else class="w-full" style="height: calc(100vh - 64px); height: calc(100dvh - 64px);">
+    <!-- En-tête, pied de page et navigation : fournis par le layout de la page. -->
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

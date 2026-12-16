@@ -6,6 +6,9 @@ import type {
   WhistleblowingSubmitResponse,
 } from '~/types/corruption';
 
+// En-tête seul, sans pied de page ni navigation mobile (voir layouts/dashboard.vue).
+definePageMeta({ layout: 'dashboard' });
+
 // ─── Feature flag guard ──────────────────────────────────────────────
 // const { isFeatureEnabled } = useFeatureFlags();
 // if (!isFeatureEnabled('menu_dashboard_corruption')) {
@@ -117,8 +120,11 @@ async function handleSubmit() {
       body: payload,
     });
     ticketResult.value = result;
-  } catch (err: any) {
-    submitError.value = err?.data?.statusMessage || err?.message || "Erreur lors de l'envoi.";
+  } catch (err: unknown) {
+    submitError.value = getFriendlyErrorMessage(
+      err,
+      "L'envoi du signalement a échoué. Merci de réessayer dans quelques instants.",
+    );
   } finally {
     submitting.value = false;
   }

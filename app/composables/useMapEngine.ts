@@ -24,6 +24,17 @@ export function useMapEngine() {
   let _onClickCallback: ((info: any) => void) | null = null
   let _resizeObserver: ResizeObserver | null = null
 
+  /**
+   * Jeton d'initialisation. `initMap` enchaîne trois attentes (import maplibre,
+   * chargement du style, import deck.gl) ; le composant peut être démonté ou
+   * relancer une init pendant l'une d'elles. `destroy()` appelle alors
+   * `map.remove()`, qui laisse un objet dont `style` vaut `undefined` : toute
+   * opération ultérieure dessus lève (« Cannot read properties of undefined
+   * (reading 'getProjection') » au moment d'attacher l'overlay deck.gl).
+   * On abandonne donc l'init dès que le jeton a changé.
+   */
+  let _initToken = 0
+
   // ─── Init ────────────────────────────────────────────────────────
   async function initMap(
     container: HTMLElement,
@@ -40,7 +51,13 @@ export function useMapEngine() {
     destroy()
     _onClickCallback = options.onClick ?? null
 
+    const token = ++_initToken
+    /** Cette init est-elle toujours celle qui fait foi, et sa carte vivante ? */
+    const estCourante = (map?: MapLibreMap) =>
+      token === _initToken && (!map || mapInstance.value === map)
+
     const { Map, AttributionControl } = await import('maplibre-gl')
+    if (!estCourante()) return
 
     const center = options.center ?? [-14.4524, 14.4974]
     const zoom = options.zoom ?? 7
@@ -59,6 +76,13 @@ export function useMapEngine() {
       renderWorldCopies: false,
       attributionControl: false,
       preserveDrawingBuffer: true,
+      // MapLibre n'émet pas de 'click' si le pointeur a bougé de plus de
+      // clickTolerance (défaut 3px) entre touchstart et touchend. Au tactile,
+      // le micro-mouvement naturel du doigt dépasse presque toujours 3px : le
+      // premier tap est alors silencieusement ignoré (pas de 'click' → pas de
+      // picking deck.gl → pas de popup) et seul un second tap, par hasard sous
+      // le seuil, aboutit. On élargit la tolérance sur tactile.
+      clickTolerance: options.isMobile ? 12 : 3,
       ...(isFlat ? { maxPitch: 0, dragRotate: false, touchPitch: false } : {}),
     } as any)
 
@@ -79,6 +103,7 @@ export function useMapEngine() {
       if (map.loaded()) { clearTimeout(timeout); resolve() }
       else map.on('load', () => { clearTimeout(timeout); resolve() })
     })
+    if (!estCourante(map)) return
 
     // Resize forcé — le canvas peut avoir des dimensions incorrectes au premier rendu
     map.resize()
@@ -86,8 +111,13 @@ export function useMapEngine() {
     // deck.gl overlay (graceful : si ça échoue, le fond de carte reste)
     try {
       const { MapboxOverlay } = await import('@deck.gl/mapbox')
+      if (!estCourante(map)) return
       const overlay = new MapboxOverlay({
-        interleaved: true,
+        // Sur tactile, le rendu interleaved partage le picking buffer avec MapLibre :
+        // le premier tap est souvent consommé par la reconnaissance de geste (pan/zoom)
+        // avant que deck.gl ait pu "picker" — un second tap est alors nécessaire pour le
+        // clic. Un canvas dédié (non interleaved) lève cette dépendance sur tactile.
+        interleaved: !options.isMobile,
         layers: [],
         pickingRadius: options.isMobile ? 20 : 10,
         onClick: (info: any) => _onClickCallback?.(info),
@@ -99,7 +129,16 @@ export function useMapEngine() {
           : undefined,
         onError: (err: Error) => console.warn('[deck.gl]', err.message),
       } as any)
-      map.addControl(overlay as any)
+      // Position explicite 'top-left' : en mode non-interleaved (tactile), le canvas
+      // de deck.gl est un div `position:absolute; left:0; top:0` de la taille de la
+      // carte, enfant réel du conteneur de contrôle MapLibre. Seul le conteneur
+      // 'top-left' est ancré en (0,0) de la carte : dans tout autre coin, le canvas
+      // est décalé de la largeur/hauteur de la carte et rendu hors de la zone
+      // visible (couches invisibles sur mobile, alors que le picking marche car les
+      // événements transitent par la carte). Le CSS du composant ne doit cacher que
+      // les `.maplibregl-ctrl` enfants de ce conteneur, jamais le conteneur entier
+      // (sinon canvas 0×0).
+      map.addControl(overlay as any, 'top-left')
       deckOverlay.value = overlay
     } catch (err) {
       console.error('[useMapEngine] deck.gl init failed:', err)
@@ -135,6 +174,11 @@ export function useMapEngine() {
     mapInstance.value?.flyTo({ center: [lng, lat], zoom: zoom ?? mapInstance.value.getZoom(), duration, essential: true })
   }
 
+  /** Cadre une emprise [[ouest, sud], [est, nord]] — drill-down sur un territoire. */
+  function fitBounds(bounds: [[number, number], [number, number]], padding = 48) {
+    mapInstance.value?.fitBounds(bounds, { padding, duration: 800, essential: true })
+  }
+
   function zoomIn() { mapInstance.value?.zoomIn({ duration: 300 }) }
   function zoomOut() { mapInstance.value?.zoomOut({ duration: 300 }) }
   function resetNorth() { mapInstance.value?.easeTo({ bearing: 0, pitch: 0, duration: 500 }) }
@@ -166,6 +210,10 @@ export function useMapEngine() {
 
   // ─── Cleanup ─────────────────────────────────────────────────────
   function destroy() {
+    // Invalide toute init en cours : sans ça, un démontage survenu avant même la
+    // création de la carte laisserait l'init aller au bout et fuiter une carte.
+    _initToken += 1
+
     _resizeObserver?.disconnect()
     _resizeObserver = null
 
@@ -187,7 +235,7 @@ export function useMapEngine() {
   return {
     mapInstance, deckOverlay, isReady, isContextLost, viewport,
     initMap, updateLayers,
-    flyTo, zoomIn, zoomOut, resetNorth, switchTheme,
+    flyTo, fitBounds, zoomIn, zoomOut, resetNorth, switchTheme,
     getCanvas, captureSnapshot, resize, destroy,
   }
 }

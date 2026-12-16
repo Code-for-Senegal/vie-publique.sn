@@ -1,0 +1,53 @@
+{
+  "_lisezMoi": "Photographies éditoriales de l’Observatoire, par emplacement. `null` = aucune photo : l’emplacement n’est pas rendu. Une photo n’est publiée qu’avec un crédit, un texte alternatif et une licence de réutilisation vérifiée (ou l’accord écrit de son auteur) ; fichier dans public/migrations-media/photos/ (pas public/migrations/ : ce dossier masquerait la page). `logos` : uniquement des logos officiels librement réutilisables, jamais redessinés. Inventaire et besoins : docs/modules/migrations/observatoire-migrations.md.",
+  "emplacements": {
+    "bilan-humain": {
+      "src": "/migrations-media/photos/lompoul-pirogues-ocean.jpg",
+      "alt": "Six pirogues vides posées sur une plage de sable, face aux vagues de l’Atlantique.",
+      "credit": "Kateryna Serdiuk",
+      "legende": "Pirogues de pêche face à l’Atlantique, à Lompoul, en novembre 2019.",
+      "source": "Wikimedia Commons, CC BY-SA 4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pirogues_by_Serdiuk.jpg",
+      "width": 1800,
+      "height": 1350
+    },
+    "profils": {
+      "src": "/migrations-media/photos/kayar-pirogues-mouillage.jpg",
+      "alt": "Vue aérienne d’une mer turquoise parsemée de pirogues, bord de plage à droite.",
+      "credit": "Sahm.diop",
+      "legende": "Pirogues au mouillage devant Kayar, en décembre 2022.",
+      "source": "Wikimedia Commons, CC BY-SA 4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kayar_plage_01.jpg",
+      "width": 1800,
+      "height": 1349
+    },
+    "visages": {
+      "src": "/migrations-media/photos/saint-louis-guet-ndar.jpg",
+      "alt": "Pirogues pavoisées alignées devant les maisons d’un quartier de pêcheurs, vues depuis l’eau.",
+      "credit": "Ibfal",
+      "legende": "Le quartier de pêcheurs de Guet Ndar, à Saint-Louis, en décembre 2022.",
+      "source": "Wikimedia Commons, CC BY-SA 4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pirogues_Guet_ndar.jpg",
+      "width": 2000,
+      "height": 1500
+    },
+    "chronologie": {
+      "src": "/migrations-media/photos/kayar-vue-aerienne.jpg",
+      "alt": "Vue aérienne d’une plage couverte de pirogues, quai de pêche au premier plan, océan turquoise au fond.",
+      "credit": "Ibrahima khalilpro diop",
+      "legende": "La plage et le quai de pêche de Kayar, en juillet 2024.",
+      "source": "Wikimedia Commons, CC BY-SA 4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Plage_de_Kayar_vue_aerienne.jpg",
+      "width": 2000,
+      "height": 1123
+    }
+  },
+  "logos": {
+    "frontex": {
+      "src": "/migrations-media/logos/frontex.png",
+      "alt": "Logo de Frontex",
+      "source": "Wikimedia Commons, domaine public (logo textuel ; marque déposée)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:FRONT3X-Logo.png"
+    }
+  }
+}

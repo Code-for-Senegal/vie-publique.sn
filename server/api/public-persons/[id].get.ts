@@ -24,6 +24,7 @@ export default defineCachedEventHandler(
       // Champs personne à récupérer (inclut current_appointment M2O comme fallback)
       const personFields = [
         'id',
+        'status',
         'full_name',
         'slug',
         'sexe',
@@ -40,9 +41,11 @@ export default defineCachedEventHandler(
         'linkedin',
         'website',
         'current_appointment.id',
+        'current_appointment.status',
         'current_appointment.position_title',
-        'current_appointment.position_category',
-        'current_appointment.position_category_slug',
+        'current_appointment.category.slug',
+        'current_appointment.category.label',
+        'current_appointment.category.mandate_type',
         'current_appointment.organization_label',
         'current_appointment.appointment_date',
         'current_appointment.end_date',
@@ -66,7 +69,7 @@ export default defineCachedEventHandler(
       }
 
       // Vérifier que la personne est publiée (readItem ne filtre pas par status)
-      if (personData && personData.status === 'archived') {
+      if (personData && personData.status !== 'published') {
         personData = null;
       }
 
@@ -84,8 +87,9 @@ export default defineCachedEventHandler(
             fields: [
               'id',
               'position_title',
-              'position_category',
-              'position_category_slug',
+              'category.slug',
+              'category.label',
+              'category.mandate_type',
               'organization_label',
               'appointment_date',
               'end_date',
@@ -119,8 +123,9 @@ export default defineCachedEventHandler(
       const appointments: PublicPersonAppointment[] = appointmentsData.map((apt: any) => ({
         id: apt.id,
         position_title: apt.position_title,
-        position_category: apt.position_category,
-        position_category_slug: apt.position_category_slug || null,
+        position_category: apt.category?.label ?? '',
+        position_category_slug: apt.category?.slug ?? null,
+        category: mapPositionCategory(apt.category),
         organization_label: apt.organization_label,
         appointment_date: apt.appointment_date,
         end_date: apt.end_date || null,
@@ -162,7 +167,8 @@ export default defineCachedEventHandler(
         appointments.find((a) => a.is_current) || null;
 
       // Fallback vers le M2O si aucun is_current trouvé dans la liste
-      if (!currentAppointment && personData.current_appointment) {
+      // (uniquement s'il est publié : une nomination draft est invisible partout)
+      if (!currentAppointment && personData.current_appointment?.status === 'published') {
         const ca = personData.current_appointment;
         const existingInList = appointments.find((a) => a.id === ca.id);
         if (existingInList) {
@@ -171,8 +177,9 @@ export default defineCachedEventHandler(
           currentAppointment = {
             id: ca.id,
             position_title: ca.position_title,
-            position_category: ca.position_category,
-            position_category_slug: ca.position_category_slug || null,
+            position_category: ca.category?.label ?? '',
+            position_category_slug: ca.category?.slug ?? null,
+            category: mapPositionCategory(ca.category),
             organization_label: ca.organization_label,
             appointment_date: ca.appointment_date,
             end_date: ca.end_date || null,
@@ -229,7 +236,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: process.env.NODE_ENV === 'production' ? 5 * 60 : 0, // 5 min en prod (à augmenter après stabilisation)
-    name: 'public-person-detail',
+    name: 'public-person-detail-v6',
     getKey: (event) => `public-person-${getRouterParam(event, 'id')}`,
   },
 );

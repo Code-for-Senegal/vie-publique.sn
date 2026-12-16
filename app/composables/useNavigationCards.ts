@@ -19,7 +19,7 @@ export function useNavigationCards() {
       title: 'Documents',
       description: 'Journal officiel, Codes, Rapports',
       icon: 'i-heroicons-document-text',
-      to: '/documents/public',
+      to: '/documents',
       count: 1354,
       display: true,
     },
@@ -45,7 +45,7 @@ export function useNavigationCards() {
       icon: 'i-heroicons-building-library',
       to: '/gouvernement-senegal',
       count: 89,
-      display: true,
+      display: false,
     },
     {
       title: 'Assemblée',
