@@ -51,7 +51,7 @@ Renforcer le poids de Vie-Publique.sn dans les réponses des moteurs et des LLM
       Google-Extended ; suivre l'indexation Bing (ChatGPT search)
 - [x] **Licence CC BY 4.0** (juil. 2026) : déclarée dans le llms.txt ET sur
       `/a-propos/qui-sommes-nous` (§ « Licence et réutilisation des contenus ») — contenu
-      éditorial CC BY 4.0, documents officiels = domaine public, code = GPL v3
+      éditorial CC BY 4.0, documents officiels = domaine public, code = AGPL v3 (GPL v3 avant déc. 2026)
 - [ ] **API publique documentée** (lecture seule, quelques collections) : différenciateur GEO
       majeur pour les agents IA ; en attendant, le llms.txt renvoie vers `contact@vie-publique.sn`
 - [ ] **Faits d'audience datés** dans `server/utils/llms.ts` (60 000 visites/mois, juil. 2026) :

@@ -2,7 +2,7 @@
 
 [![CI/CD](https://github.com/vie-publique-senegal/vie-publique.sn/actions/workflows/_ci-cd.yml/badge.svg)](https://github.com/vie-publique-senegal/vie-publique.sn/actions)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=malicktech_vie-publique.sn&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=malicktech_vie-publique.sn)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/vie-publique-senegal?style=social)](https://github.com/sponsors/vie-publique-senegal)
 [![GitHub Stars](https://img.shields.io/github/stars/Code-for-Senegal/vie-publique.sn?style=social)](https://github.com/Code-for-Senegal/vie-publique.sn/stargazers)
@@ -298,4 +298,16 @@ see [SECURITY.md](SECURITY.md).
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0) - see the
+[LICENSE](LICENSE) file for details. It is the license chosen jointly by Vie Publique Sénégal and the
+Association of Bloggers of Benin for both electoral platforms (this repository and
+[election.blogueurs.bj](https://github.com/vie-publique-senegal/election.blogueurs.bj)).
+
+- **Modified versions put online must share their code**: any modified version must stay under
+  AGPL-3.0 and publish its source code, whether it is distributed or only **run as a website** —
+  a modified version hosted online must offer its users access to its source code.
+- **Earlier releases**: versions published before the switch to AGPL-3.0 (December 2026) remain
+  available under the GNU General Public License v3.0 (GPL-3.0).
+- **Not covered by this license**: the map boundaries in `public/geo/`, which keep the terms of
+  their original sources (OpenStreetMap / ODbL, GADM, OCHA COD-AB), and the CMS content
+  (articles, documents, photos), which is not part of this repository.

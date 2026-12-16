@@ -303,7 +303,7 @@ useHead({
           rel="noopener noreferrer"
           >GitHub</a
         >
-        sous licence GNU GPL v3.
+        sous licence GNU AGPL v3.
       </p>
 
       <h3>Avertissement</h3>
