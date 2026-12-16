@@ -37,6 +37,11 @@ const updatedLabel = updatedAt
     })
   : null;
 
+// Mesure d'audience : l'annuaire a été ouvert. Aucun nom ni texte de recherche n'est transmis.
+onMounted(() =>
+  useMigrationsAnalytics().track('migrations_view_portraits', { surface: 'annuaire' }),
+);
+
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
 const seoTitle = 'Migrants disparus sur la route des Canaries';

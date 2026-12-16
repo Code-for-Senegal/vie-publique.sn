@@ -2,6 +2,7 @@
 import { formatNumber } from '#shared/format';
 import { AUDIT_LABELS, MONTH_NAMES, expandMonths } from '#shared/migrations';
 import { yearEndCaveat } from '#shared/migrations-periods';
+import { buildMigrationsBreadcrumb, buildResourcesGraph } from '#shared/migrations-seo';
 import libraryJson from '~/assets/data/migrations/bibliotheque.json';
 import photosJson from '~/assets/data/migrations/photos.json';
 import {
@@ -201,6 +202,12 @@ useMigrationsSectionSpy(
   reveal,
 );
 
+useMigrationsSectionAnalytics('ressources', {
+  documents: 'migrations_view_sources',
+  sources: 'migrations_view_sources',
+  methodologie: 'migrations_view_methodology',
+});
+
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
 const seoTitle = 'Migration irrégulière au Sénégal – Sources et données';
@@ -221,9 +228,34 @@ useSeoMeta({
   twitterTitle: seoTitle,
   twitterDescription: seoDescription,
 });
+// Catalogue des sources : un jeu de données par organisme PRODUCTEUR (`creator`), jamais
+// attribué à Vie Publique ; ni licence ni fichier à télécharger tant que la donnée n'en déclare pas.
+const resourcesSchema = buildResourcesGraph(library, {
+  siteUrl,
+  name: MIGRATIONS_NAME,
+  title: seoTitle,
+  description: seoDescription,
+});
+const breadcrumbSchema = buildMigrationsBreadcrumb(siteUrl, [
+  { name: MIGRATIONS_NAME, path: MIGRATIONS_PATHS.dashboard },
+  { name: 'Sources et méthodologie', path: MIGRATIONS_PATHS.resources },
+]);
+
 useHead({
   titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.resources}` }],
+  script: [
+    {
+      key: 'ld-migrations-sources',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(resourcesSchema),
+    },
+    {
+      key: 'ld-migrations-fil',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(breadcrumbSchema),
+    },
+  ],
 });
 </script>
 

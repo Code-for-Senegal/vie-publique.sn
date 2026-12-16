@@ -71,6 +71,9 @@ const linkGroups = LINK_GROUPS.map((group) => ({
   links: portrait.liens.filter((link) => link.type === group.type),
 })).filter((group) => group.links.length);
 
+// Mesure d'audience : une fiche a été ouverte — sans dire laquelle (ni nom, ni identifiant).
+onMounted(() => useMigrationsAnalytics().track('migrations_view_portraits', { surface: 'fiche' }));
+
 // ─── SEO (en dernier) ────────────────────────────────────────────────────────
 // Fiche nominative : `noindex` posé par le layout, quel que soit le référencement
 // du reste de la section. Elle garde un titre et une description propres pour le partage.

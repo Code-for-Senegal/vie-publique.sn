@@ -27,6 +27,8 @@
     "migrations:check": "node scripts/migrations/import-snapshot.ts --check",
     "migrations:carte-secours": "node scripts/migrations/generate-hero-fallback.mjs",
     "migrations:carte-verifier": "node scripts/migrations/check-hero-map.mjs",
+    "migrations:vignettes": "node scripts/migrations/generate-event-thumbs.mjs",
+    "migrations:seo-verifier": "node scripts/migrations/check-seo.mjs",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage"

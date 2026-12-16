@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildEventsCollection, buildMigrationsBreadcrumb } from '#shared/migrations-seo';
 import photosJson from '~/assets/data/migrations/photos.json';
 import { MIGRATIONS_NAME, MIGRATIONS_PATHS, MIGRATIONS_TITLE_TEMPLATE } from '~/config/migrations';
 import type { MigrationsPhoto } from '~~/types/migrations';
@@ -24,6 +25,11 @@ const queryValue = (key: string) => {
 const year = ref(queryValue('annee'));
 const place = ref(queryValue('localite'));
 
+// Mesure d'audience : la chronologie complète a été ouverte.
+onMounted(() =>
+  useMigrationsAnalytics().track('migrations_view_timeline', { surface: 'chronologie' }),
+);
+
 // ─── SEO (en dernier) ────────────────────────────────────────────────────────
 
 const seoTitle = 'Naufrages et secours en mer au Sénégal';
@@ -44,9 +50,32 @@ useSeoMeta({
   twitterTitle: seoTitle,
   twitterDescription: seoDescription,
 });
+const collectionSchema = buildEventsCollection(events, {
+  siteUrl,
+  title: seoTitle,
+  description: seoDescription,
+});
+const breadcrumbSchema = buildMigrationsBreadcrumb(siteUrl, [
+  { name: MIGRATIONS_NAME, path: MIGRATIONS_PATHS.dashboard },
+  { name: 'Chronologie des événements', path: MIGRATIONS_PATHS.events },
+]);
+
 useHead({
   titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
+  // Les filtres (`annee`, `localite`) désignent la même chronologie : une seule adresse canonique.
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.events}` }],
+  script: [
+    {
+      key: 'ld-migrations-chronologie',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(collectionSchema),
+    },
+    {
+      key: 'ld-migrations-fil',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(breadcrumbSchema),
+    },
+  ],
 });
 </script>
 

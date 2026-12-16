@@ -35,7 +35,8 @@ const linkLabel = (p: MigrationsFeaturedPortrait) =>
 </script>
 
 <template>
-  <section class="obs-faces" aria-labelledby="visages-accueil-titre">
+  <!-- `data-nosnippet` : prénoms et âges ne sont jamais repris dans un extrait de moteur de recherche -->
+  <section class="obs-faces" aria-labelledby="visages-accueil-titre" data-nosnippet>
     <div class="obs-wrap obs-faces-inner">
       <h2 id="visages-accueil-titre" class="obs-serif obs-faces-title">Les visages du drame</h2>
 

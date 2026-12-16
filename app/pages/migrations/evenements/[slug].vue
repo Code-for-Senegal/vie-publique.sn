@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { truncateText } from '#shared/clean-text';
+import { buildMigrationsBreadcrumb, eventLastmod, isEventIndexable } from '#shared/migrations-seo';
 import { formatNumber } from '#shared/format';
 import { PORTRAIT_SITUATION } from '#shared/migrations-editorial';
 import {
@@ -107,7 +108,7 @@ const articleSchema = {
   mainEntityOfPage: pageUrl,
   image: [shareImage],
   datePublished: event.datePublication ?? event.dateMaj,
-  dateModified: event.dateMaj,
+  dateModified: eventLastmod(event) ?? event.dateMaj,
   inLanguage: 'fr',
   contentLocation: { '@type': 'Place', name: `${event.lieu.nom}, Sénégal` },
   author: { '@type': 'Organization', name: 'Vie-Publique.sn', url: siteUrl },
@@ -131,10 +132,24 @@ useSeoMeta({
   twitterDescription: seoDescription,
   twitterImage: shareImage,
 });
+const breadcrumbSchema = buildMigrationsBreadcrumb(siteUrl, [
+  { name: MIGRATIONS_NAME, path: MIGRATIONS_PATHS.dashboard },
+  { name: 'Chronologie des événements', path: MIGRATIONS_PATHS.events },
+  { name: event.titre, path: `${MIGRATIONS_PATHS.events}/${event.slug}` },
+]);
+
+// Une fiche validée mais trop mince reste consultable, sans être proposée aux moteurs.
+useMigrationsRobots({ documented: isEventIndexable(event) });
+
 useHead({
   titleTemplate: MIGRATIONS_TITLE_TEMPLATE,
   link: [{ rel: 'canonical', href: pageUrl }],
   script: [
+    {
+      key: 'ld-migrations-fil',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(breadcrumbSchema),
+    },
     {
       key: 'ld-evenement',
       type: 'application/ld+json',

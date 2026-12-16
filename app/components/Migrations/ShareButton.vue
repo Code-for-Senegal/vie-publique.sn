@@ -35,6 +35,8 @@ const legacyCopy = (text: string) => {
   return ok;
 };
 
+const analytics = useMigrationsAnalytics();
+
 const share = async () => {
   const url = buildUrl();
   let ok = false;
@@ -45,6 +47,7 @@ const share = async () => {
     ok = legacyCopy(url);
   }
   if (!ok) return;
+  analytics.track('migrations_share', { target: props.hash || 'page', method: 'copie-du-lien' });
   copied.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => (copied.value = false), 2500);

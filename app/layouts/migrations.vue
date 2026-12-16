@@ -2,7 +2,6 @@
 import { SOCIAL_LINKS } from '~/config/social-links';
 import {
   MIGRATIONS_EXPLORE,
-  MIGRATIONS_INDEXABLE,
   MIGRATIONS_NAME,
   MIGRATIONS_NAME_SHORT,
   MIGRATIONS_SHARE_IMAGE,
@@ -42,8 +41,6 @@ const onDashboard = computed(() => path.value === MIGRATIONS_PATHS.dashboard);
 const onResources = computed(() => path.value === MIGRATIONS_PATHS.resources);
 const onFaces = computed(() => path.value.startsWith(MIGRATIONS_PATHS.faces));
 const onEvents = computed(() => path.value.startsWith(MIGRATIONS_PATHS.events));
-/** Fiche nominative d'un portrait : jamais référencée. */
-const onSheet = computed(() => path.value.startsWith(`${MIGRATIONS_PATHS.faces}/`));
 
 const active = useMigrationsActiveSection();
 const presenting = useMigrationsPresenting();
@@ -162,6 +159,13 @@ const onPick = (id: string) => {
   });
 };
 
+// Menu « Explorer » : la section choisie est comptée (identifiant de section, rien d'autre).
+const analytics = useMigrationsAnalytics();
+const pickExplore = (id: string) => {
+  analytics.track('migrations_explore_data', { source: 'menu', target: id });
+  closeExplore();
+};
+
 // Changement de page : tout menu ouvert se referme.
 watch(
   () => route.fullPath,
@@ -189,23 +193,13 @@ useSeoMeta({
   twitterImageAlt: MIGRATIONS_SHARE_IMAGE.alt,
 });
 
+// Référencement : balise et en-tête robots décidés en un seul endroit
+// (`shared/migrations-seo.ts`). Pas de Disallow dans robots.txt : un robot doit pouvoir
+// lire le `noindex` des fiches nominatives.
+useMigrationsRobots();
+
 useHead({
   htmlAttrs: { class: themeClass },
-  // ⚠️ Section en TEST : `noindex` posé ici pour qu'aucune page ne puisse l'oublier,
-  // et section hors sitemap (`sitemap.exclude`, nuxt.config.ts). Pas de Disallow
-  // robots.txt : le crawler doit pouvoir lire ce noindex. Au lancement, passer
-  // `MIGRATIONS_INDEXABLE` à `true` : les pages générales deviennent indexables,
-  // les fiches nominatives restent en `noindex` (liste de contrôle dans la doc).
-  meta: computed(() =>
-    MIGRATIONS_INDEXABLE && !onSheet.value
-      ? []
-      : [
-          {
-            name: 'robots',
-            content: MIGRATIONS_INDEXABLE ? 'noindex, follow' : 'noindex, nofollow',
-          },
-        ],
-  ),
 });
 </script>
 
@@ -287,7 +281,7 @@ useHead({
                     :hash="entry.id"
                     class="obs-submenu-link"
                     :aria-current="dashboardSection === entry.id ? 'location' : undefined"
-                    @click="closeExplore()"
+                    @click="pickExplore(entry.id)"
                   >
                     <span class="obs-t1 block text-sm font-medium">{{ entry.label }}</span>
                     <span class="obs-t3 block text-xs">{{ entry.hint }}</span>

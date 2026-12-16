@@ -2,9 +2,36 @@
 import { isMunicipalConstituencyType } from '#shared/election-constituency';
 import { readItems } from '@directus/sdk';
 import { AUDIT_INSTITUTION_PAGES } from '~~/types/document';
+import { migrationsSitemapEntries } from '#shared/migrations-seo';
+import { toPublicEvents } from '#shared/migrations-editorial';
+import migrationsLibrary from '~~/app/assets/data/migrations/bibliotheque.json';
+import migrationsEvents from '~~/app/assets/data/migrations/evenements.json';
+import migrationsSnapshot from '~~/app/assets/data/migrations/snapshot.json';
 
 export default defineSitemapEventHandler(async () => {
   const urls: any[] = [];
+
+  // Observatoire des migrations : pages générales et fiches d'événement référencées,
+  // avec leur vraie date (consolidation des données, dernier bilan d'une fiche). Données
+  // locales : aucune dépendance au CMS. Jamais l'annuaire des portraits ni une fiche
+  // nominative (règle : `shared/migrations-seo.ts`).
+  try {
+    const entries = migrationsSitemapEntries({
+      snapshotDate: migrationsSnapshot.dateConsolidation,
+      libraryDate: migrationsLibrary.dateConsolidation,
+      events: toPublicEvents(migrationsEvents.evenements),
+    });
+    for (const entry of entries) {
+      urls.push({
+        loc: entry.loc,
+        ...(entry.lastmod && { lastmod: entry.lastmod }),
+        changefreq: 'weekly',
+        priority: entry.loc === '/migrations' ? 0.9 : 0.7,
+      });
+    }
+  } catch (error) {
+    reportServerError(error, 'sitemap/migrations');
+  }
 
   // 0. Collectivités territoriales — référentiel géo réel (558 collectivités).
   // Requête isolée : une panne du référentiel retire ces URLs du sitemap, elle

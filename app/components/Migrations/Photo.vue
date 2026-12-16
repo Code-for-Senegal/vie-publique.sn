@@ -32,7 +32,11 @@ const isCms = computed(() => !!props.photo && !/^(\/|https?:|data:)/.test(props.
 const src = computed(() =>
   props.photo ? (isCms.value ? useCmsImage(props.photo.src, 75) : props.photo.src) : '',
 );
-/** Photos locales de la section : une variante de 900 px accompagne chaque fichier (`<nom>-900.jpg`). */
+/**
+ * Photos locales de la section : des variantes accompagnent chaque fichier (`<nom>-800.jpg`,
+ * `<nom>-900.jpg`, `<nom>-1600.jpg`, produites par `npm run migrations:vignettes`), pour ne pas servir
+ * l'original à un écran qui n'en a pas besoin.
+ */
 const LOCAL = /^\/migrations-media\/photos\/(.+)\.jpg$/;
 const srcset = computed(() => {
   if (!props.photo) return undefined;
@@ -40,7 +44,12 @@ const srcset = computed(() => {
     return WIDTHS.map((w) => `${useCmsImage(props.photo!.src, 75)}&width=${w} ${w}w`).join(', ');
   const width = 'width' in props.photo ? props.photo.width : null;
   return LOCAL.test(props.photo.src) && width
-    ? `${props.photo.src.replace(/\.jpg$/, '-900.jpg')} 900w, ${props.photo.src} ${width}w`
+    ? [
+        `${props.photo.src.replace(/\.jpg$/, '-800.jpg')} 800w`,
+        `${props.photo.src.replace(/\.jpg$/, '-900.jpg')} 900w`,
+        ...(width > 1600 ? [`${props.photo.src.replace(/\.jpg$/, '-1600.jpg')} 1600w`] : []),
+        `${props.photo.src} ${width}w`,
+      ].join(', ')
     : undefined;
 });
 const full = computed(() => (props.photo && 'legende' in props.photo ? props.photo : null));
@@ -56,6 +65,7 @@ const showPlaceholder = import.meta.dev && !!props.placeholder;
         :sizes="srcset ? sizes : undefined"
         :alt="photo.alt ?? ''"
         :loading="eager ? 'eager' : 'lazy'"
+        :fetchpriority="eager ? 'high' : undefined"
         decoding="async"
         :width="full?.width ?? undefined"
         :height="full?.height ?? undefined"

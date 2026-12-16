@@ -174,8 +174,27 @@ Règles qui ne se devinent pas dans le code :
   seulement) lit le dossier privé **hors dépôt** via `modules/migrations-private-preview/`. Ne
   jamais déplacer ce code dans `server/` ni `app/` hors d'un bloc `import.meta.dev`, ni copier
   ces données dans le dépôt.
-- **Toujours en `noindex` + hors sitemap** tant que la publication n'est pas décidée
-  (`MIGRATIONS_INDEXABLE` dans `app/config/migrations.ts`).
+- **Référencement ouvert le 16/12/2026** (`MIGRATIONS_INDEXABLE = true`). Une seule règle :
+  `migrationsRobots()` dans `shared/migrations-seo.ts`, appliquée par `useMigrationsRobots()`
+  (balise **et** en-tête `X-Robots-Tag`, toujours identiques). Indexables : `/migrations`,
+  `/migrations/ressources`, `/migrations/evenements` et les fiches d'événement documentées
+  (`isEventIndexable`) — **sur l'hôte public de production seulement**. **Jamais indexables** :
+  les fiches nominatives ; l'annuaire `/migrations/visages` reste en `noindex` tant que
+  `MIGRATIONS_FACES_INDEXABLE` vaut `false` (arbitrage éditorial). Pas de `Disallow` robots.txt
+  sur la section. Photos de portrait servies en `X-Robots-Tag: noindex` ; noms du tableau de
+  bord sous `data-nosnippet`. Adresse canonique **sans paramètre** sur chaque page (période,
+  carte, `compat`, `presentation`, `utm_*`), jamais de `noindex` sur ces variantes.
+- **Données structurées de la section** : Vie Publique est `publisher`, **jamais `creator`**
+  d'une donnée d'un tiers ; ni `license`, ni `distribution`, ni date inventées (champ absent
+  de la donnée = propriété absente). Fil d'Ariane émis par la page (pas d'`<AppBreadcrumb>` ici).
+- **Mesure d'audience de la section** : uniquement par `useMigrationsAnalytics()` (liste fermée
+  d'événements `migrations_*`, documentée) ; jamais de nom, d'identifiant de portrait ni de
+  texte de recherche en paramètre ; jamais de mesure en continu (zoom, déplacement, souris).
+- **Contrôles du référencement** : `test/unit/migrations/seo.test.ts` (règle, sitemap, JSON-LD)
+  et `npm run migrations:seo-verifier` (HTML réellement servi ; à lancer après chaque
+  déploiement). Indexable ≠ indexée : seul l'outil du moteur le dit.
+- **Photos de la section** : après tout ajout dans `public/migrations-media/evenements/` ou
+  `photos/`, lancer `npm run migrations:vignettes` (variantes `-480`, `-800`, `-1600`).
 
 ### Environment Configuration
 

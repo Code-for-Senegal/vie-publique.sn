@@ -6,6 +6,10 @@ l'historique git (`git log --grep="^feat"`, Conventional Commits).
 
 ## 2026
 
+### Décembre 2026
+
+- **Observatoire des migrations irrégulières** (`/migrations`) — un tableau de bord consacré à la migration irrégulière au Sénégal et à la route atlantique vers les îles Canaries : arrivées aux Canaries, décès et disparitions documentés, départs signalés du littoral sénégalais, carte interactive, chronologie des naufrages et des secours en mer, portraits de personnes signalées sans nouvelles, publiés avec l’accord des familles. Chaque chiffre est donné avec sa période et sa source (ministère espagnol de l'Intérieur, CILMI, OIM, Caminando Fronteras, Frontex), sans jamais additionner des sources entre elles ; une page « Sources et méthodologie » réunit les rapports, la méthode de lecture et un glossaire. Les pages de données sont référencées par les moteurs de recherche ; les fiches nominatives ne le sont pas.
+
 ### Novembre 2026
 
 - **Budget : le site suit désormais le dernier exercice publié** — l'accueil du budget, le tableau de bord et les listes ministères/institutions affichent automatiquement l'exercice le plus récent mis en ligne (aujourd'hui le **projet de loi de finances 2027**), chiffres et variations compris, sans intervention technique à chaque loi de finances. Le **statut du texte est affiché partout** (« Projet de loi de finances · en examen au Parlement » plutôt que le sigle « PLF ») : un projet en cours d'examen n'est pas présenté comme une loi adoptée. Le budget est par ailleurs **remonté en haut de la page d'accueil**.

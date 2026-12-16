@@ -85,7 +85,11 @@ const onHover = (id: string | null, anchor: MapAnchor | null) => {
   hovered.value = id;
   tip.value = anchor;
 };
+const analytics = useMigrationsAnalytics();
 const onZoom = (scale: number, home: boolean) => {
+  // Un zoom ou un déplacement compte une seule fois par vue : jamais de mesure en continu.
+  if (!home)
+    analytics.trackOnce(`carte:${view.value}`, 'migrations_map_interaction', { view: view.value });
   zoomScale.value = scale;
   atHome.value = home;
   tip.value = null;

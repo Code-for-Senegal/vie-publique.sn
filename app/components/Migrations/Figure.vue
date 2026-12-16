@@ -180,7 +180,15 @@ const freezeSvgStyles = (node: HTMLElement) => {
   };
 };
 
+const analytics = useMigrationsAnalytics();
+
+const onCsv = () => {
+  analytics.track('migrations_download_csv', { figure: props.id });
+  closeMenu();
+};
+
 const exportPng = async () => {
+  analytics.track('migrations_download_png', { figure: props.id });
   menuOpen.value = false;
   if (!root.value || exporting.value) return;
   exporting.value = true;
@@ -312,7 +320,7 @@ const exportPng = async () => {
                 :href="csvHref"
                 :download="`${csvName}.csv`"
                 class="obs-figure-action"
-                @click="closeMenu()"
+                @click="onCsv()"
               >
                 <span class="sm:hidden">Télécharger en CSV</span>
                 <span class="hidden sm:inline" aria-hidden="true">CSV</span>

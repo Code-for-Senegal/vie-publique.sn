@@ -74,6 +74,15 @@ const brief = (event: MigrationsEvent) =>
     .slice(0, 2)
     .map((f) => `${formatNumber(f.valeur!)} ${SHORT[f.cle]![f.valeur! > 1 ? 1 : 0]}`)
     .join(' · ');
+
+/**
+ * Vignette allégée d'une photo d'événement (`<nom>-480.jpg`, produite par
+ * `npm run migrations:vignettes`) ; la fiche, elle, affiche le fichier d'origine.
+ */
+const thumb = (src: string) =>
+  /^\/migrations-media\/evenements\/[^/]+\.jpg$/.test(src)
+    ? src.replace(/\.jpg$/, '-480.jpg')
+    : src;
 </script>
 
 <template>
@@ -126,7 +135,7 @@ const brief = (event: MigrationsEvent) =>
             <span v-if="event.photo" class="block min-w-0">
               <span class="obs-tl-thumb">
                 <img
-                  :src="event.photo.src"
+                  :src="thumb(event.photo.src)"
                   :alt="event.photo.illustration ? '' : event.photo.alt"
                   loading="lazy"
                   decoding="async"
