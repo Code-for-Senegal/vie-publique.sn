@@ -1,4 +1,5 @@
 import { readItems, aggregate } from '@directus/sdk';
+import { MIGRATIONS_NAME } from '#shared/migrations-seo';
 
 /**
  * Données dynamiques injectées dans /llms.txt et /llms-full.txt.
@@ -290,7 +291,7 @@ export const buildLlmsHeader = (stats: LlmsStats, siteUrl: string, now: Date): s
     '- LinkedIn : https://www.linkedin.com/company/vie-publique-sn',
     '- YouTube : https://www.youtube.com/@ViePubliqueSenegal',
     '- Chaîne WhatsApp : https://www.whatsapp.com/channel/0029VawbhaFLikg1htAGXc2I',
-    '- Code source : https://github.com/Code-for-Senegal/vie-publique.sn',
+    '- Code source : https://github.com/vie-publique-senegal/vie-publique.sn',
   );
 
   return lines.join('\n');
@@ -344,6 +345,12 @@ export const buildLlmsSections = (siteUrl: string, stats: LlmsStats): string => 
 - [Dossiers](${siteUrl}/dossiers) : dossiers thématiques de référence (synthèses sourcées et mises à jour)
 - [Médias](${siteUrl}/medias) : paysage médiatique sénégalais
 - [Podcasts](${siteUrl}/podcasts) : podcasts sur la vie publique sénégalaise
+
+## Migrations
+
+- [${MIGRATIONS_NAME}](${siteUrl}/migrations) : tableau de bord de la migration irrégulière au Sénégal et de la route atlantique vers les îles Canaries — arrivées aux Canaries, décès et disparitions documentés, départs signalés du littoral sénégalais, carte et chronologie. Chaque chiffre est donné avec sa période et sa source ; les sources ne sont jamais additionnées entre elles
+- [Sources et méthodologie](${siteUrl}/migrations/ressources) : rapports et jeux de données utilisés (ministère espagnol de l'Intérieur, CILMI, OIM, Caminando Fronteras, Frontex, HCR), organismes producteurs, méthode de lecture des chiffres, glossaire
+- [Chronologie des événements](${siteUrl}/migrations/evenements) : naufrages, secours en mer et pirogues sans nouvelles au départ du Sénégal, chacun avec ses sources
 
 ## Élections
 

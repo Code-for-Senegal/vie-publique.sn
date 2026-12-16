@@ -285,6 +285,18 @@ export default defineNuxtConfig({
     '/chat/**': {
       security: { headers: { permissionsPolicy: { microphone: ['self'] } } },
     },
+    // Observatoire des migrations — personnes privées. Seconde barrière, indépendante
+    // du rendu de la page : l'annuaire et les fiches nominatives sortent en `noindex`
+    // (en-tête + balise), et les photographies de portrait ne sont pas proposées aux
+    // moteurs d'images. ⚠️ Ne PAS doubler d'un Disallow robots.txt : un robot bloqué
+    // ne lit plus ces directives (règle Google sur `X-Robots-Tag` des images).
+    '/migrations/visages': { robots: 'noindex, follow' },
+    '/migrations/visages/**': { robots: 'noindex, follow' },
+    '/migrations-media/portraits/**': { headers: { 'X-Robots-Tag': 'noindex' } },
+    // Images de l'Observatoire : sans en-tête, leur durée de cache dépendait des réglages
+    // par défaut de Cloudflare. Une heure, puis revalidation par ETag : une photo ou la
+    // carte de secours remplacée sous le même nom n'est jamais servie plus d'une heure.
+    '/migrations-media/**': { headers: { 'cache-control': 'public, max-age=3600' } },
     // Redirections SEO
     // `/collectivites-territoriales/communes` est un segment parent sans page
     // propre : il n'existe que pour porter les fiches. Un visiteur qui remonte
@@ -774,9 +786,11 @@ export default defineNuxtConfig({
     // La recherche interne est noindex (règle SEO §10 CLAUDE.md) → hors sitemap
     // Le banc d'essai chat est interne : noindex + hors sitemap, mais PAS de
     // Disallow robots.txt (fichier public → publierait l'inventaire des POC).
-    // L'Observatoire des migrations est en maquette (données simulées) : noindex posé
-    // par son layout + hors sitemap, même logique que le chat (pas de Disallow).
-    exclude: ['/recherche', '/chat', '/chat/**', '/migrations', '/migrations/**'],
+    // Observatoire des migrations : référencé depuis le 16/12/2026, SAUF l'annuaire des
+    // portraits et les fiches nominatives (noms et photos de personnes privées), en
+    // `noindex` et hors sitemap. Les pages référencées et leurs dates réelles sont
+    // poussées par la source dynamique (`shared/migrations-seo.ts`).
+    exclude: ['/recherche', '/chat', '/chat/**', '/migrations/visages', '/migrations/visages/**'],
   },
 
   // Robots.txt

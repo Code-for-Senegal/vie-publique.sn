@@ -1,3 +1,5 @@
+import { MIGRATIONS_NAME } from '#shared/migrations-seo';
+
 /**
  * Navigation de l'Observatoire des migrations (`/migrations/**`).
  *
@@ -26,11 +28,21 @@ export const MIGRATIONS_PATHS = {
 } as const;
 
 /**
- * Référencement de la section. `false` pendant le développement : toutes les pages
- * sont en `noindex`. À passer à `true` au lancement (avec `sitemap.exclude`, voir la
- * doc du module). Les fiches nominatives, elles, restent TOUJOURS en `noindex`.
+ * Référencement de la section, ouvert le 16/12/2026. `true` : le tableau de bord, la page
+ * Ressources, la chronologie et les fiches d'événement documentées sont indexables — sur
+ * l'hôte public de production seulement. Les fiches nominatives restent TOUJOURS en
+ * `noindex`. La règle complète est dans `shared/migrations-seo.ts` (`migrationsRobots`) ;
+ * `test/unit/migrations/seo.test.ts` empêche tout retour accidentel.
  */
-export const MIGRATIONS_INDEXABLE = false;
+export const MIGRATIONS_INDEXABLE = true;
+
+/**
+ * Annuaire des portraits (`/migrations/visages`) : en `noindex` et hors sitemap tant que la
+ * rédaction n'a pas arbitré son référencement (noms et photographies de personnes privées).
+ * Ne passer à `true` qu'après cette décision, et retirer alors `/migrations/visages` de
+ * `sitemap.exclude` (`nuxt.config.ts`). Les fiches, elles, ne changent pas.
+ */
+export const MIGRATIONS_FACES_INDEXABLE = false;
 
 /**
  * Nom de la plateforme — source UNIQUE (en-tête, pied de page, fils d'Ariane,
@@ -38,8 +50,13 @@ export const MIGRATIONS_INDEXABLE = false;
  * Le tableau de bord actuel couvre la route atlantique vers les Canaries ; le nom
  * laisse la place à d'autres routes (voir « Périmètre » dans la doc du module).
  */
-export const MIGRATIONS_NAME = 'Observatoire des migrations irrégulières';
+// Déclaré dans `shared/` pour que le serveur (llms.txt) lise la même constante.
+export { MIGRATIONS_NAME };
 export const MIGRATIONS_NAME_SHORT = 'Observatoire';
+
+/** Périmètre géographique actuel, tel que déclaré dans les données structurées. */
+export const MIGRATIONS_SPATIAL_COVERAGE =
+  'Sénégal et route atlantique vers les îles Canaries (Espagne)';
 
 /**
  * Gabarit des titres `<title>` de la section : court, signé de la marque du site.

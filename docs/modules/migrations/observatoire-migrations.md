@@ -20,8 +20,10 @@
 > section : le tableau de bord est raccourci et recentré sur les données ; la documentation
 > (bibliothèque, catalogue des sources, méthodologie, glossaire) passe sur
 > `/migrations/ressources` ; l'annuaire complet des portraits sur `/migrations/visages`.
-> Données consolidées le 12/12/2026. Section en `noindex`, hors sitemap, sans entrée sur
-> l'accueil. **Rien n'est déployé.**
+> Données consolidées le 12/12/2026. **Référencement ouvert le 16/12/2026** pour le tableau de
+> bord, Ressources, la chronologie et les fiches d'événement ; annuaire et fiches de portrait
+> en `noindex`, hors sitemap (voir « Référencement, données structurées et mesure
+> d'audience »). Toujours aucune entrée depuis l'accueil du site.
 > Briefs d'origine (non versionnés) : V1, V2, V2.1, V2.2, V2.3 — chaque brief remplace les règles
 > visuelles et de structure du précédent, **jamais** ses règles de lecture des données.
 >
@@ -149,6 +151,7 @@ tableau de données n'est construit qu'à la première ouverture de « Données 
 | Contenus Directus liés (lecture seule) | `server/api/migrations/ressources.get.ts` |
 | Import, validation, carte, événements, portraits | `scripts/migrations/` (`source/annexe-v2.json`, `source/lieux.json`, `source/editorial.json`, `source/evenements.csv`, `source/modele-evenements.csv`, `source/modele-portraits.csv`) |
 | Mode de compatibilité, image de secours de la carte, contrôle visuel | `app/config/migrations.ts` (`useMigrationsCompat`), `public/migrations-media/carte/`, `scripts/migrations/generate-hero-fallback.mjs`, `scripts/migrations/check-hero-map.mjs` |
+| Référencement : règle robots, sitemap, données structurées ; mesure d'audience ; contrôle du HTML servi ; variantes d'images | `shared/migrations-seo.ts`, `app/composables/useMigrationsRobots.ts`, `useMigrationsAnalytics.ts`, `scripts/migrations/check-seo.mjs`, `generate-event-thumbs.mjs`, `test/unit/migrations/seo.test.ts` |
 | Tests + fiches fictives de démonstration | `test/unit/migrations/model.test.ts`, `test/fixtures/migrations/demo.ts` |
 
 ## Mettre à jour les données
@@ -643,9 +646,10 @@ portraits sur le tableau de bord, la galerie sur `/migrations/visages`, les fich
   le projet. Voir « Photos attendues ».
 - Les styles partagés entre pages (`obs-chip`, `obs-tag`, `obs-input`, `obs-filters`,
   `obs-cta`, `obs-empty`, `obs-touch`…) vivent dans le layout, pas dans les pages.
-- **Indexation** : `MIGRATIONS_INDEXABLE` (`app/config/migrations.ts`) pilote la balise robots
-  du layout. `false` = tout en `noindex, nofollow` ; `true` = pages générales indexables,
-  fiches en `noindex, follow`.
+- **Indexation** : décidée par `migrationsRobots()` (`shared/migrations-seo.ts`), appliquée par
+  `useMigrationsRobots()` dans le layout (balise et en-tête). `MIGRATIONS_INDEXABLE` vaut
+  `true` depuis le 16/12/2026 ; détail dans « Référencement, données structurées et mesure
+  d'audience ».
 - **Tactile** : filtres, actions de figure et champs à 44 px de haut (`pointer: coarse`).
 
 ### Photos
@@ -774,6 +778,9 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 15/12/2026 | Bandeau des visages après les chiffres clés, à l'essai ; grille des portraits alignée par rangées communes | Retour du journaliste partenaire : visibilité des visages dès l'accueil ; les noms sur deux lignes décalaient les précisions des cartes voisines |
 | 16/12/2026 | Bandeau validé : prénoms et âges, fond sable clair, titre « Les visages du drame », lien « Découvrir leurs histoires », répartition ≈ 30 / 70 sur ordinateur ; variante sans prénoms, autres fonds et paramètres `?bandeau` / `?fond` supprimés | Arbitrage après essai ; le titre ne rattache plus les portraits aux chiffres de la période affichée |
 | 16/12/2026 | Carte de l'ouverture : masques simples sans `mask-composite`, cadre en longueurs explicites, repli `vh` ; mode de compatibilité `?compat=1` / `?compat=2` et image de secours ; contrôle visuel `migrations:carte-verifier` | Carte presque invisible en direct le 15/12 (Chrome < 120 : masque mal préfixé) ; carte absente sur Safari ordinateur |
+| 16/12/2026 | Référencement ouvert : tableau de bord, Ressources, chronologie et fiches d'événement indexables sur l'hôte public de production ; annuaire et fiches de portrait en `noindex`, hors sitemap ; photos de portrait en `X-Robots-Tag: noindex`, noms hors extraits (`data-nosnippet`) | Lancement public du 21/12/2026 ; personnes privées protégées en attendant l'arbitrage éditorial |
+| 16/12/2026 | Données structurées : Vie Publique `publisher`, jamais `creator` ; ni licence ni fichier à télécharger déclarés | Ne pas s'attribuer les données de tiers, ne rien inventer |
+| 16/12/2026 | Performance : vignettes et variantes d'images produites par script ; hydratation différée, mutualisation des tracés SVG et report supplémentaire de `gtag.js` étudiés et écartés (mesures dans la doc) | Gain réel sur la chronologie (2,2 Mo → 0,6 Mo) ; gains marginaux ou risque sur la carte pour le reste |
 
 ## Bandeau « Les visages du drame », après les chiffres clés (validé le 16/12/2026)
 
@@ -937,6 +944,264 @@ build de production local (ce serveur impose HTTPS, que WebKit applique à `loca
 aucun essai sur Windows ni sur écran externe physique. Le script du site vise des navigateurs
 récents : sur un navigateur très ancien, la page s'affiche (HTML du serveur) mais peut rester
 sans interactions.
+
+## Référencement, données structurées et mesure d'audience (16/12/2026)
+
+Le référencement de la section est **ouvert** depuis le 16/12/2026 (conférence de Dakar le
+21/12/2026, adresse déjà communiquée). Une seule règle décide de tout :
+`migrationsRobots()` dans `shared/migrations-seo.ts`. Elle alimente la balise
+`<meta name="robots">` **et** l'en-tête `X-Robots-Tag` (toujours identiques), par
+`useMigrationsRobots()` appelé dans le layout.
+
+### Ce qui est indexable
+
+| Adresse | Robots | Sitemap | Raison |
+| --- | --- | --- | --- |
+| `/migrations` | indexable | oui | Tableau de bord |
+| `/migrations/ressources` | indexable | oui | Sources, méthodologie, glossaire |
+| `/migrations/evenements` | indexable | oui | Chronologie |
+| `/migrations/evenements/<slug>` | indexable si documentée | oui si indexable | `isEventIndexable` : validée, datée, au moins une source publique, 200 caractères de texte. Sinon `noindex, follow`, hors sitemap |
+| `/migrations/visages` | `noindex, follow` | non | Noms et photos de personnes privées : **en attente de l'arbitrage éditorial** (`MIGRATIONS_FACES_INDEXABLE`) |
+| `/migrations/visages/<slug>` | `noindex, follow` | non | Fiche nominative : **jamais** indexable, quel que soit le réglage |
+| Toute adresse, hors hôte public de production | `noindex, nofollow` | — | Préproduction, démonstration, développement |
+
+- **Production publique seulement.** La page n'est indexable que si le site se déclare en
+  production (`site.env`, donc `NUXT_SITE_ENV` absent ou `production`) **et** si l'hôte de la
+  requête est l'hôte canonique (`www.vie-publique.sn`). Un autre domaine pointé sur le même
+  build reste en `noindex`, quelle que soit sa configuration.
+- **Seconde barrière** dans `nuxt.config.ts` (`routeRules`) : `/migrations/visages` et
+  `/migrations/visages/**` en `noindex, follow`, indépendamment du rendu de la page.
+- **Pas de `Disallow`** dans `robots.txt` sur la section : un robot bloqué ne lit plus le
+  `noindex` (ni l'en-tête des images).
+- **Avant le 16/12/2026**, le site envoyait deux signaux contraires : en-tête
+  `X-Robots-Tag: index, follow` (module robots) et balise `noindex, nofollow` (layout). La plus
+  restrictive l'emportait ; les deux s'accordent désormais.
+
+### Personnes privées : ce que les moteurs voient
+
+Le tableau de bord, indexable, affiche des prénoms et âges (bandeau) et huit cartes avec nom,
+âge et signalement (section 07), avec leurs photographies. Protections en place :
+
+1. **Photographies** : `X-Robots-Tag: noindex` sur `/migrations-media/portraits/**`. C'est la
+   méthode que Google documente pour tenir une image hors de Google Images où qu'elle soit
+   intégrée ; elle exige que l'image reste explorable.
+2. **Extraits** : `data-nosnippet` sur le bandeau et sur la grille de la section 07. Les noms ne
+   sont jamais repris dans un extrait de résultat ni dans un résumé généré (Google, Bing).
+3. **Fiches et annuaire** en `noindex`, hors sitemap ; aucun nom dans les données structurées,
+   dans `llms.txt` ni dans un événement de mesure d'audience.
+
+**Limite à connaître** : `data-nosnippet` n'empêche pas le texte d'être indexé. Bing le dit
+explicitement ; Google ne le précise pas. Une recherche sur un nom complet peut donc faire
+remonter `/migrations`. Pour l'exclure tout à fait, il faudrait ne plus rendre ces noms côté
+serveur sur le tableau de bord (ou n'y garder que les prénoms) : **décision éditoriale**, non
+prise.
+
+### Paramètres d'adresse
+
+Chaque page déclare une adresse canonique **sans paramètre**. Période (`periode`, `cumul`,
+`indicateur`), vue de carte (`vue`), lien de partage d'une figure (fragment), filtres de la
+chronologie (`annee`, `localite`), `?compat=1` / `?compat=2`, `?presentation=1`, balises `utm_*`
+désignent donc tous la même page : pas de variante concurrente, et les liens de partage
+gardent leur fonctionnement. Pas de `noindex` sur ces variantes : associé à une adresse
+canonique qui pointe ailleurs, il brouille le signal. `?demo=1` n'a d'effet que sur le serveur
+de développement (`import.meta.dev`) : en production il rend la page réelle.
+
+### Sitemap
+
+`server/api/__sitemap__/urls.ts` pousse les entrées de `migrationsSitemapEntries()` avec leur
+**vraie date** : tableau de bord = date de consolidation des données ou dernier bilan d'un
+événement ; Ressources = consolidation de la bibliothèque ; chronologie et fiches = dernier
+bilan vérifié, publication ou révision. `sitemap.exclude` n'écarte plus que
+`/migrations/visages` et `/migrations/visages/**`.
+
+### Données structurées
+
+JSON-LD brut, `innerHTML`, une `key` par bloc (règles du site). La section n'utilise pas
+`<AppBreadcrumb>` : elle émet son propre `BreadcrumbList`, sans doublon avec le `@graph` global
+(`WebSite`, `WebPage`, `Organization`).
+
+| Page | Blocs | Points d'attention |
+| --- | --- | --- |
+| `/migrations` | `Dataset` (la compilation), `BreadcrumbList` | Vie Publique est `publisher`, **jamais `creator`** ; chaque publication d'origine est dans `isBasedOn` avec son organisme |
+| `/migrations/ressources` | `CollectionPage` (documents), `DataCatalog`, un `Dataset` par organisme producteur, `DefinedTermSet` (glossaire), `BreadcrumbList` | `creator` = l'organisme d'origine |
+| `/migrations/evenements` | `CollectionPage` + `ItemList` des fiches référencées, `BreadcrumbList` | Jamais un brouillon |
+| `/migrations/evenements/<slug>` | `Article` (jamais `Event`), `BreadcrumbList` | `dateModified` = dernier bilan ou révision |
+
+Tout vient des données : dates (`dateConsolidation`), couverture temporelle (années des
+observations et des documents), couverture géographique (`perimetre` de l'organisme),
+indicateurs. **Absents faute de donnée, à ne pas inventer** : `license` (aucune licence de
+réutilisation n'est consignée pour les sources), `distribution` (les CSV sont produits dans le
+navigateur, sans adresse stable), date de publication des documents quand elle n'est pas
+attestée.
+
+### Moteurs de recherche assistés par IA
+
+- **Politique inchangée** (`robots.txt`) : tout robot est autorisé, sauf `Bytespider` et
+  `CCBot` ; `Content-Signal: search=yes, ai-input=yes, ai-train=no`. Recherche et consultation
+  à la demande sont ouvertes, l'entraînement est refusé par signal déclaratif. `GPTBot` et
+  `ClaudeBot` (entraînement) ne sont pas bloqués nommément : aucun robot ne s'engage à suivre
+  `Content-Signal`, c'est une préférence. Les bloquer serait une **décision de politique
+  éditoriale**, à prendre pour tout le site.
+- **Robots vérifiés dans la documentation officielle le 16/12/2026** : recherche =
+  `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot` (dont AI Overviews et AI
+  Mode, sans robot distinct), `bingbot` (dont Copilot) ; consultation à la demande =
+  `ChatGPT-User`, `Claude-User`, `Perplexity-User` ; entraînement = `GPTBot`, `ClaudeBot`,
+  `Google-Extended` (jeton de contrôle). La documentation de Bing n'a pas pu être lue.
+- **Contenu lisible sans JavaScript** : chiffres clés avec période et source, titres, textes
+  d'introduction, méthodologie, glossaire, catalogue des sources et chronologie sont dans le
+  HTML du serveur. Les graphiques portent un nom accessible et une description. **Limite** :
+  le tableau de données d'une figure n'est rendu qu'à l'ouverture du bouton « Données » (deux
+  tableaux seulement sont dans le HTML initial).
+- **`llms.txt`** : l'Observatoire y figure (`buildLlmsSections`). C'est un index proposé aux
+  assistants, que Google déclare ignorer ; ce n'est pas une garantie de référencement. Une
+  version Markdown des pages n'est pas développée : le HTML du serveur contient déjà le texte,
+  et une seconde représentation des chiffres serait une seconde source à tenir à jour.
+
+### Mesure d'audience (GA4)
+
+Intégration du site réutilisée (`nuxt-gtag`, initialisation différée à la première
+interaction ou au repos du navigateur, `app/plugins/analytics-idle.client.ts`). Les événements
+de la section passent par `useMigrationsAnalytics()` : liste **fermée**, file d'attente
+jusqu'à l'initialisation de gtag (sinon un événement émis à l'ouverture serait perdu).
+
+| Événement | Déclencheur | Paramètres |
+| --- | --- | --- |
+| `migrations_explore_data` | Bouton « Explorer les données », menu « Explorer » | `source` (`ouverture`, `menu`), `target` (section) |
+| `migrations_select_year` | Période des chiffres clés ; période des départs | `scope` (`chiffres-cles`, `departs`), `period` |
+| `migrations_map_view` | Changement de vue de la carte | `view` (`departs`, `evenements`, `route`) |
+| `migrations_map_interaction` | Premier zoom ou déplacement, **une fois par vue** | `view` |
+| `migrations_download_csv` / `migrations_download_png` | Export d'une figure | `figure` (identifiant) |
+| `migrations_share` | Lien de partage copié | `target` (figure), `method` |
+| `migrations_view_sources` | Sections « Documents » et « Sources » de Ressources | `surface`, `section` |
+| `migrations_view_methodology` | Section « Méthodologie » de Ressources | `surface`, `section` |
+| `migrations_view_timeline` | Section 06 du tableau de bord ; ouverture de la chronologie | `surface`, `section` |
+| `migrations_view_portraits` | Section 07 ; ouverture de l'annuaire ou d'une fiche | `surface` (`tableau-de-bord`, `annuaire`, `fiche`) |
+| `migrations_presentation_start` | Entrée en mode présentation | — |
+| `migrations_section_view` | Section restée à l'écran 1,5 s, **une fois par visite** | `page`, `section` |
+
+- **Aucune donnée personnelle dans les paramètres** : ni nom, ni identifiant de portrait, ni
+  texte saisi dans la recherche de l'annuaire (un test le vérifie).
+- **Point ouvert** : GA4 joint à chaque envoi l'adresse et le titre de la page. Sur une fiche
+  de portrait, ils contiennent le nom de la personne (contenu publié, pas une donnée sur le
+  visiteur). Le masquer demanderait de reprendre l'envoi des pages vues pour tout le site.
+- Un événement émis à l'ouverture d'une page atteinte par navigation interne peut porter le
+  titre de la page précédente (l'adresse, elle, est la bonne) : s'appuyer sur l'adresse.
+- **Vérifié le 16/12/2026 sur le build** (envois vers Google interceptés, rien de transmis) :
+  `gtag.js` absent au chargement puis chargé au repos, une page vue initiale, une page vue
+  par navigation interne sans doublon, chaque événement ci-dessus émis, deux zooms = un seul
+  `migrations_map_interaction`, aucune erreur CSP. La réception dans GA4 reste à constater
+  après déploiement.
+- **Consentement** : le site n'a pas de bandeau de consentement ; GA4, Clarity et le pixel
+  Facebook se chargent sans choix du visiteur. Rien n'est changé ici : c'est une décision
+  pour tout le site.
+- Pour exploiter les paramètres dans GA4, les déclarer en **dimensions personnalisées**
+  (`section`, `view`, `figure`, `surface`, `scope`, `period`, `source`, `target`).
+
+### Performance (mesures de laboratoire du 16/12/2026)
+
+Chrome, sans cache. « Mobile lent » = 390 px, 1,6 Mbit/s, 150 ms de latence, processeur ÷4.
+Ce sont des mesures de laboratoire ; aucune donnée de terrain (CrUX, INP) n'existe encore pour
+ces adresses.
+
+| Page (site en ligne, avant) | Profil | LCP | CLS | Blocage | Poids |
+| --- | --- | --- | --- | --- | --- |
+| `/migrations` | mobile lent | 1,9 s | 0 | 515 ms | 678 ko |
+| `/migrations` | ordinateur | 2,1 s | 0 | 29 ms | 717 ko |
+| `/migrations/ressources` | mobile lent | 1,3 s | 0 | 311 ms | 542 ko |
+| `/migrations/evenements` | mobile lent | **4,0 s** | 0 | 241 ms | **2 180 ko** |
+| `/migrations/evenements` | ordinateur | 2,7 s | 0 | 0 ms | 2 702 ko |
+
+Correction retenue : la chronologie servait le fichier d'origine de chaque photo pour une
+vignette de 100 à 220 px. Variantes produites par `npm run migrations:vignettes`
+(`<nom>-480.jpg` pour les vignettes, `-800` et `-1600` pour les photos d'en-tête), photo
+visible à l'ouverture chargée en priorité. Sur le build local (même profil, HTML non
+compressé) : 
+
+| `/migrations/evenements` (build local) | Avant | Après |
+| --- | --- | --- |
+| Mobile lent : LCP | 3,1 s | 2,5 s |
+| Mobile lent : chargement complet | 10,8 s | 2,9 s |
+| Mobile lent : images | 1 685 ko | 153 ko |
+| Ordinateur : LCP | 2,2 s | 0,6 s |
+| Ordinateur : images | 2 181 ko | 295 ko |
+
+Le tableau de bord ne change pas (LCP 1,4 s sur mobile lent, CLS 0 partout). Sur la
+chronologie, le LCP mobile reste à la limite de l'objectif de 2,5 s en laboratoire : à
+remesurer en production, où le HTML est compressé.
+
+Pistes étudiées et **non retenues**, avec leur mesure :
+
+- **Scripts tiers** : 199 ko, dont 196 ko pour `gtag.js` ; Clarity et instant.page pèsent
+  moins de 2 ko. `gtag.js` est déjà chargé après le premier affichage (repos du navigateur ou
+  première interaction). Le retarder davantage ferait perdre les pages vues des visites
+  courtes. Son coût est de l'ordre de 200 ms de blocage sur mobile, après le LCP (écart entre la
+  mesure en ligne et le build local sans `gtag.js`).
+- **Tracés SVG partagés** : les deux cartes n'ont aucun tracé en commun (côte ouest-africaine,
+  Sénégal). La répétition est interne à la carte de l'ouverture (28 ko bruts) et ne pèse que
+  0,6 ko une fois compressée : gain nul pour un risque réel sur une carte tout juste corrigée.
+- **Hydratation différée** (carte, chronologie et portraits du tableau de bord en
+  `hydrate-on-visible`) : essayée sur un build. Blocage 288 → 239 ms, JavaScript −10 ko, délai
+  avant interaction inchangé (5,3 → 5,1 s, limité par le réseau). Non retenue : gain marginal,
+  et la carte reçoit des changements d'état avant d'être visible (liens de la section 04,
+  mode présentation).
+- **Styles en ligne** (69 ko bruts) : ce sont les styles de la section et 15 icônes, tous
+  utilisés. Le CSS réellement superflu est dans la feuille commune du site (`entry.css`,
+  48 ko) : chantier global, hors de cette passe.
+
+### Cache
+
+- HTML de la section : jamais mis en cache (pas de `swr`, `cf-cache-status: DYNAMIC`). Les
+  données sont compilées dans le build : une mise à jour arrive avec le déploiement.
+- Fichiers `/_nuxt/*` : un an, `immutable`, nom lié au contenu.
+- `/migrations-media/**` : `cache-control: public, max-age=3600` depuis le 16/12/2026 (aucun
+  en-tête auparavant : la durée dépendait des réglages par défaut de Cloudflare). Une image
+  remplacée sous le même nom met donc une heure au plus à changer ; sinon purger l'adresse
+  dans Cloudflare.
+- Service worker : « réseau d'abord » pour les pages, une entrée par adresse complète.
+
+### Contrôles
+
+- `npm run test -- test/unit/migrations/seo.test.ts` : la règle, la configuration, le sitemap,
+  les données structurées (29 tests). Échoue si le `noindex` revient ou si une fiche nominative
+  devient indexable.
+- `npm run migrations:seo-verifier` : le **HTML réellement servi**. Par défaut, la production.
+  Build local servi comme la production :
+  `BASE_URL=http://localhost:3111 HOST=www.vie-publique.sn npm run migrations:seo-verifier` ;
+  environnement qui doit rester fermé : `EXPECT=ferme`.
+
+### Après un déploiement
+
+1. `npm run migrations:seo-verifier` : tout doit passer (robots, canoniques, sitemap, JSON-LD,
+   photos de portrait, accès des robots).
+2. Purger dans Cloudflare `/migrations-media/portraits/*` (les copies en cache n'ont pas encore
+   l'en-tête `X-Robots-Tag`), puis relancer le contrôle.
+3. `npm run migrations:carte-verifier` sur la production, en rendu normal, `QUERY='?compat=1'`
+   et `QUERY='?compat=2'` : les trois modes derrière Cloudflare.
+4. Service worker en conditions réelles (il est désactivé dans les builds de test) : ouvrir
+   `/migrations`, puis `/migrations?compat=1` et `?compat=2` dans un navigateur où le site est
+   installé ; vérifier que chaque adresse rend son mode, qu'aucune notification de mise à jour
+   n'apparaît en présentation, et qu'après un nouveau déploiement la page affiche les
+   nouvelles données au rechargement.
+5. Search Console : inspecter `/migrations`, `/migrations/ressources`,
+   `/migrations/evenements` (« Tester l'URL en direct » : indexable, canonique déclarée =
+   canonique choisie), vérifier que le sitemap est relu, demander l'indexation. Test des
+   résultats enrichis sur une fiche d'événement (un seul `Article`).
+6. Bing Webmaster Tools : mêmes adresses, envoi du sitemap. IndexNow est pertinent pour Bing
+   (pas pour Google, qui n'y participe pas) mais n'est pas en place sur le site.
+7. Aperçus de partage : WhatsApp, Facebook (Sharing Debugger), LinkedIn (Post Inspector), X.
+8. GA4, vue « Temps réel » : les événements `migrations_*` arrivent. L'émission par le
+   navigateur est vérifiée en local ; la **réception** ne se constate que là.
+
+**Cloudflare, à vérifier à la main** (pas d'accès au tableau de bord depuis le dépôt) : Bot
+Fight Mode / Super Bot Fight Mode n'interceptent pas les robots vérifiés ; « Block AI bots »
+et le `robots.txt` géré par Cloudflare sont **désactivés** (ils bloqueraient
+`OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot` ou réécriraient notre fichier) ; aucune
+règle de cache sur `/migrations*` ; aucune règle WAF ou de limitation qui renvoie un défi sur
+`/migrations*`, `/sitemap.xml`, `/robots.txt` ; « Browser Cache TTL » sur « Respect Existing
+Headers » ; Brotli actif ; pas de minification ou de Rocket Loader qui réécrive le HTML.
+
+Une page techniquement indexable n'est pas une page indexée : seul l'outil du moteur le dit.
+
 
 ## Ouverture (version unique depuis le 14/12/2026)
 
@@ -1136,14 +1401,18 @@ ne sont pas repris ; PDF de l'OIM et du ministère espagnol de l'Intérieur (403
 - [ ] Chiffres : date d'arrêté du CCADM confirmée, rapport du CILMI obtenu.
 - [ ] Essais sur de vrais téléphones (iPhone, Android), navigateurs intégrés (WhatsApp,
       Facebook), lecteur d'écran, projecteur de la salle.
-- [ ] Passer `MIGRATIONS_INDEXABLE` à `true` (`app/config/migrations.ts`) : les trois pages
-      générales deviennent indexables, les fiches restent en `noindex, follow`.
-- [ ] Dans `sitemap.exclude` (`nuxt.config.ts`), remplacer `/migrations` et `/migrations/**`
-      par `/migrations/visages/**` (les fiches restent hors sitemap ; vérifier que l'annuaire
-      `/migrations/visages` y figure bien).
+- [x] `MIGRATIONS_INDEXABLE` à `true` le 16/12/2026 : tableau de bord, Ressources, chronologie
+      et fiches d'événement indexables ; annuaire et fiches de portrait en `noindex, follow`.
+- [x] `sitemap.exclude` (`nuxt.config.ts`) réduit à `/migrations/visages` et
+      `/migrations/visages/**` ; entrées datées poussées par la source dynamique.
+- [ ] Rédaction : arbitrage sur le référencement de l'annuaire `/migrations/visages`
+      (`MIGRATIONS_FACES_INDEXABLE`) et sur l'affichage des noms complets sur le tableau de bord.
 - [ ] Frontex : décision « à confirmer » sur octobre 2026 réexaminée avec le dernier fichier
       (`frontexStatutsMensuels`), et levée si la valeur est corrigée.
-- [ ] Image de partage à refaire si l'ouverture a changé, JSON-LD (`Dataset` / `CollectionPage`,
-      avec `key`), `buildLlmsSections()`, puce `CHANGELOG.md`.
+- [x] JSON-LD (`Dataset`, `DataCatalog`, `CollectionPage`, `BreadcrumbList`, avec `key`),
+      `buildLlmsSections()`, puce `CHANGELOG.md` : faits le 16/12/2026.
+- [ ] Image de partage à refaire si l'ouverture a changé (elle date du 13/12/2026).
 - [ ] Vérifier le HTML de production (`curl -A facebookexternalhit`), un seul `<h1>`, canonical.
 - [ ] Entrées vers la page : carte d'accueil (`app/pages/index.vue`), liens depuis les articles.
+      **Au 16/12/2026, seul `/dashboard` (page interne en `noindex`) pointe vers l'Observatoire :**
+      **aucune page indexable du site n'y mène.** C'est le premier frein à son référencement.

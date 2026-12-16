@@ -72,7 +72,7 @@ const organizationSchema = {
     'https://www.facebook.com/ViePubliqueSenegal',
     'https://www.instagram.com/viepubliquesn/',
     'https://www.linkedin.com/company/vie-publique-sn/',
-    'https://github.com/Code-for-Senegal/vie-publique.sn',
+    'https://github.com/vie-publique-senegal/vie-publique.sn',
     'https://play.google.com/store/apps/details?id=sn.viepublique.app',
     'https://apps.apple.com/app/id6757257552',
   ],
@@ -236,7 +236,7 @@ useHead({
         <li>
           contribuer sur le code source sur
           <a
-            href="https://github.com/Code-for-Senegal/vie-publique.sn"
+            href="https://github.com/vie-publique-senegal/vie-publique.sn"
             target="_blank"
             rel="noopener noreferrer"
             >GitHub</a
@@ -298,12 +298,12 @@ useHead({
       <p>
         Le code source de la plateforme est open source, publié sur
         <a
-          href="https://github.com/Code-for-Senegal/vie-publique.sn"
+          href="https://github.com/vie-publique-senegal/vie-publique.sn"
           target="_blank"
           rel="noopener noreferrer"
           >GitHub</a
         >
-        sous licence GNU GPL v3.
+        sous licence GNU AGPL v3.
       </p>
 
       <h3>Avertissement</h3>

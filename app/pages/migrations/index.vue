@@ -9,6 +9,7 @@ import {
   observationToRow,
 } from '#shared/migrations';
 import { countryCodeOf } from '#shared/migrations-countries';
+import { buildDashboardDataset, buildMigrationsBreadcrumb } from '#shared/migrations-seo';
 import {
   monthRangeLabel,
   reportStatusLabel,
@@ -20,6 +21,7 @@ import {
   MIGRATIONS_HERO_FALLBACK,
   MIGRATIONS_LEGACY_FIGURES,
   MIGRATIONS_NAME,
+  MIGRATIONS_SPATIAL_COVERAGE,
   MIGRATIONS_MAP_DEFAULT_VIEW,
   MIGRATIONS_MAP_VIEWS,
   MIGRATIONS_PATHS,
@@ -410,6 +412,24 @@ onMounted(() => {
   if (queryValue('presentation') === '1') nextTick(() => (presenting.value = true));
 });
 
+// ─── Mesure d'audience (liste fermée : `useMigrationsAnalytics`) ─────────────
+
+const analytics = useMigrationsAnalytics();
+useMigrationsSectionAnalytics('tableau-de-bord', {
+  actualites: 'migrations_view_timeline',
+  visages: 'migrations_view_portraits',
+});
+watch(headlineKey, (key) =>
+  analytics.track('migrations_select_year', { scope: 'chiffres-cles', period: String(key) }),
+);
+watch(periodKeySelected, (key) =>
+  analytics.track('migrations_select_year', { scope: 'departs', period: String(key) }),
+);
+watch(mapView, (view) => analytics.track('migrations_map_view', { view }));
+watch(presenting, (on) => {
+  if (on) analytics.track('migrations_presentation_start');
+});
+
 // ─── SEO (en dernier : rien au-dessus ne doit être déclaré après) ────────────
 
 const seoTitle = 'Migration irrégulière au Sénégal et route des Canaries | Vie Publique';
@@ -434,9 +454,35 @@ useSeoMeta({
   twitterDescription: seoDescription,
 });
 // Titre exact demandé : il porte déjà la marque, on neutralise le suffixe global.
+// Données structurées : la compilation publiée ici. Vie Publique en est l'éditeur, jamais
+// le producteur — chaque publication d'origine est citée avec son organisme.
+const datasetSchema = buildDashboardDataset(snapshot, {
+  siteUrl,
+  name: `${MIGRATIONS_NAME} : chiffres de la route atlantique, du Sénégal aux îles Canaries`,
+  description: seoDescription,
+  spatial: MIGRATIONS_SPATIAL_COVERAGE,
+});
+const breadcrumbSchema = buildMigrationsBreadcrumb(siteUrl, [
+  { name: MIGRATIONS_NAME, path: MIGRATIONS_PATHS.dashboard },
+]);
+
 useHead({
   titleTemplate: '%s',
+  // Adresse canonique sans paramètre : période, vue de carte, lien de partage, mode de
+  // compatibilité, présentation et balises de campagne désignent tous la même page.
   link: [{ rel: 'canonical', href: `${siteUrl}${MIGRATIONS_PATHS.dashboard}` }],
+  script: [
+    {
+      key: 'ld-migrations-donnees',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(datasetSchema),
+    },
+    {
+      key: 'ld-migrations-fil',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(breadcrumbSchema),
+    },
+  ],
 });
 </script>
 
@@ -474,7 +520,17 @@ useHead({
             </p>
             <p class="obs-hero-actions">
               <!-- Le bouton mène aux trois indicateurs, juste sous le bandeau -->
-              <a href="#chiffres-cles" class="obs-cta is-primary">Explorer les données</a>
+              <a
+                href="#chiffres-cles"
+                class="obs-cta is-primary"
+                @click="
+                  analytics.track('migrations_explore_data', {
+                    source: 'ouverture',
+                    target: 'chiffres-cles',
+                  })
+                "
+                >Explorer les données</a
+              >
               <!-- Deux entrées : les chiffres, puis les personnes -->
               <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta">
                 Découvrir les visages du drame
@@ -1322,7 +1378,8 @@ useHead({
                 Prévisualisation privée · fiches en cours de validation, absentes du site public.
               </p>
             </DevOnly>
-            <MigrationsPortraitGrid :portraits="portraits.selection" />
+            <!-- Noms de personnes privées : jamais repris dans un extrait de résultat de recherche -->
+            <MigrationsPortraitGrid :portraits="portraits.selection" data-nosnippet />
             <p class="mt-10">
               <MigrationsNavLink :path="MIGRATIONS_PATHS.faces" class="obs-cta is-primary">
                 Voir tous les portraits <span aria-hidden="true">&nbsp;→</span>
