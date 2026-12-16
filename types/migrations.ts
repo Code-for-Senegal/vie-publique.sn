@@ -656,3 +656,27 @@ export type MigrationsPortraitCard = Pick<
   | 'photo'
   | 'evenementId'
 >;
+
+/** Entrée de la sélection éditoriale du bandeau des visages (`visages-accueil.json`). */
+export interface MigrationsFeaturedChoice {
+  slug: string;
+  /** Prénom d'affichage court, saisi à la main (prénoms composés entiers). */
+  prenom?: string;
+  /** Position du recadrage (`object-position`), si le visage n'est pas en haut de l'image. */
+  cadrage?: string;
+}
+
+/** Portrait du bandeau des visages : le strict nécessaire pour une vignette et son lien. */
+export interface MigrationsFeaturedPortrait {
+  slug: string;
+  /** Nom complet : nom accessible du lien et texte alternatif. */
+  nomPublic: string;
+  /** Prénom d'affichage ; à défaut, le nom public complet (jamais découpé automatiquement). */
+  prenom: string;
+  /** Âge, seulement s'il est court (« 35 ans ») ; `null` pour « la trentaine ». */
+  age: string | null;
+  src: string;
+  /** Vignette allégée (`<slug>-360.jpg`), pour les photographies de la section. */
+  mini: string | null;
+  cadrage: string;
+}

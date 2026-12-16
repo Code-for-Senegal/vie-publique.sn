@@ -97,7 +97,7 @@ Règles qui ne se devinent pas dans le code :
   sur la fiche, avec légende et crédit ; pas sur les vignettes de la chronologie).
 - **Chaque route ne charge que ses données** : `bibliotheque.json` = Ressources seulement ;
   `portraits.json` (récits) = fiche seulement, par `import()` dans `useAsyncData` ; le tableau
-  de bord ne reçoit que 8 cartes de `portraits-index.json`. Liens entre pages via
+  de bord ne reçoit que 8 cartes de `portraits-index.json` (et les quatre vignettes du bandeau). Liens entre pages via
   `MigrationsNavLink` (`prefetch-on="interaction"`), sinon Nuxt précharge l'autre page.
 - **Données = instantané local** `app/assets/data/migrations/snapshot.json`, produit par
   `npm run migrations:import`. Jamais d'appel à Google Sheets, jamais de chiffre écrit en dur
@@ -152,6 +152,12 @@ Règles qui ne se devinent pas dans le code :
   intermédiaires). La **période** de chaque chiffre clé garde sa propre ligne (les sources ne
   couvrent pas les mêmes mois). En-tête de la section : navigation complète à partir de
   1 100 px seulement (`min-[1100px]:`), sinon elle touche « Observatoire ».
+- **Bandeau « Les visages du drame »** (après les chiffres clés, `FacesBand.vue`) : forme
+  unique depuis le 16/12/2026 (prénom + âge, fond sable clair ; plus de `?bandeau` / `?fond`).
+  Sélection dans `app/assets/data/migrations/visages-accueil.json` (tenu à la main, intégration
+  Directus seulement documentée) ; prénom d'affichage **saisi**, jamais découpé depuis le nom ;
+  ni situation, ni période, ni chiffre dans le bandeau (aucun rattachement aux statistiques
+  affichées au-dessus) ; chaque photographie de portrait doit avoir sa vignette `<slug>-360.jpg`.
 - **Images de la section** dans `public/migrations-media/` — **jamais** `public/migrations/`,
   qui masquerait la route `/migrations` (même piège que `public/llms.txt`).
 - **Fiches de portrait** : `/migrations/visages/<slug>`, en `noindex` même après le lancement. Les données

@@ -16,6 +16,8 @@ import type {
   MigrationsFigureStatus,
   MigrationsPlaceNature,
   MigrationsPortrait,
+  MigrationsFeaturedChoice,
+  MigrationsFeaturedPortrait,
   MigrationsPortraitCard,
   MigrationsPortraitLink,
   MigrationsPortraitLinkType,
@@ -191,6 +193,47 @@ export function toPortraitCard(portrait: MigrationsPortrait): MigrationsPortrait
 
 /** Nombre maximal de portraits présentés sur le tableau de bord. */
 export const PORTRAITS_ON_DASHBOARD = 4;
+
+/** Âge affichable sous une vignette : seulement la forme courte « 35 ans ». */
+export const compactAge = (age: string | null): string | null =>
+  age && /^\d{1,3} ans$/.test(age) ? age : null;
+
+/** Photographies de la section : chacune a une vignette de 360 px (`<slug>-360.jpg`). */
+const PORTRAIT_PHOTO = /^(\/migrations-media\/portraits\/[^/]+)\.jpg$/;
+
+/**
+ * Bandeau des visages : les portraits choisis par la rédaction, dans son ordre, parmi les
+ * seules cartes publiées qui ont une photographie. Un choix qui n'est plus publié est
+ * remplacé par le premier portrait publié restant. Le prénom n'est jamais déduit du nom :
+ * sans prénom saisi, le nom public complet est affiché.
+ */
+export function pickFeaturedPortraits(
+  cards: MigrationsPortraitCard[],
+  choices: MigrationsFeaturedChoice[],
+  count = PORTRAITS_ON_DASHBOARD,
+): MigrationsFeaturedPortrait[] {
+  const withPhoto = cards.filter((card) => card.photo);
+  const chosen = choices
+    .map((choice) => ({ choice, card: withPhoto.find((card) => card.slug === choice.slug) }))
+    .filter((entry): entry is { choice: MigrationsFeaturedChoice; card: MigrationsPortraitCard } =>
+      Boolean(entry.card),
+    );
+  const taken = new Set(chosen.map((entry) => entry.card.slug));
+  const rest = withPhoto
+    .filter((card) => !taken.has(card.slug))
+    .map((card) => ({ choice: { slug: card.slug } as MigrationsFeaturedChoice, card }));
+  return [...chosen, ...rest].slice(0, count).map(({ choice, card }) => ({
+    slug: card.slug,
+    nomPublic: card.nomPublic,
+    prenom: choice.prenom?.trim() || card.nomPublic,
+    age: compactAge(card.age),
+    src: card.photo!.src,
+    mini: PORTRAIT_PHOTO.test(card.photo!.src)
+      ? card.photo!.src.replace(PORTRAIT_PHOTO, '$1-360.jpg')
+      : null,
+    cadrage: choice.cadrage?.trim() || '50% 0%',
+  }));
+}
 
 export const PORTRAIT_COLUMNS = [
   'id',

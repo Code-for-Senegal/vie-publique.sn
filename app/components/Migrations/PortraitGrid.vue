@@ -14,6 +14,10 @@ import type { MigrationsPortraitCard } from '~~/types/migrations';
  * Les portraits avec photographie partagent un même cadre (dimensions réservées :
  * aucun décalage au chargement) ; ceux qui n'en ont pas sont présentés en cartes
  * de texte compactes, sans image de remplacement.
+ *
+ * Alignement : photographie, nom et précisions occupent trois rangées communes à toute
+ * une ligne de cartes (`subgrid`). Un nom sur deux lignes ne décale donc plus les
+ * précisions des cartes voisines ; le nom complet reste affiché en entier.
  */
 const props = defineProps<{ portraits: MigrationsPortraitCard[] }>();
 
@@ -44,7 +48,10 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
 <template>
   <div>
     <!-- Portraits avec photographie : un même cadre pour tous -->
-    <ul v-if="withPhoto.length" class="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+    <ul
+      v-if="withPhoto.length"
+      class="obs-portrait-grid grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4"
+    >
       <li v-for="portrait in withPhoto" :key="portrait.id">
         <NuxtLink :to="portraitLink(portrait.slug)" class="group block">
           <MigrationsPhoto
@@ -56,14 +63,17 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
           <span class="obs-serif obs-t1 mt-3 block text-lg leading-snug group-hover:underline">
             {{ portrait.nomPublic }}
           </span>
-          <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
-            {{ identity(portrait) }}
-          </span>
-          <span v-if="situation(portrait)" class="obs-t3 block text-sm">
-            {{ situation(portrait) }}
-          </span>
-          <span v-if="portrait.statut === 'a-verifier'" class="obs-portrait-pending">
-            À vérifier
+          <!-- Précisions regroupées : elles partent de la même hauteur sur toute la ligne -->
+          <span class="block">
+            <span v-if="identity(portrait)" class="obs-t2 mt-0.5 block text-sm">
+              {{ identity(portrait) }}
+            </span>
+            <span v-if="situation(portrait)" class="obs-t3 block text-sm">
+              {{ situation(portrait) }}
+            </span>
+            <span v-if="portrait.statut === 'a-verifier'" class="obs-portrait-pending">
+              À vérifier
+            </span>
           </span>
         </NuxtLink>
       </li>
@@ -96,6 +106,17 @@ const identity = (p: MigrationsPortraitCard) => [p.age, p.localite].filter(Boole
 </template>
 
 <style scoped>
+/* Trois rangées par carte (photographie, nom, précisions), partagées par toute la ligne. */
+@supports (grid-template-rows: subgrid) {
+  .obs-portrait-grid > li,
+  .obs-portrait-grid > li > a {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+
 /* Prévisualisation privée : fiche en attente de vérification. */
 .obs-portrait-pending {
   display: inline-block;

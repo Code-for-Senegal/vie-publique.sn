@@ -1,9 +1,14 @@
 import {
   PORTRAITS_ON_DASHBOARD,
+  pickFeaturedPortraits,
   toPortraitCard,
   toPublicPortraits,
 } from '#shared/migrations-editorial';
-import type { MigrationsPortraitCard } from '~~/types/migrations';
+import type {
+  MigrationsFeaturedChoice,
+  MigrationsFeaturedPortrait,
+  MigrationsPortraitCard,
+} from '~~/types/migrations';
 
 /**
  * Contenus éditoriaux du TABLEAU DE BORD : événements validés et sélection de
@@ -21,6 +26,8 @@ import type { MigrationsPortraitCard } from '~~/types/migrations';
 interface DashboardPortraits {
   /** Portraits présentés sur le tableau de bord (ordre éditorial du lot). */
   selection: MigrationsPortraitCard[];
+  /** Bandeau des visages, après les chiffres clés : quatre portraits, ou aucun. */
+  featured: MigrationsFeaturedPortrait[];
   /** Portraits rattachés à un événement ou à un lieu de départ : renvois de la carte et de la chronologie. */
   linked: MigrationsPortraitCard[];
   total: number;
@@ -39,6 +46,8 @@ export async function useMigrationsEditorial() {
     async () => {
       let cards: MigrationsPortraitCard[];
       let attribution: boolean;
+      // Sélection éditoriale du bandeau : seulement pour les portraits publiés.
+      let choices: MigrationsFeaturedChoice[] = [];
       if (import.meta.dev && priv) {
         // Prévisualisation privée : fiches en cours de validation, d'abord celles qui ont une photo.
         cards = ((await loadPrivate())?.portraits ?? []).map(toPortraitCard);
@@ -54,9 +63,13 @@ export async function useMigrationsEditorial() {
         const index = (await import('~/assets/data/migrations/portraits-index.json')).default;
         cards = index.portraits as MigrationsPortraitCard[];
         attribution = index.attribution?.active === true;
+        choices = (await import('~/assets/data/migrations/visages-accueil.json')).default.selection;
       }
+      const featured = pickFeaturedPortraits(cards, choices);
       return {
         selection: cards.slice(0, PORTRAITS_ON_DASHBOARD),
+        // Le bandeau montre quatre portraits ou n'apparaît pas.
+        featured: featured.length === PORTRAITS_ON_DASHBOARD ? featured : [],
         // Prévisualisation privée : un « départ rapporté » non vérifié ne rattache personne à un lieu.
         linked: import.meta.dev && priv ? [] : cards.filter((p) => p.evenementId || p.departLieu),
         total: cards.length,
@@ -68,6 +81,12 @@ export async function useMigrationsEditorial() {
   // Événements : publiés, plus les brouillons sur le serveur de développement.
   const { events, drafts } = await useMigrationsEvents(demo);
 
-  const portraits = data.value ?? { selection: [], linked: [], total: 0, attribution: false };
+  const portraits = data.value ?? {
+    selection: [],
+    featured: [],
+    linked: [],
+    total: 0,
+    attribution: false,
+  };
   return { events, drafts, portraits, demo, priv };
 }

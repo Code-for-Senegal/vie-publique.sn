@@ -117,6 +117,7 @@ sous-ensemble renvoyé.
 | `evenements.json`, `map.json`, `photos.json` | Événements validés, fond de carte, photos | tableau de bord ; fiche (événement lié, import dynamique) |
 | `portraits-index.json` | Cartes de portrait (nom, situation, localité, photo — **sans récit**) | annuaire (import statique) ; tableau de bord (import dynamique, 8 cartes au plus dans le payload) |
 | `portraits.json` | Fiches complètes | **fiche seulement** (import dynamique, une seule fiche dans le payload) |
+| `visages-accueil.json` | Sélection éditoriale du bandeau des visages : quatre `slug`, prénom d'affichage, cadrage (**tenu à la main**) | tableau de bord (import dynamique, avec les cartes) |
 
 Les liens entre pages (`NavLink.vue`, liens « Méthode » de `Figure.vue`) portent
 `prefetch-on="interaction"` : sans cela, Nuxt précharge le code de la page visée dès que le
@@ -769,6 +770,62 @@ JPEG ou WebP, crédit et texte alternatif obligatoires.
 | 14/12/2026 | Ouverture : la variante B devient la version unique ; ancienne ouverture, paramètres `?hero` et `?tablette` et disposition tablette en deux colonnes supprimés | Validée après essai en ligne ; tablette en composition verticale réduite, deux colonnes à partir de 1 024 px |
 | 14/12/2026 | Navigation complète de l'en-tête à partir de 1 100 px (menu à trois barres en dessous), sur toutes les pages de la section | À 1 024 px, avec une barre de défilement classique, « Tableau de bord » touchait « Observatoire » (4 px) |
 | 14/12/2026 | Chiffres clés : période de chaque indicateur sur sa propre ligne, en blanc ; sous 375 px, bouton « 2026 » seul et rappel « 2026 : données provisoires » près de la date | Distinguer les arrivées (janvier – novembre) du bilan humain (janvier – mai) ; 2023 passait seul à la ligne à 320 px |
+| 15/12/2026 | Bandeau des visages après les chiffres clés, à l'essai ; grille des portraits alignée par rangées communes | Retour du journaliste partenaire : visibilité des visages dès l'accueil ; les noms sur deux lignes décalaient les précisions des cartes voisines |
+| 16/12/2026 | Bandeau validé : prénoms et âges, fond sable clair, titre « Les visages du drame », lien « Découvrir leurs histoires », répartition ≈ 30 / 70 sur ordinateur ; variante sans prénoms, autres fonds et paramètres `?bandeau` / `?fond` supprimés | Arbitrage après essai ; le titre ne rattache plus les portraits aux chiffres de la période affichée |
+
+## Bandeau « Les visages du drame », après les chiffres clés (validé le 16/12/2026)
+
+Retour du journaliste partenaire : donner de la visibilité aux visages dès l'accueil.
+`FacesBand.vue`, entre l'ouverture et la section 02, sur **fond sable clair** (transition
+entre l'ouverture marine et le contenu blanc) : titre « Les visages du drame », quatre
+photographies avec **prénom et âge**, qui mènent chacune à sa fiche, lien « Découvrir leurs
+histoires » vers l'annuaire. Ni paragraphe, ni carte, ni ombre, ni défilement automatique. La
+section 07 et la page des portraits sont inchangées. Le bandeau n'est pas une section (pas
+d'entrée au sommaire, pas d'ancre publique) ni une figure : le mode présentation l'ignore.
+
+Forme unique : la variante sans prénoms, les fonds blanc et marine et les paramètres
+`?bandeau` / `?fond` essayés le 15/12 sont supprimés (captures comparatives hors dépôt,
+`tmp/captures-migrations/bandeau-visages/`).
+
+- **Aucun rattachement aux statistiques** : le bandeau ne dépend pas de l'année choisie dans
+  les chiffres clés et n'écrit ni période, ni chiffre, ni situation. Il ne dit ni « disparu »
+  ni « décédé » (une disparition n'est pas un décès ; le signalement daté est sur la fiche et
+  dans l'annuaire). Ne pas y ajouter de texte qui relierait ces personnes au bilan affiché
+  juste au-dessus.
+- **Sélection éditoriale** : `app/assets/data/migrations/visages-accueil.json`, tenu à la
+  main (quatre `slug`, dans l'ordre). `pickFeaturedPortraits` (`shared/migrations-editorial.ts`)
+  ne retient que des portraits **publiés avec photographie** ; un portrait retiré de la
+  publication est remplacé par un autre portrait publié ; à moins de quatre, le bandeau
+  n'apparaît pas. En démonstration et en prévisualisation privée : les quatre premières cartes.
+  ⚠️ Sélection et prénoms actuels **en attente de validation par le journaliste partenaire**.
+  Intégration Directus à venir (sélection, ordre, prénom d'affichage) : décrite dans
+  [schema-directus-propose.md](./schema-directus-propose.md), **rien n'est développé**.
+- **Prénom d'affichage** : champ `prenom` de la sélection, **saisi à la main** (prénoms
+  composés entiers). Il n'est **jamais** déduit du nom par découpage : sans lui, le nom public
+  complet est affiché. Le nom complet reste le nom accessible du lien (« Nom, âge : voir la
+  fiche ») et le texte alternatif de l'image.
+- **Âge** : affiché seulement sous sa forme courte (« 35 ans », `compactAge`) ; « la
+  trentaine » n'est pas affichée sous une vignette.
+- **Alignement** : même cadre 4 / 5 pour tous (dimensions réservées), visage gardé en haut
+  par défaut (`cadrage` = `object-position`, réglable par portrait) ; photographie, prénom et
+  âge occupent des rangées communes (`subgrid`) : un prénom sur deux lignes ne décale rien.
+  Même mécanisme dans `PortraitGrid.vue` (annuaire et section 07) : les précisions partent de
+  la même hauteur sur toute une ligne de cartes, noms complets conservés.
+- **Ordinateur (≥ 1 024 px)** : titre et lien à gauche, portraits à droite, répartition
+  **≈ 30 / 70** ; les quatre photographies sont réparties sur toute la largeur de leur colonne,
+  leur largeur est bornée (10 rem) pour que le bandeau reste compact (305 px de haut à
+  1 440 px — ne pas dépasser ≈ 307 px).
+- **Téléphone** : rangée à défilement horizontal natif (aucune bibliothèque), deux portraits
+  et le début du troisième, aimantation souple ; au clavier, le portrait qui reçoit le focus
+  est ramené en entier dans la rangée. Quatre portraits sur une ligne à partir de 640 px.
+- **Vignettes** : chaque photographie de `public/migrations-media/portraits/` a une variante
+  `<slug>-360.jpg` (≈ 21 ko, 508 ko pour les 24), utilisée par le bandeau (`srcset`). **À
+  produire pour toute nouvelle photographie** (largeur 360 px, JPEG qualité ≈ 74) — un test
+  (`test/unit/migrations/featured.test.ts`) échoue s'il en manque une.
+- **Photographies en chargement différé** (`loading="lazy"`, bandeau, annuaire, section 07) :
+  une capture pleine page prise sans attendre montre des emplacements vides — ce n'est pas un
+  défaut de la page (contrôlé le 16/12/2026 : 24 / 24 photographies chargées à 1 440, 768,
+  390 et 320 px). `tmp/captures-migrations/capturer.cjs` attend désormais les images.
 
 ## Ouverture (version unique depuis le 14/12/2026)
 

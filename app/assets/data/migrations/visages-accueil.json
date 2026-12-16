@@ -1,0 +1,9 @@
+{
+  "_lisezMoi": "Sélection éditoriale du bandeau « Les visages du drame » (tableau de bord, après les chiffres clés). Fichier tenu à la main. Quatre portraits, dans l'ordre d'affichage, désignés par le `slug` de leur fiche publiée (portraits-index.json). `prenom` : prénom d'affichage court, saisi à la main et validé par la rédaction (prénoms composés entiers) — sans lui, le nom public complet est affiché, jamais un découpage automatique. `cadrage` : position du recadrage (`object-position` CSS) quand le visage n'est pas en haut de l'image. Un portrait retiré de la publication disparaît du bandeau et un autre portrait publié avec photographie le remplace. Chaque photographie doit avoir sa vignette `<slug>-360.jpg` (voir la doc de la section).",
+  "selection": [
+    { "slug": "fara-diouf", "prenom": "Fara" },
+    { "slug": "demba-ousseynou-sow", "prenom": "Démba Ousseynou" },
+    { "slug": "badou-diouf", "prenom": "Badou" },
+    { "slug": "serigne-saliou-samb", "prenom": "Serigne Saliou" }
+  ]
+}

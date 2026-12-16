@@ -68,6 +68,42 @@ qualifié et au moins une source publique obligatoires).
 L'API du site filtrerait `status = published`, `consent_confirmed = true`, `is_minor = false`,
 `suspended = false`, et ne demanderait que les champs publics.
 
+### Portraits mis en avant sur le tableau de bord (bandeau « Les visages du drame »)
+
+Aujourd'hui : fichier tenu à la main `app/assets/data/migrations/visages-accueil.json`
+(quatre `slug` dans l'ordre d'affichage, `prenom`, `cadrage` facultatif), lu par
+`pickFeaturedPortraits` (`shared/migrations-editorial.ts`). **Rien n'est développé côté
+Directus** ; ce qui suit décrit l'intégration à prévoir.
+
+Trois informations éditoriales à porter, sur la collection `migration_portrait` elle-même
+(pas de collection ni de jonction supplémentaire : pas de droit de lecture à ajouter) :
+
+| Champ | Type | Rôle | Équivalent actuel |
+| --- | --- | --- | --- |
+| `featured` | boolean, défaut `false` | Portrait mis en avant dans le bandeau | présence du `slug` dans `selection` |
+| `featured_sort` | integer, nullable | Ordre d'affichage (croissant) parmi les portraits mis en avant | position dans `selection` |
+| `display_first_name` | string, nullable | Prénom d'affichage court, **saisi** par la rédaction (prénoms composés entiers) | `prenom` |
+| `photo_focus` | string, nullable | Position du recadrage 4 / 5 quand le visage n'est pas en haut de l'image (`object-position`, ex. `50% 30%`) | `cadrage` |
+
+Règles à conserver telles quelles lors du branchement :
+
+- La requête ne retient que `featured = true` **et** les filtres de publication ci-dessous
+  (`status = published`, `consent_confirmed = true`, `is_minor = false`, `suspended = false`),
+  triée par `featured_sort`, limitée à quatre. Un portrait dépublié ou suspendu sort du
+  bandeau sans autre intervention.
+- Il faut **exactement quatre** portraits avec photographie : s'il en manque, compléter avec
+  d'autres portraits publiés (comportement actuel de `pickFeaturedPortraits`) ; à moins de
+  quatre au total, le bandeau n'est pas rendu.
+- `display_first_name` n'est **jamais** déduit de `public_name` par découpage : champ vide →
+  le nom public complet est affiché. Le nom complet reste le nom accessible du lien et le
+  texte alternatif de l'image.
+- Le bandeau n'affiche que le prénom et l'âge court (« 20 ans ») : ni `person_status`, ni
+  date, ni lieu. Il n'est rattaché à aucune période des chiffres clés.
+- Vignettes : aujourd'hui `<slug>-360.jpg` dans `public/migrations-media/portraits/` ; avec
+  Directus, utiliser les transformations d'image du CMS (largeur 360) à la place.
+- L'adaptateur reste en liste blanche : la sortie garde la forme `MigrationsFeaturedPortrait`
+  (`types/migrations.ts`), le composant `FacesBand.vue` ne change pas.
+
 ## Mise en œuvre (quand la décision sera prise)
 
 1. Créer les collections sur un environnement de test, pas en production.
